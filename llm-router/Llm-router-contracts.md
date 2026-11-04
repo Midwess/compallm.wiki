@@ -7,11 +7,12 @@
 The root `router` crate provides a model-scoped `Router`. The caller obtains an established Tokio TCP stream; Router does not own a listener or open outgoing connections.
 
 ```rust
-let router = Router::new("general-chat").on_connection(intercept);
+let mut router = Router::new("general-chat");
+router.on_connection(|connection| Box::pin(intercept(connection)));
 router.handle(stream).await?;
 ```
 
-`handle` borrows Router and transfers the supplied stream into `Connection`, alongside the model name and peer address. The handler returns an I/O result directly to the caller. Router does not spawn tasks, queue work, or buffer payloads. Multiple handle calls can run concurrently under consumer control. Cancellation drops the handling future and its owned stream unless the interceptor transferred it elsewhere.
+`on_connection` mutably borrows Router and appends a handler; it does not consume Router. Handlers borrow the same `Connection` and run in registration order. The first error stops processing. `handle` borrows Router and transfers the supplied stream into `Connection`, alongside the model name and peer address. Its final I/O result returns directly to the caller. Router does not spawn tasks, queue work, or buffer payloads. Multiple handle calls can run concurrently under consumer control. Cancellation drops the handling future and its owned stream unless the interceptor transferred it elsewhere.
 
 ## Example
 
