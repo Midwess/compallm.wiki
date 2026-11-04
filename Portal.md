@@ -8,6 +8,13 @@ The portal is a React application built with Vite. Axum serves it and the API fr
 
 Storybook renders the same implementations with sample data and caller-supplied handlers. Previews run without Rust, PostgreSQL, authentication, or generated API clients. Library packaging, previews, and portal email authentication integration are implemented.
 
+API contract generation exports OpenAPI and refreshes the TypeScript client,
+including descriptions in JSDoc. Public API-guide rendering is opt-in through
+the generator's `--docs-output` directory for subsequent Wiki publication.
+Ordinary generation and frontend development startup do not write documentation
+into the application repository. Documentation lives in the Compallm Wiki;
+this repository has no documentation-site build or deployment.
+
 The portal renders the library signup page at `/` and signin page at `/login`. A portal-owned controller calls the generated email authentication client using cookie delivery; credentials remain in HttpOnly cookies. After signup or signin confirmation, the portal requests `GET /api/auth/me`, stores its response in the root auth controller, and soft-navigates to `/:organizationName/chat` only after that succeeds. React Router Data Mode lazy-loads signup, signin, and the protected organization/chat routes. Vite splits those imports into route chunks; shared authentication code is reused. Internal account links navigate without reloading the document. Unknown routes show a not-found page. A shared route boundary handles loading failures, and pending navigation is announced while the current page remains visible. Direct visits still load the application HTML through the Axum frontend fallback. `npm run lint` applies ESLint fixes and Prettier formatting; `npm run lint:check` validates without editing. Generated API contracts are excluded from linting and formatting.
 
 ## Application integration
