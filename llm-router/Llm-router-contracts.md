@@ -21,9 +21,11 @@ while let Some(result) = router.join_next().await {
 
 ## HeaderReceived
 
-`HeaderReceived` derives Bevy's ScheduleLabel. Both `add_systems(label, systems)` and `configure_schedule(label, configure)` accept any ScheduleLabel. Router stores definitions by interned label; admission builds a fresh Schedules registry by applying the registered configuration functions. A connection-local World owns that registry. After asynchronous parsing, Connection inserts RequestHeader, RouterModel, and PeerAddress resources and calls world.run_schedule(HeaderReceived).
+`ScheduleLabel` is a local marker trait. Custom label types implement it without a derive macro; labels are distinguished by Rust type. Both `add_systems(label, systems)` and `configure_schedule(label, configure)` accept any label. Router stores definitions by TypeId and builds independent schedules for each connection. Only HeaderReceived is invoked at this stage; registering other labels does not run them.
 
-Systems are ordinary synchronous functions converted by IntoSystem. They declare dependencies with typed parameters such as Res<RequestHeader>, Res<RouterModel>, ResMut<RequestHeader>, and Local<T>. Bevy initializes and caches parameter access and system state in the connection's Schedule. World data and executable system state are not shared across connections; explicitly captured Arc values can still be shared by the consumer.
+`Resources` stores typed values for one connection. RouterModel and PeerAddress are inserted before reading; RequestHeader is inserted after parsing. `Res<T>` reads a resource, `ResMut<T>` mutates one, and `Local<T>` holds default-initialized system state. Resources use checked RefCell borrowing without unsafe code. Missing resources or conflicting borrows produce errors rather than aliased mutable references. Resource types must be Send + Sync + 'static; no Resource derive is required.
+
+`IntoSystem` converts normal functions into stateful System instances; SystemParam fetches their declared parameters. Systems accept up to four parameters and return either unit or io::Result<()>. No boxed async closure is needed. Systems must not block on network I/O or hold resource borrows across awaits.
 
 ```rust
 fn inspect(header: Res<RequestHeader>, model: Res<RouterModel>) {
@@ -32,9 +34,9 @@ fn inspect(header: Res<RequestHeader>, model: Res<RouterModel>) {
 router.add_systems(HeaderReceived, inspect);
 ```
 
-`add_systems` accepts cloneable functions or tuples, allowing new system instances for every connection. Bevy's configured graphs are not Clone. Use `configure_schedule(HeaderReceived, |schedule| { schedule.add_systems((first, second).chain()); })` to build chain, before/after, sets, and run conditions independently per connection. Registration order is not a sequencing guarantee; use explicit chain or ordering constraints. Configuration changes affect future connections only.
+Registration accepts cloneable functions, captured closures, or tuples. Independent system instances are created for each connection, preserving connection-local closure and Local state. Explicitly captured Arc values may share consumer state. Systems execute sequentially in registration order; tuple chain syntax also declares that sequence. An I/O error stops execution and returns through the connection task. There is no dependency graph, before/after configuration, condition engine, parallel executor, or ECS World.
 
-This replaces the async callback list. Standard Bevy system error handling applies; returning an error does not imply middleware-style short-circuiting. Authorization and rejection policy are not implemented. Panics surface through Tokio task join errors. Systems must not block on socket I/O or retain World borrows across awaits; Tokio remains responsible for stream reads and future network operations. Only HeaderReceived runs in this first implementation. Additional labels can be registered, but registration alone never executes a schedule; a future processing stage must explicitly call run_schedule with its label.
+The implementation separates resources.rs, system.rs, schedule.rs, router.rs, connection.rs, and header.rs. lib.rs contains declarations and exports. Only HeaderReceived runs; parsing ends after that schedule without body processing or provider dispatch.
 
 Header parsing accepts at most 32 KiB and 64 fields and uses a 4 KiB buffered reader. Incomplete, malformed, or oversized headers fail before systems run. No headers are logged by the library. There is no header timeout yet; the caller controls cancellation. No request-body processing, provider dispatch, or additional schedules are included.
 
