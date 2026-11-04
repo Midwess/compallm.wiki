@@ -1,4 +1,4 @@
-[![Colorful abstract gradient cover](https://raw.githubusercontent.com/wiki/Midwess/compallm/assets/home-cover.jpg)](https://unsplash.com/photos/abstract-vibrant-multi-colored-gradient-2293ujArf9U)
+[![Colorful city lights through raindrops](https://raw.githubusercontent.com/wiki/Midwess/compallm/assets/home-cover.jpg)](https://unsplash.com/photos/raindrops-on-window-with-city-lights-64tzklnRPf8)
 
 # Compallm documentation
 
