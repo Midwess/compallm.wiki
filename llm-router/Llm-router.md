@@ -1,90 +1,44 @@
-![Tree beneath a starry night sky](https://raw.githubusercontent.com/wiki/Midwess/compallm/assets/wallpaper-tree-night-2786c94e7037.jpg)
-
 # LLM Router
 
-[Home](https://github.com/Midwess/compallm/wiki/Home) → [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router)
+[Home](https://github.com/Midwess/compallm/wiki/Home) → LLM Router
 
 ## Status
 
-Implementation: Model, provider-model, and route persistence are implemented;
-runtime routing and protocol translation remain planned.
+Decision: Initialize a Rust library with architectural contracts and compiling usage examples. Runtime routing, provider clients, and protocol compatibility remain future work. Implementation: Model and route persistence exist; the Router crate scaffold is planned.
 
-The following solution is planned; unresolved requirements are listed below.
+## Responsibilities
 
-## Solution
+`compallm-router` lives in `libs/router` and depends on Core for domain configuration. The API references the library. Core does not depend on Router, Axum, SeaORM, or PostgreSQL. PostgreSQL continues to own database models, queries, and persistence conversions. Router contracts contain no database connection or transaction.
 
-Connect multiple providers and offer a consistent way to select and call their models.
+Clients address a stable organization-facing model name. A `model_router` binding connects that logical model to a reusable provider model, whose upstream name and protocol can change independently of the caller's model name. The planned request flow is:
 
-- Let clients choose a supported API format independently of the upstream provider, so switching providers does not require changing the client's request or response handling.
-- Normalize incoming requests into a unified internal format, then translate them into the selected provider's native API format.
-- Translate provider responses back into the client's requested format, including streamed events, tool calls and results, supported multimodal content, usage information, completion reasons, and errors.
-- Configure provider connections, endpoints, and multiple upstream API credentials.
-- Discover available models and their supported capabilities, such as text, images, tools, and structured output.
-- Select a provider and model explicitly, or use organization-defined routing preferences.
-- Support routing by model availability, capability, latency, and cost where provider information permits it.
-- Handle provider failures and rate limits with controlled retry and fallback behavior.
-- Preserve supported provider capabilities during translation and explicitly report unsupported features or options instead of silently discarding them.
+```text
+Client transport → unified request → route selection
+    → provider adapter → concrete provider client
+    → provider adapter → unified response → client transport
+```
 
-For example, a client using an OpenAI-compatible format could select an Anthropic or Gemini model. Compallm translates the request for that provider and returns the result in the same OpenAI-compatible format the client expects. The exact supported API formats and translation coverage remain to be defined; format conversion does not give a model capabilities it does not support.
+The Gateway authenticates callers, establishes organization context, checks access and allowances, and attributes usage. Context passed to Router is not proof of authorization. Future route loading and selection must verify organization ownership and eligibility. The logical model, provider model, and binding must all be enabled; provider connections have no separate enabled flag. Priority records order without deciding the selection or fallback algorithm.
 
-## Responsibilities and unresolved requirements
+## Crate boundaries and contracts
 
-The client API format is independent of the provider. Translate both directions through a unified internal representation and explicitly reject unsupported capabilities. Router selects providers and translates formats; [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway) enforces access, allowances, and usage attribution.
+- `request` and `response` define a small protocol-neutral message representation and organization/model context. These are Rust library types, not public wire schemas or a compatibility claim. The initial text-message shape demonstrates the boundary; tools, media, streaming, and accounting contracts require later decisions.
+- `route` describes a binding and its Core provider-model configuration. Credentials are excluded. It is configuration, not an authorized or selected route.
+- `adapter` defines separate client and provider translation contracts. Associated types keep provider and client wire payloads outside the unified representation. Adding an adapter does not introduce provider-specific payloads into route policy.
+- `error` distinguishes unavailable routing, unsupported translation, and upstream failure categories. It does not assign HTTP statuses or retry eligibility.
 
-Each organization owns models whose names are unique within that organization.
-A model gives callers a stable name independent of an upstream provider. Each
-provider has provider models that store the upstream model name, configured
-provider token prices, and whether that provider model is enabled. A
-`model_router` binding connects a logical model to a provider model and stores a
-positive priority unique within the logical model and whether the binding is
-enabled. One provider model can serve multiple logical models, and each logical
-model can bind multiple provider models. Database constraints prevent provider
-models and bindings from crossing organization boundaries. Priority expresses
-binding order without yet deciding whether selection must always begin with the
-lowest value or when a later binding may be attempted.
+Adapters translate data; concrete provider clients will own pooled HTTP access and bounded timeouts. Provider calls happen outside database transactions. Secrets stay outside public contracts, logs, and client-visible errors. The scaffold has no dispatcher, route selection implementation, provider HTTP client, or active inference endpoint.
 
-A binding is eligible only when the provider connection, provider model, and
-binding are all enabled. A disabled provider remains available to management
-but cannot serve requests through any associated binding. A model with no
-eligible binding cannot serve requests.
+The useful Bevy-inspired principle is explicit composition of independent capabilities. Consumer-owned adapters can be composed with future routing services. This does not require ECS, dynamic plugin discovery, a Bevy dependency, or a generic network abstraction.
 
-Each model stores the organization-facing input, output, and cached
-token prices in USD per one million tokens. These are non-negative fixed-point
-rates used for stable billing and reporting regardless of the selected route.
-Configured upstream provider prices can differ and therefore belong to each
-provider model rather than the logical model. Providers report token usage
-rather than USD cost; each typed provider-usage row snapshots provider-model
-pricing at attempt creation, so historical upstream-cost estimates use the
-rates in effect for that attempt. The registered usage migration introduces
-independent token, image, audio, and video tables linked to `model_usage`.
+## API integration
 
-Before implementation, decide which API compatibility standard, providers, and model capabilities ship first, and whether credentials are organization-owned only or members may bring personal credentials.
+The eventual API mounts authenticated inference transports beneath `/organization/<user-organization-name>/*` on its existing listener. Other API and frontend requests retain their routing. The scaffold adds the library dependency and demonstrates Axum composition in an example; it does not reserve that prefix or register production handlers. Organization-name resolution and authorization must be defined before enabling routes.
 
-## Custom models
+OpenAI-compatible responses remain the intended client boundary. No endpoint, compatibility version, provider set, or capability matrix is selected here. Compiling examples demonstrate contract composition, not supported inference operations.
 
-Custom models define ordered provider/model routes. Down or inactive providers are excluded. Observed serving shares are telemetry and do not configure traffic weights. Optional token prices use USD per million tokens. Runtime routing, telemetry, and pricing integration remain planned; failure policy, reporting periods, price precedence, and charging rules remain unresolved. See [custom model routing](https://github.com/Midwess/compallm/wiki/Llm-router-custom-model).
+## Remaining decisions
 
-## Consequences
+Before runtime work, define selection order, capability matching, supported client/provider formats, credential access, and behavior when no eligible binding exists. Retry, fallback, timeouts, cancellation, partial streams, and charging need explicit policies; a partially delivered response must not be silently restarted.
 
-Provider adapters must preserve supported capabilities and report translation limits explicitly. A unified format does not make unsupported provider capabilities available.
-
-## Behavior examples
-
-### Client-selected format translation
-The Router should translate supported client requests through a unified internal format to the selected provider, and return responses in the client's requested format.
-
-#### Example: Different provider protocol
-- **WHEN** a client sends a supported OpenAI-compatible request targeting a supported Anthropic or Gemini model
-- **THEN** the Router translates the request and returns the response using the client's protocol, including streamed events when requested
-
-### Explicit translation limitations
-The Router should explicitly report unsupported requested features or options rather than silently discard them during conversion.
-
-#### Example: Unsupported capability
-- **WHEN** a request requires a capability unavailable from the selected model or adapter
-- **THEN** the Router returns an explicit compatibility error rather than silently omitting the capability
-
-## Related pages
-
-- [LLM Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway)
-- [Product overview](https://github.com/Midwess/compallm/wiki/Product-overview)
+See [crate contracts and examples](https://github.com/Midwess/compallm/wiki/Llm-router-contracts), [models and providers](https://github.com/Midwess/compallm/wiki/Model-models-and-providers), [custom model routing](https://github.com/Midwess/compallm/wiki/Llm-router-custom-model), and [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway).
