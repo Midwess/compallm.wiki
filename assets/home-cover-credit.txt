@@ -1,8 +1,3 @@
-Asset: wallpaper-city-lights-e54345a5ebc8.jpg
-Artist: Kevin Grieve
-Title: Raindrops on window with city lights
-Collection: https://unsplash.com/t/wallpapers
-Source: https://unsplash.com/photos/raindrops-on-window-with-city-lights-64tzklnRPf8
-Original image: https://images.unsplash.com/photo-1793189288803-5fbc6572f75e
-License: Unsplash License, https://unsplash.com/license
-Modification: Cropped and resized to 1800 x 480 pixels for the Wiki cover.
+Asset: wallpaper-tree-night-2786c94e7037.jpg
+Source: User-provided image, Green Tree Under Blue Sky.jpg
+Modification: Cropped to retain the tree and night sky; resized to 1800 x 480 pixels.
