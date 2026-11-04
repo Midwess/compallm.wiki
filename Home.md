@@ -2,6 +2,11 @@
 
 Compallm helps individuals and teams use LLMs across providers, govern usage, and build shared knowledge in an organization workspace.
 
+This Wiki is the source of truth for product documentation, feature architecture,
+business rules, setup guides, and API references. The application repository owns
+code, generated client contracts, and shared agent instructions. Documentation
+changes are maintained here rather than in a repository documentation folder.
+
 ## Start here
 
 - [Product overview](Product-overview)
