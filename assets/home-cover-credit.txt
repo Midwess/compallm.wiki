@@ -1,0 +1,7 @@
+Asset: home-cover.jpg
+Title: Magic! | Blender 3D
+Artist: Logan Voss
+Source: https://unsplash.com/photos/abstract-vibrant-multi-colored-gradient-2293ujArf9U
+Original image: https://images.unsplash.com/photo-1793128910203-0f2fc867dc69
+License: Unsplash License, https://unsplash.com/license
+Modification: Cropped and resized to 1800 x 480 pixels for the Wiki cover.

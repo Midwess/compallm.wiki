@@ -1,3 +1,5 @@
+[![Colorful abstract gradient cover](https://raw.githubusercontent.com/wiki/Midwess/compallm/assets/home-cover.jpg)](https://unsplash.com/photos/abstract-vibrant-multi-colored-gradient-2293ujArf9U)
+
 # Compallm documentation
 
 Compallm is an organization workspace for using LLMs across providers, governing usage, and building shared knowledge.
