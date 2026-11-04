@@ -6,11 +6,13 @@
 
 Each organization-facing logical model has a dedicated `Router` instance. Its model identity scopes shared configuration and future provider resources, plugins, and processing schedules. Concurrent connections have independent stream state. Provider clients may eventually be shared across model Routers through reference-counted handles.
 
-The first implementation lives in the root `router` Rust crate. The caller selects a model through `Router::new(model)` and obtains established Tokio TCP streams outside Router. During use, `on_connection(&mut self, stream)` creates a `Connection` and stores it in Router. It returns an I/O result, not a builder or handler registration. Router never binds, accepts, connects, or detects models.
+The root `router` crate accepts the Core `Model` entity in `Router::new(model)`. Router shares this fixed entity with connections through `Arc<Model>`; it does not detect models or obtain sockets.
 
-Each tracked connection contains the constructor-supplied model identity, peer address, and owned stream. `connections()` and `connections_mut()` expose tracked connection state for inspection and the first usage example. Admission reads no payload, spawns no task, and performs no protocol parsing. Streams remain owned until Router is dropped; lifecycle scheduling and completed-connection removal are future work. The caller controls admission and must not admit unlimited connections.
+During runtime, `on_connection(&mut self, stream)` creates a `Connection` and spawns its asynchronous `run` future on Tokio. A Router-owned `JoinSet` stores the task handles. `join_next()` lets the caller observe completion, I/O failure, or task failure and removes that completed task from tracking. Each connection owns its stream and reads incrementally. Dropping Router aborts its tracked tasks.
 
-The example obtains one stream outside Router, calls `on_connection`, and demonstrates incremental I/O through the tracked connection using a 4 KiB buffer. This echo loop belongs to the example, not Router. Runtime schedules, processing systems, and a run loop are not yet implemented. TCP connections are not HTTP requests; parsing, shared-port organization/model resolution, API integration, and TLS remain separate work.
+For the first transport demonstration, `Connection::run` echoes received bytes using a fixed 4 KiB buffer and awaits writes before reading more. Echo is a placeholder interception behavior, not provider dispatch. The caller owns stream acquisition, admission limits, and shutdown. A long-lived consumer must reap completed tasks rather than accumulate handles.
+
+The runnable example obtains one connection outside Router, passes its stream to `on_connection`, then waits for the task or Ctrl-C. TCP connections are not HTTP requests; parsing, shared-port organization/model resolution, API integration, and TLS remain separate work.
 
 ## Future composition boundaries
 
