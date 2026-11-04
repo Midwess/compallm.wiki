@@ -8,8 +8,9 @@ creates the current schema directly, including the four typed provider tables.
 Migration execution requires a separate explicit instruction.
 Services and public APIs remain unimplemented.
 
-The source diagram is `dbdiagram.dbml`. The diagram and this page must change
-together when the design changes.
+The [DBML definition](https://github.com/Midwess/compallm/blob/main/dbdiagram.dbml)
+is rendered as Mermaid in [Database schema](Database-schema). Keep the schema
+diagrams and this page aligned when the design changes.
 
 ## Record responsibilities
 

@@ -1,4 +1,5 @@
 [Home](Home) · [Overview](Product-overview) · [Setup](Setup)
+[Database schema](Database-schema)
 
 **[Login](Login)**
 

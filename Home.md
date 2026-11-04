@@ -12,6 +12,7 @@ changes are maintained here rather than in a repository documentation folder.
 - [Product overview](Product-overview)
 - [Deployment and configuration](Setup)
 - [Public API reference](API-reference)
+- [Database schema](Database-schema)
 - [Task board and roadmap](https://github.com/orgs/Midwess/projects/7)
 - [Application code and pull requests](https://github.com/Midwess/compallm)
 
