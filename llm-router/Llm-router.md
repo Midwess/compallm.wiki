@@ -6,11 +6,11 @@
 
 Each organization-facing logical model has a dedicated `Router` instance. Its model identity scopes shared configuration and future provider resources, plugins, and processing schedules. Concurrent connections have independent stream state. Provider clients may eventually be shared across model Routers through reference-counted handles.
 
-The first implementation lives in the root `router` Rust crate. It accepts TCP connections and invokes an asynchronous interceptor for each connection. The interceptor owns the stream and reads or writes incrementally; Router does not read ahead or buffer request bodies. This is a standalone transport demonstration. A TCP connection is not an HTTP request: HTTP parsing, shared-port organization/model resolution, API integration, and TLS remain separate work.
+The first implementation lives in the root `router` Rust crate. The caller obtains an established Tokio `TcpStream` and passes it to `handle(stream)`. Router never binds, accepts, or connects sockets. Its asynchronous interceptor owns that stream and processes it incrementally without Router reading ahead or buffering payloads.
 
-`Router::new(model).on_connection(handler)` establishes the instance and its single connection interception point. `serve(listener)` accepts concurrent connections up to a configured limit. Once the limit is reached, acceptance waits for a running handler to finish. Completed handlers are reaped; errors from one connection do not terminate unrelated connections. Dropping the serving future aborts its active handlers and drops their streams. The consumer owns listener binding and shutdown.
+`Router::new(model).on_connection(handler)` establishes the model identity and interceptor. Each call to `handle` creates an independent connection context containing the model name, peer address, and stream. The same Router may be shared across calls; the caller owns concurrency, admission limits, task spawning, timeouts, and shutdown. Handler errors return directly to the caller. Dropping a handle future drops the stream unless the interceptor has transferred ownership elsewhere.
 
-The example uses a fixed-size buffer to echo received bytes. It awaits writes before reading more, allowing TCP backpressure instead of collecting the whole stream. Router's connection limit bounds handler count; each handler remains responsible for its own buffering and timeouts.
+The standalone example obtains a stream outside Router, then hands that stream to Router. Its echo interceptor uses a fixed 4 KiB buffer and awaits each write before reading again. TCP connections are not HTTP requests; parsing, shared-port organization/model resolution, API integration, and TLS remain separate work.
 
 ## Future composition boundaries
 

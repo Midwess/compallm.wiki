@@ -2,13 +2,20 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router) → Contracts
 
-## TCP interception
+## Dedicated stream interception
 
-The root `router` crate provides a model-scoped `Router`. A `Connection` carries the model name, peer address, and owned Tokio TCP stream. `on_connection` installs one asynchronous handler. It does not parse HTTP or infer an organization from raw TCP data.
+The root `router` crate provides a model-scoped `Router`. The caller obtains an established Tokio TCP stream; Router does not own a listener or open outgoing connections.
 
-`serve` takes an already-bound Tokio listener, accepts streams, and runs handlers concurrently. The default connection limit is 128; `with_max_connections` accepts a nonzero limit. At capacity, Router waits for a handler to finish before accepting another stream. Handler failures are reported without stopping acceptance. Listener errors end serving. Dropping the serving future aborts outstanding handlers.
+```rust
+let router = Router::new("general-chat").on_connection(intercept);
+router.handle(stream).await?;
+```
 
-The executable example echoes bytes using a 4 KiB buffer. It binds only to loopback by default, prints its address, and stops on Ctrl-C. It does not start the application or access a database.
+`handle` borrows Router and transfers the supplied stream into `Connection`, alongside the model name and peer address. The handler returns an I/O result directly to the caller. Router does not spawn tasks, queue work, or buffer payloads. Multiple handle calls can run concurrently under consumer control. Cancellation drops the handling future and its owned stream unless the interceptor transferred it elsewhere.
+
+## Example
+
+`router/examples/intercept_tcp.rs` owns the listener outside Router, accepts one connection, and passes only the resulting stream to `handle`. Its echo interceptor uses a 4 KiB buffer and awaited writes. The executable handles one stream and exits when it closes or Ctrl-C is pressed.
 
 ```bash
 cargo run -p router --example intercept_tcp
@@ -20,4 +27,4 @@ From another terminal:
 printf 'hello router' | nc 127.0.0.1 7000
 ```
 
-An optional address argument changes the bind address; `127.0.0.1:0` selects a free port. Consumers own per-connection parsing, timeouts, and buffering. The example's fixed buffer and awaited writes demonstrate bounded stream processing without claiming provider protocol compatibility.
+An optional bind address argument supports `127.0.0.1:0` for a free port. This is a transport demonstration, not an inference server or provider integration. Consumers own connection acquisition, concurrency, limits, parsing, timeouts, and shutdown.
