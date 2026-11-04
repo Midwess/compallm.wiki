@@ -21,7 +21,7 @@ while let Some(result) = router.join_next().await {
 
 ## HeaderReceived
 
-`HeaderReceived` derives Bevy's ScheduleLabel. Router stores registration configurations; admission builds a fresh Schedule from cloned configurations for that connection. A connection-local World holds the Schedule in its Schedules resource. After asynchronous parsing, Connection inserts RequestHeader, RouterModel, and PeerAddress resources and calls world.run_schedule(HeaderReceived).
+`HeaderReceived` derives Bevy's ScheduleLabel. Router stores registration configurations; admission builds a fresh Schedule by applying registered configuration functions for that connection. A connection-local World holds the Schedule in its Schedules resource. After asynchronous parsing, Connection inserts RequestHeader, RouterModel, and PeerAddress resources and calls world.run_schedule(HeaderReceived).
 
 Systems are ordinary synchronous functions converted by IntoSystem. They declare dependencies with typed parameters such as Res<RequestHeader>, Res<RouterModel>, ResMut<RequestHeader>, and Local<T>. Bevy initializes and caches parameter access and system state in the connection's Schedule. World data and executable system state are not shared across connections; explicitly captured Arc values can still be shared by the consumer.
 
@@ -32,7 +32,7 @@ fn inspect(header: Res<RequestHeader>, model: Res<RouterModel>) {
 router.add_systems(HeaderReceived, inspect);
 ```
 
-Registration accepts cloneable Bevy system configurations, including tuples, chain, before/after, sets, and run conditions. The Clone bound allows rebuilding independently initialized systems for every connection. Registration order is not a sequencing guarantee; use explicit chain or ordering constraints. Configuration changes affect future connections only.
+`add_systems` accepts cloneable functions or tuples, allowing new system instances for every connection. Bevy's configured graphs are not Clone. Use `configure_schedule(HeaderReceived, |schedule| { schedule.add_systems((first, second).chain()); })` to build chain, before/after, sets, and run conditions independently per connection. Registration order is not a sequencing guarantee; use explicit chain or ordering constraints. Configuration changes affect future connections only.
 
 This replaces the async callback list. Standard Bevy system error handling applies; returning an error does not imply middleware-style short-circuiting. Authorization and rejection policy are not implemented. Panics surface through Tokio task join errors. Systems must not block on socket I/O or retain World borrows across awaits; Tokio remains responsible for stream reads and future network operations. Only HeaderReceived runs in this first implementation.
 
