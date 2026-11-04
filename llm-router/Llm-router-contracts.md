@@ -17,11 +17,11 @@ while let Some(result) = router.join_next().await {
 
 `on_connection(&mut self, stream) -> io::Result<()>` creates a Connection and spawns `Connection::run` using Tokio. It requires an active Tokio runtime. Router stores the task handles in a `JoinSet`; it neither binds nor connects sockets. `pending_connections()` counts tracked tasks, including completed tasks not yet reaped.
 
-`Connection::run` owns the stream, parses one HTTP/1 request header block, and executes the HeaderReceived schedule. It then ends and closes the stream without processing the body. Each connection runs independently. `join_next()` reaps one task and exposes its join result and I/O result. Dropping Router aborts tracked tasks. Consumers own admission limits and must reap completed tasks during long-lived operation.
+`Connection::run` owns the stream, parses one HTTP/1 request header block, and executes HeaderReceived followed by BodyStarted after successful header processing. It then ends and closes the stream without processing the body. Each connection runs independently. `join_next()` reaps one task and exposes its join result and I/O result. Dropping Router aborts tracked tasks. Consumers own admission limits and must reap completed tasks during long-lived operation.
 
 ## HeaderReceived
 
-`ScheduleLabel` is a local marker trait. Custom label types implement it without a derive macro; labels are distinguished by Rust type. Both `add_systems(label, systems)` and `configure_schedule(label, configure)` accept any label. Router stores definitions by TypeId and builds independent schedules for each connection. Only HeaderReceived is invoked at this stage; registering other labels does not run them.
+`ScheduleLabel` is a local marker trait. Custom label types implement it without a derive macro; labels are distinguished by Rust type. Both `add_systems(label, systems)` and `configure_schedule(label, configure)` accept any label. Router stores definitions by TypeId and builds independent schedules for each connection. HeaderReceived and BodyStarted are invoked at this stage; registering other labels does not run them.
 
 `Resources` stores typed values for one connection. RouterModel and PeerAddress are inserted before reading; RequestHeader is inserted after parsing. `Res<T>` reads a resource, `ResMut<T>` mutates one, and `Local<T>` holds default-initialized system state. Resources use checked RefCell borrowing without unsafe code. Missing resources or conflicting borrows produce errors rather than aliased mutable references. Resource types must be Send + Sync + 'static; no Resource derive is required.
 
@@ -36,9 +36,17 @@ router.add_systems(HeaderReceived, inspect);
 
 Registration accepts cloneable functions, captured closures, or tuples. Independent system instances are created for each connection, preserving connection-local closure and Local state. Explicitly captured Arc values may share consumer state. Systems execute sequentially in registration order; tuple chain syntax also declares that sequence. An I/O error stops execution and returns through the connection task. There is no dependency graph, before/after configuration, condition engine, parallel executor, or ECS World.
 
-The implementation separates resources.rs, system.rs, schedule.rs, router.rs, connection.rs, and header.rs. lib.rs contains declarations and exports. Only HeaderReceived runs; parsing ends after that schedule without body processing or provider dispatch.
+The implementation separates resources.rs, system.rs, schedule.rs, router.rs, connection.rs, and header.rs. lib.rs contains declarations and exports. Execution enters BodyStarted after HeaderReceived succeeds and ends after BodyStarted, without body consumption or provider dispatch.
 
-Header parsing accepts at most 32 KiB and 64 fields and uses a 4 KiB buffered reader. Incomplete, malformed, or oversized headers fail before systems run. No headers are logged by the library. There is no header timeout yet; the caller controls cancellation. No request-body processing, provider dispatch, or additional schedules are included.
+Header parsing accepts at most 32 KiB and 64 fields and uses a 4 KiB buffered reader. Incomplete, malformed, or oversized headers fail before systems run. No headers are logged by the library. There is no header timeout yet; the caller controls cancellation. No request-body consumption, provider dispatch, or further schedules are included.
+
+## BodyStarted and selected provider resources
+
+BodyStarted marks the transition into the body-processing stage. It runs once after successful HeaderReceived systems, before the reader consumes any body bytes. It also runs for requests with no body and never waits for payload arrival. The same Resources store is shared across both schedules, so header changes and resources remain visible. Header rejection skips BodyStarted.
+
+Systems can request `Commands` to queue `insert_resource(value)`. Inserts are applied after that system succeeds and all parameter borrows have ended, before the next system runs. A failed system discards its pending inserts and stops processing. This is a small deferred insertion facility, not a transaction: ordinary ResMut changes are not rolled back on failure.
+
+A consumer-supplied selection system can inspect its available provider instances and insert a selected instance or Arc handle. The next system reads that exact resource through Res<T>. Selection failures propagate as I/O errors. No built-in provider ordering, health, credential, protocol, or fallback rules are selected here; concrete provider clients remain unimplemented. The executable example uses an explicitly synthetic provider instance to demonstrate resource insertion without contacting an upstream.
 
 ## Example
 
