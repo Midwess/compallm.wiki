@@ -8,7 +8,7 @@ The portal is a React application built with Vite. Axum serves it and the API fr
 
 ## UI library boundary
 
-`libs/storybook/` owns reusable React components, page compositions, fonts, and compiled styles. It publishes ESM JavaScript, TypeScript declarations, and stylesheet exports. React and React DOM are peer dependencies. The portal links `@compallm/storybook` through the npm file dependency `file:../libs/storybook` and consumes its compiled package exports. Build the library with `npm --prefix libs/storybook run build` before resolving its JavaScript, declarations, or styles in the portal. React and React DOM resolve from the portal in Vite to keep one runtime across the local link. The library does not import portal source.
+`libs/storybook/` owns reusable React components, page compositions, fonts, and compiled styles. It publishes ESM JavaScript, TypeScript declarations, and stylesheet exports. React and React DOM are peer dependencies. The portal links `@compallm/storybook` through the npm file dependency `file:../libs/storybook` and consumes its public package exports. Vite development selects the `compallm-source` condition for source updates; production selects the compiled exports. Build the library with `npm --prefix libs/storybook run build` before production bundling or checking its published declarations. React and React DOM resolve from the portal in Vite to keep one runtime across the local link. The library does not import portal source.
 
 Storybook renders the same implementations with sample data and caller-supplied handlers. Previews run without Rust, PostgreSQL, authentication, or generated API clients. Library packaging, previews, and portal email authentication integration are implemented.
 
