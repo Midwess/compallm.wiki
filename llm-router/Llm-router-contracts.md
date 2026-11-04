@@ -21,32 +21,32 @@ while let Some(result) = router.join_next().await {
 
 ## HeaderReceived
 
-`ScheduleLabel` is a local marker trait. Custom label types implement it without a derive macro; labels are distinguished by Rust type. Both `add_systems(label, systems)` and `configure_schedule(label, configure)` accept any label. Router stores definitions by TypeId and builds independent schedules for each connection. HeaderReceived and BodyStarted are invoked at this stage; registering other labels does not run them.
+`StageLabel` is a local marker trait. Custom label types implement it without a derive macro; labels are distinguished by Rust type. Both `add_processors(label, processors)` and `configure_stage(label, configure)` accept any label. Router stores definitions by TypeId and builds independent stages for each connection. HeaderReceived and BodyStarted are invoked at this stage; registering other labels does not run them.
 
-`Resources` stores typed values for one connection. RouterModel and PeerAddress are inserted before reading; RequestHeader is inserted after parsing. `Res<T>` reads a resource, `ResMut<T>` mutates one, and `Local<T>` holds default-initialized system state. Resources use checked RefCell borrowing without unsafe code. Missing resources or conflicting borrows produce errors rather than aliased mutable references. Resource types must be Send + Sync + 'static; no Resource derive is required.
+`Resources` stores typed values for one connection. RouterModel and PeerAddress are inserted before reading; RequestHeader is inserted after parsing. `Res<T>` reads a resource, `ResMut<T>` mutates one, and `Local<T>` holds default-initialized processor state. Resources use checked RefCell borrowing without unsafe code. Missing resources or conflicting borrows produce errors rather than aliased mutable references. Resource types must be Send + Sync + 'static; no Resource derive is required.
 
-`IntoSystem` converts normal functions into stateful System instances; SystemParam fetches their declared parameters. Systems accept up to four parameters and return either unit or io::Result<()>. No boxed async closure is needed. Systems must not block on network I/O or hold resource borrows across awaits.
+`IntoProcessor` converts normal functions into stateful Processor instances; ProcessorParam fetches their declared parameters. Processors accept up to four parameters and return either unit or io::Result<()>. No boxed async closure is needed. Processors must not block on network I/O or hold resource borrows across awaits.
 
 ```rust
 fn inspect(header: Res<RequestHeader>, model: Res<RouterModel>) {
     println!("{} {}", model.0.name, header.method);
 }
-router.add_systems(HeaderReceived, inspect);
+router.add_processors(HeaderReceived, inspect);
 ```
 
-Registration accepts cloneable functions, captured closures, or tuples. Independent system instances are created for each connection, preserving connection-local closure and Local state. Explicitly captured Arc values may share consumer state. Systems execute sequentially in registration order; tuple chain syntax also declares that sequence. An I/O error stops execution and returns through the connection task. There is no dependency graph, before/after configuration, condition engine, parallel executor, or ECS World.
+Registration accepts cloneable functions, captured closures, or tuples. Independent processor instances are created for each connection, preserving connection-local closure and Local state. Explicitly captured Arc values may share consumer state. Processors execute sequentially in registration order; tuple chain syntax also declares that sequence. An I/O error stops execution and returns through the connection task. There is no dependency graph, before/after configuration, condition engine, parallel executor, or ECS World.
 
-The implementation separates resources.rs, system.rs, schedule.rs, router.rs, connection.rs, and header.rs. lib.rs contains declarations and exports. Execution enters BodyStarted after HeaderReceived succeeds and ends after BodyStarted, without body consumption or provider dispatch.
+The implementation separates resources.rs, processor.rs, stage.rs, router.rs, connection.rs, and header.rs. lib.rs contains declarations and exports. Execution enters BodyStarted after HeaderReceived succeeds and ends after BodyStarted, without body consumption or provider dispatch.
 
-Header parsing accepts at most 32 KiB and 64 fields and uses a 4 KiB buffered reader. Incomplete, malformed, or oversized headers fail before systems run. No headers are logged by the library. There is no header timeout yet; the caller controls cancellation. No request-body consumption, provider dispatch, or further schedules are included.
+Header parsing accepts at most 32 KiB and 64 fields and uses a 4 KiB buffered reader. Incomplete, malformed, or oversized headers fail before processors run. No headers are logged by the library. There is no header timeout yet; the caller controls cancellation. No request-body consumption, provider dispatch, or further stages are included.
 
 ## BodyStarted and selected provider resources
 
-BodyStarted marks the transition into the body-processing stage. It runs once after successful HeaderReceived systems, before the reader consumes any body bytes. It also runs for requests with no body and never waits for payload arrival. The same Resources store is shared across both schedules, so header changes and resources remain visible. Header rejection skips BodyStarted.
+BodyStarted marks the transition into the body-processing stage. It runs once after successful HeaderReceived processors, before the reader consumes any body bytes. It also runs for requests with no body and never waits for payload arrival. The same Resources store is shared across both stages, so header changes and resources remain visible. Header rejection skips BodyStarted.
 
-Systems can request `Commands` to queue `insert_resource(value)`. Inserts are applied after that system succeeds and all parameter borrows have ended, before the next system runs. A failed system discards its pending inserts and stops processing. This is a small deferred insertion facility, not a transaction: ordinary ResMut changes are not rolled back on failure.
+Processors can request `ContextWriter` to queue `insert_resource(value)`. Inserts are applied after that processor succeeds and all parameter borrows have ended, before the next processor runs. A failed processor discards its pending inserts and stops processing. This is a small deferred insertion facility, not a transaction: ordinary ResMut changes are not rolled back on failure.
 
-A consumer-supplied selection system can inspect its available provider instances and insert a selected instance or Arc handle. The next system reads that exact resource through Res<T>. Selection failures propagate as I/O errors. No built-in provider ordering, health, credential, protocol, or fallback rules are selected here; concrete provider clients remain unimplemented. The executable example uses an explicitly synthetic provider instance to demonstrate resource insertion without contacting an upstream.
+A consumer-supplied selection processor can inspect its available provider instances and insert a selected instance or Arc handle. The next processor reads that exact resource through Res<T>. Selection failures propagate as I/O errors. No built-in provider ordering, health, credential, protocol, or fallback rules are selected here; concrete provider clients remain unimplemented. The executable example uses an explicitly synthetic provider instance to demonstrate resource insertion without contacting an upstream.
 
 ## Example
 
@@ -62,4 +62,4 @@ From another terminal:
 printf 'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n' | nc 127.0.0.1 7000
 ```
 
-An optional bind address argument supports `127.0.0.1:0`. Model resolution, other schedules, plugins, authorization policy, body processing, provider dispatch, and fallback remain separate work.
+An optional bind address argument supports `127.0.0.1:0`. Model resolution, other stages, plugins, authorization policy, body processing, provider dispatch, and fallback remain separate work.
