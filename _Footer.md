@@ -1,1 +1,3 @@
-[Documentation home](Home) · [Compallm Project](https://github.com/orgs/Midwess/projects/7) · [Source code](https://github.com/Midwess/compallm)
+[Documentation home](https://github.com/Midwess/compallm/wiki/Home) · [Feature guide](https://github.com/Midwess/compallm/wiki/Feature-guide)
+
+[Project board](https://github.com/orgs/Midwess/projects/7) · [Source code](https://github.com/Midwess/compallm) · [Report a documentation issue](https://github.com/Midwess/compallm/issues/new)

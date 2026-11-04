@@ -1,0 +1,86 @@
+# Component library
+
+[Home](https://github.com/Midwess/compallm/wiki/Home) → [Portal](https://github.com/Midwess/compallm/wiki/Portal) → Component library
+
+The npm package in `libs/storybook/` supplies reusable React components and pages to the portal. Components are defined in `src/components/`; page compositions in `src/pages/` reuse those components. Stories import the production implementations and provide sample data.
+
+## Package contract
+
+Publish ESM JavaScript, TypeScript declarations, and compiled styles. React and React DOM are peer dependencies. Keep the library build separate from the static Storybook build. Consumers import supported package entry points rather than private source paths.
+
+`npm run dev` runs Storybook through Vite with Tailwind compilation and CSS hot updates. Preview scanning includes components, pages, stories, and Storybook configuration; no separate CSS build is required when editing utilities. `npm start` runs the same preview server.
+
+`npm run build` produces minified, tree-shakeable ESM, declarations, and minified Tailwind output. Scan production components and pages for the package stylesheet; preview-only utilities and Storybook code remain outside the published library. `npm run build:storybook` separately builds preview demos and the route examples.
+
+Consumers create a stable controller and wrap pages in the public `AuthControllerContext` from `@compallm/storybook/context`. Pages read the controller from context and do not accept a controller prop or create their own provider. The controller exposes a stable store and explicit event/action methods. Export a factory function that initializes a fresh vanilla Zustand store from library defaults and optional caller overrides. The interface does not require inheritance; a consumer class can implement it.
+
+Pass the stable controller through scoped React Context. Context carries the instance, not a copy of its changing state. UI parts use selectors to subscribe to individual values; avoid whole-store subscriptions at page or form roots. Subscribe to primitive or stable derived values, and use shallow comparison when combining values into a new object. Changing a field or countdown must not rerender unrelated page sections. Local focus and disclosure state can remain in base components.
+
+UI events call controller methods; UI code does not mutate the store. Controller methods read the current snapshot when invoked and own asynchronous requests and state transitions. Keep API clients, authentication storage, application routing, and provider credentials outside the library. Consumer-created controllers are initialized once per page instance. Preview classes implement the same interfaces without a backend, and their owner starts and cleans up timers and pending-operation guards.
+
+## Shared primitives
+
+Reusable controls and interaction surfaces live in `src/components`, with
+supported package exports and independent stories. Feature pages compose them
+rather than maintaining their own checkbox, searchbox, field, table, dialog,
+or popup implementations. Use named parts such as `Dialog.Content`,
+`Dialog.Header`, `Dialog.Title`, `Dialog.Body`, and `Dialog.Footer`; page code
+supplies children and domain callbacks. Distinct alert-dialog and menu
+components express different interaction contracts without mode flags.
+
+Dialog primitives own native modal focus containment, Escape dismissal requests,
+and focus restoration. Outside clicks do not dismiss dialogs. Including `Dialog.Discard` adds automatic
+discard confirmation to dismissal requests. Consumers include that part only
+when confirmation is required; they do not implement a separate warning dialog.
+Confirming discard invokes the root close callback; keeping changes returns
+to the original dialog. Alert dialogs
+provide explicit confirmation actions. Popup primitives own menu dismissal,
+keyboard navigation, positioning, focus restoration, and shared entrance motion.
+Fields associate labels and inputs; searchboxes include decorative SVG search
+icons. Checkboxes preserve native input semantics with SVG state indicators.
+Table parts preserve native table semantics and share overflow handling.
+Feature controllers retain request, validation, navigation, and persistence
+responsibilities; shared primitives do not import feature state.
+
+## Component behavior
+
+Form controls expose values, changes, validation, pending state, and disabled state through their public APIs. Preserve native semantics and accessible names. Floating option lists support keyboard selection, dismissal, and focus restoration without changing the surrounding document flow.
+
+Provider SVG assets are packaged locally with source attribution. Brand components
+preserve artwork proportions and do not fetch logos at runtime. Avatar controls
+report file selections to their consumer, which owns upload and persistence.
+Ordered key/value editors preserve row identities while reordering and report
+only completed entries. Effort mapping controls report named level values and
+keep selection and editing focus local. Field help is supplied through a reusable
+`FieldHelp` control that exposes an accessible name and contextual explanation
+on hover or keyboard focus; Escape dismisses it without changing form values.
+
+Shared styles and assets are packaged with the library. Import only required Phosphor SVG components; avoid a runtime registry that bundles the entire icon catalog. Decorative icons are hidden from assistive technology; icon-only actions have accessible names.
+
+See [authentication page callbacks](https://github.com/Midwess/compallm/wiki/Login-interface).
+
+## Notifications
+
+`Toast` presents info, error, or warning messages and calls `onDismiss` when dismissed. Consumers own visibility, timing, queueing, deduplication, and recovery actions. Toasts do not retry requests or perform navigation. Informational and warning messages use polite status announcements; errors use an alert. Notifications do not take focus when mounted.
+
+Keep field-specific validation inline. Use toasts for operation-level feedback with safe, actionable messages; never display raw exceptions, credentials, or provider payloads. The shared `RichMessage` sanitizes API-provided inline markup and safe links using DOMPurify before rendering; it never executes message HTML. Authentication form errors and toast messages share this renderer. The portal uses Sonner to host the shared toast UI. Controllers report operation failures through a shared notification function. It displays the API response’s `message` unchanged, uses a safe generic message for unexpected failures, and ignores cancelled requests. Authentication form errors use contextual inline feedback, with the API wording preserved; failures are not duplicated as toasts or replaced by status-derived messages.
+
+## Sidebar composition
+
+The library exports `Sidebar`, `SidebarHeader`, `SidebarSection`, `SidebarFolder`, and `SidebarItem`. Consumers compose workspace identity, grouped destinations, and nested model links from these primitives. Sections and folders use native disclosure elements, keeping their state independent. Disclosure behavior respects reduced-motion preferences. Consumers supply selected links, destination URLs, and workspace/search/create callbacks. The workspace header opens a dismissible options menu with a Settings action supplied by the consumer. Selecting Settings closes the menu and invokes its callback; the library does not choose an application route. Optional navigation callbacks integrate with client routers while modified clicks retain browser behavior.
+
+Storybook supplies fictional providers, models, and conversations. The sidebar does not fetch data, infer permissions, or register application routes. Main-page and portal integration remain separate.
+
+## Main-page composition
+
+`MainPage` provides the application shell with a caller-supplied `sidebar` slot and `children` for feature content. The shell owns viewport containment; sidebar navigation and main content scroll independently. Feature content supplies its own headings and data. The component does not instantiate controllers, register routes, or load workspace data. Consumers own any page controller and context.
+
+Import the shell through `@compallm/storybook/pages/main`. Storybook demonstrates the empty shell and content scrolling with local sidebar fixtures. Portal routing remains unchanged by this component.
+
+The workspace menu offers Settings, organization switching, and Sign out. Sign out closes the menu and invokes the consumer callback; session termination belongs to the consumer. Consumers supply organization IDs, names, the active ID, and a selection callback. The organization submenu opens on hover or keyboard activation; selecting an organization closes both menus and invokes the consumer callback. Selection does not itself change authorization or persist a session.
+
+Popup, popover, and dialog motion comes from the shared theme and respects reduced-motion preferences.
+
+## Page headers
+
+Compose page headers as `<PageHeader><Title>…</Title><Functions>…</Functions></PageHeader>`. The header owns the page heading and caller-provided actions. `Title` supplies heading semantics; `Functions` groups the actions. No header component creates controllers or invokes navigation automatically.

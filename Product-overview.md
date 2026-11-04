@@ -6,11 +6,11 @@ To deploy the application, follow the [setup guideline](https://github.com/Midwe
 
 ## Planning status
 
-Planned features describe intended scope. Each feature's `adr.md` describes its current architecture, solution, and unresolved requirements. No release commitment is implied by listing a planned feature.
+Planned features describe intended scope. Each feature's architecture page describes its current solution and unresolved requirements. No release commitment is implied by listing a planned feature.
 
 ## Feature plans
 
-Each feature has an architecture page and focused pages for its flows and configuration. The navigation sidebar groups them by feature. Delivery status is tracked in the [Compallm Project](https://github.com/orgs/Midwess/projects/7).
+Each feature has an architecture page and focused pages for its flows and configuration. The [feature guide](https://github.com/Midwess/compallm/wiki/Feature-guide) groups the architecture pages; each feature sidebar lists its focused pages. Delivery status is tracked in the [Compallm Project](https://github.com/orgs/Midwess/projects/7).
 
 - [Login](https://github.com/Midwess/compallm/wiki/Login): [Email](https://github.com/Midwess/compallm/wiki/Login-email), [GitHub](https://github.com/Midwess/compallm/wiki/Login-github), and [GitLab](https://github.com/Midwess/compallm/wiki/Login-gitlab).
 - [Mailing](https://github.com/Midwess/compallm/wiki/Mailing): bounded asynchronous SMTP delivery and recipient throttling.
