@@ -10,9 +10,9 @@ The root `router` crate accepts the Core `Model` entity in `Router::new(model)`.
 
 During runtime, `on_connection(&mut self, stream)` creates a `Connection` and spawns its asynchronous `run` future on Tokio. A Router-owned `JoinSet` stores the task handles. `join_next()` lets the caller observe completion, I/O failure, or task failure and removes that completed task from tracking. Each connection owns its stream and reads incrementally. Dropping Router aborts its tracked tasks.
 
-For the first transport demonstration, `Connection::run` echoes received bytes using a fixed 4 KiB buffer and awaits writes before reading more. Echo is a placeholder interception behavior, not provider dispatch. The caller owns stream acquisition, admission limits, and shutdown. A long-lived consumer must reap completed tasks rather than accumulate handles.
+The first schedule is `HeaderReceived`. `Connection::run` reads one HTTP/1 request header block, parses it, and runs registered systems sequentially. A system error stops the schedule and returns through the task handle. Processing then ends; no body or provider processing follows. Header bytes are limited to 32 KiB and 64 fields. A 4 KiB buffered reader may read ahead but does not collect the body. TLS termination belongs outside Router. The caller owns stream acquisition, admission limits, and shutdown. A long-lived consumer must reap completed tasks rather than accumulate handles.
 
-The runnable example obtains one connection outside Router, passes its stream to `on_connection`, then waits for the task or Ctrl-C. TCP connections are not HTTP requests; parsing, shared-port organization/model resolution, API integration, and TLS remain separate work.
+The runnable example obtains one connection outside Router, passes its stream to `on_connection`, registers a HeaderReceived system, then waits for the task or Ctrl-C. TCP connections are not HTTP requests; parsing, shared-port organization/model resolution, API integration, and TLS remain separate work.
 
 ## Future composition boundaries
 
@@ -20,7 +20,7 @@ The intended flow is transport parsing, authorization, unified request mapping, 
 
 Gateway owns authentication, access, allowances, and usage attribution. Core owns domain invariants; PostgreSQL owns persistence and queries. Logical models, provider models, and bindings must be enabled and organization ownership must match before dispatch. Provider calls happen outside database transactions with pooled clients and bounded timeouts. Secrets stay outside public responses and logs.
 
-Schedules, typed resource injection, protocol adapters, provider dispatch, fallback, and compatibility are not part of the first TCP interception example. No OpenAI endpoint, provider set, or capability coverage is selected. No Bevy dependency or ECS is required for this first step.
+Only the HeaderReceived schedule is included. Other schedules, typed resource injection, protocol adapters, provider dispatch, fallback, and compatibility remain future work. No OpenAI endpoint, provider set, or capability coverage is selected. No Bevy dependency or ECS is required for this first step.
 
 ## Status
 
