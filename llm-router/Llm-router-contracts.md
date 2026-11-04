@@ -21,7 +21,7 @@ while let Some(result) = router.join_next().await {
 
 ## HeaderReceived
 
-`HeaderReceived` derives Bevy's ScheduleLabel. Router stores registration configurations; admission builds a fresh Schedule by applying registered configuration functions for that connection. A connection-local World holds the Schedule in its Schedules resource. After asynchronous parsing, Connection inserts RequestHeader, RouterModel, and PeerAddress resources and calls world.run_schedule(HeaderReceived).
+`HeaderReceived` derives Bevy's ScheduleLabel. Both `add_systems(label, systems)` and `configure_schedule(label, configure)` accept any ScheduleLabel. Router stores definitions by interned label; admission builds a fresh Schedules registry by applying the registered configuration functions. A connection-local World owns that registry. After asynchronous parsing, Connection inserts RequestHeader, RouterModel, and PeerAddress resources and calls world.run_schedule(HeaderReceived).
 
 Systems are ordinary synchronous functions converted by IntoSystem. They declare dependencies with typed parameters such as Res<RequestHeader>, Res<RouterModel>, ResMut<RequestHeader>, and Local<T>. Bevy initializes and caches parameter access and system state in the connection's Schedule. World data and executable system state are not shared across connections; explicitly captured Arc values can still be shared by the consumer.
 
@@ -34,7 +34,7 @@ router.add_systems(HeaderReceived, inspect);
 
 `add_systems` accepts cloneable functions or tuples, allowing new system instances for every connection. Bevy's configured graphs are not Clone. Use `configure_schedule(HeaderReceived, |schedule| { schedule.add_systems((first, second).chain()); })` to build chain, before/after, sets, and run conditions independently per connection. Registration order is not a sequencing guarantee; use explicit chain or ordering constraints. Configuration changes affect future connections only.
 
-This replaces the async callback list. Standard Bevy system error handling applies; returning an error does not imply middleware-style short-circuiting. Authorization and rejection policy are not implemented. Panics surface through Tokio task join errors. Systems must not block on socket I/O or retain World borrows across awaits; Tokio remains responsible for stream reads and future network operations. Only HeaderReceived runs in this first implementation.
+This replaces the async callback list. Standard Bevy system error handling applies; returning an error does not imply middleware-style short-circuiting. Authorization and rejection policy are not implemented. Panics surface through Tokio task join errors. Systems must not block on socket I/O or retain World borrows across awaits; Tokio remains responsible for stream reads and future network operations. Only HeaderReceived runs in this first implementation. Additional labels can be registered, but registration alone never executes a schedule; a future processing stage must explicitly call run_schedule with its label.
 
 Header parsing accepts at most 32 KiB and 64 fields and uses a 4 KiB buffered reader. Incomplete, malformed, or oversized headers fail before systems run. No headers are logged by the library. There is no header timeout yet; the caller controls cancellation. No request-body processing, provider dispatch, or additional schedules are included.
 
