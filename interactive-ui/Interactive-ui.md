@@ -1,3 +1,5 @@
+[![Colorful city lights through raindrops](https://raw.githubusercontent.com/wiki/Midwess/compallm/assets/wallpaper-city-lights-e54345a5ebc8.jpg)](https://unsplash.com/photos/raindrops-on-window-with-city-lights-64tzklnRPf8)
+
 # Interactive UI
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Interactive UI](https://github.com/Midwess/compallm/wiki/Interactive-ui)

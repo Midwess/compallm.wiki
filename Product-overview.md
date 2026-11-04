@@ -1,3 +1,5 @@
+[![Colorful city lights through raindrops](https://raw.githubusercontent.com/wiki/Midwess/compallm/assets/wallpaper-city-lights-e54345a5ebc8.jpg)](https://unsplash.com/photos/raindrops-on-window-with-city-lights-64tzklnRPf8)
+
 # Product overview
 
 Compallm helps individuals and teams work, learn, and build with LLMs in an organization workspace. It combines model access and usage governance with chat, interactive content, plugins, and knowledge notebooks.

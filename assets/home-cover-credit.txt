@@ -1,4 +1,4 @@
-Asset: home-cover.jpg
+Asset: wallpaper-city-lights-e54345a5ebc8.jpg
 Artist: Kevin Grieve
 Title: Raindrops on window with city lights
 Collection: https://unsplash.com/t/wallpapers
