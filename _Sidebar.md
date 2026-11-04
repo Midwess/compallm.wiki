@@ -1,5 +1,16 @@
 [Home](Home) · [Overview](Product-overview) · [Setup](Setup)
-[Database schema](Database-schema)
+
+**[Database schema](Database-schema)**
+
+- [Overview](Database-schema)
+- [Identity and membership](Database-schema-Identity-and-membership)
+- [Models and routing](Database-schema-Models-and-routing)
+- [Client requests](Database-schema-Client-requests)
+- [Token usage](Database-schema-Token-usage)
+- [Image usage](Database-schema-Image-usage)
+- [Audio usage](Database-schema-Audio-usage)
+- [Video usage](Database-schema-Video-usage)
+- [Constraints and types](Database-schema-Constraints)
 
 **[Login](Login)**
 
