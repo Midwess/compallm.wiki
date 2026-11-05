@@ -25,7 +25,7 @@ while let Some(result) = router.join_next().await {
 
 `Resources` stores typed values for one connection. RouterModel and PeerAddress are inserted before reading; RequestHeader is inserted after parsing. `Res<T>` reads a resource, `ResMut<T>` mutates one, and `Local<T>` holds default-initialized processor state that persists across connections for this Router. Resources use checked RefCell borrowing without unsafe code. Missing resources or conflicting borrows produce errors rather than aliased mutable references. Resource types must be Send + Sync + 'static; no Resource derive is required.
 
-`IntoProcessor` converts normal functions into stateful Processor instances; ProcessorParam fetches their declared parameters. Processors accept up to four parameters and return either unit or io::Result<()>. No boxed async closure is needed. Processors must not block on network I/O or hold resource borrows across awaits.
+`IntoProcessor` accepts struct instances implementing Processor directly and converts normal functions into stateful Processor instances; ProcessorParam fetches their declared parameters. Processors accept up to four parameters and return either unit or io::Result<()>. No boxed async closure is needed. Processors must not block on network I/O or hold resource borrows across awaits.
 
 ```rust
 fn inspect(header: Res<RequestHeader>, model: Res<RouterModel>) {
@@ -47,6 +47,12 @@ BodyStarted marks the transition into the body-processing stage. It runs once af
 Processors can request `ContextWriter` to queue `insert_resource(value)`. Inserts are applied after that processor succeeds and all parameter borrows have ended, before the next processor runs. A failed processor discards its pending inserts and stops processing. This is a small deferred insertion facility, not a transaction: ordinary ResMut changes are not rolled back on failure.
 
 A consumer-supplied selection processor can inspect its available provider instances and insert a selected instance or Arc handle. The next processor reads that exact resource through Res<T>. Selection failures propagate as I/O errors. No built-in provider ordering, health, credential, protocol, or fallback rules are selected here; concrete provider clients remain unimplemented. The executable example uses an explicitly synthetic provider instance to demonstrate resource insertion without contacting an upstream.
+
+## Struct processors
+
+A struct implements the safe `Processor::run(&mut self, &Resources) -> io::Result<()>` method and can be passed directly to add_processors, alone or alongside functions in a tuple. The registration adapter retains the original instance without cloning it. Its fields persist across connections; resource lookup failures propagate through the stage. No unsafe method or access declaration is required because processors execute sequentially with checked resource borrows.
+
+The intercept_tcp example registers an InspectHeader struct with a persistent invocation counter. Its run method reads RequestHeader, RouterModel, and PeerAddress from Resources. BodyStarted still demonstrates function-based processors and selected provider insertion.
 
 ## Example
 
