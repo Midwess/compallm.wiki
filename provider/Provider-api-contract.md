@@ -1,169 +1,126 @@
-![Tree beneath a starry night sky](https://raw.githubusercontent.com/wiki/Midwess/compallm/assets/wallpaper-tree-night-2786c94e7037.jpg)
+# Provider API contract
 
-# Provider creation API contract
+[Home](https://github.com/Midwess/compallm/wiki/Home) → [Providers](https://github.com/Midwess/compallm/wiki/Provider) → Provider API contract
 
-[Home](https://github.com/Midwess/compallm/wiki/Home) → [Providers](https://github.com/Midwess/compallm/wiki/Provider) → Provider creation API contract
+## Scope and status
 
-## Scope and implementation
+Decision: registry discovery and organization-scoped provider management use the
+contracts below. Implementation is limited to Rust schemas, generated OpenAPI,
+TypeScript clients/validators, and consumer type adapters. These operations are
+not registered HTTP routes. Registry loading, authorization, credential protection,
+persistence, and upstream calls remain unimplemented. No migration is required.
 
-The planned endpoints create organization-owned connections and optionally test
-unsaved configuration. Neither endpoint nor `ProviderIntegrationService` is
-implemented. Storybook previews use consumer controllers without these APIs.
-Rust/OpenAPI must generate the consumer API guide and client when implemented.
-Shared input components and generated browser validators exist independently of these
-endpoints; see [shared validation](https://github.com/Midwess/compallm/wiki/Portal-validation).
+Rust owns input rules and exports them through the [shared input contract](https://github.com/Midwess/compallm/wiki/Portal-validation).
+Portal and Storybook consume the same generated package. UI drafts keep strings,
+local row IDs, searches, and credentials in their existing scopes. Contract linkage
+does not authorize network calls or simulate successful server operations.
 
-Provider identity supplies editable connection defaults in the frontend. Each
-configured text-model draft owns its operation, endpoint path, limits, effort
-mappings, and explicit prices. Creating provider models does not create
-organization-facing logical models or router bindings.
+All operations require a verified session and owner/administrator membership in
+the current organization. Scope comes from the session, never a body organization
+ID. Cookie writes follow the existing same-origin policy. JSON uses camelCase;
+input objects reject unknown properties. Persisted IDs are positive decimal
+strings, preserving precision in JavaScript. Registry IDs are separate opaque strings.
 
-Provider-model persistence already uses direct service/protocol fields and
-typed JSONB configuration. Each provider model requires a complete connection,
-with its upstream base URL only in `connection.baseUrl`; provider connections
-have no enabled flag. The request fields below describe the planned frontend
-submission contract, not the persistence representation. Server integration
-must define their translation to Core service/protocol, connection, limits,
-thinking, and pricing types before implementing these endpoints. See
-[provider-model storage](https://github.com/Midwess/compallm/wiki/Model-models-and-providers#provider-model-storage).
+## Operations
 
-Both operations require authentication and owner/admin membership in the
-current organization. Organization scope comes from the verified session,
-never a request-body organization ID. Cookie requests use the existing
-same-origin policy. JSON uses camelCase; reject unknown fields.
+| Method and path | Operation ID | Success |
+| --- | --- | --- |
+| `GET /api/provider-registry` | `listProviderRegistry` | `200`, `{ providers: [...] }` |
+| `GET /api/provider-registry/{registryId}` | `getProviderRegistry` | `200`, `{ provider, models }` |
+| `GET /api/providers` | `listProviders` | `200`, `{ providers: [...] }` |
+| `GET /api/providers/{providerId}` | `getProvider` | `200`, provider detail |
+| `POST /api/providers` | `createProviders` | `201`, `{ providers: [...] }` in request order |
+| `PUT /api/providers/{providerId}` | `replaceProvider` | `200`, provider detail |
+| `PATCH /api/providers/{providerId}` | `patchProvider` | `200`, provider detail |
+| `DELETE /api/providers/{providerId}` | `deleteProvider` | `204`, no body |
 
-## Batch creation
+Lists return the complete current collection; pagination and server filtering
+are outside this initial contract. Registry list entries contain `id`, `name`,
+`protocol`, and `baseUrl` connection defaults. `protocol` is a catalog family hint
+(`openai_compatible`, `anthropic`, or `provider_specific`), not a provider-wide
+request adapter. Registry detail adds model identities, supported text operations,
+capability flags, descriptions, and optional context, effort, and price defaults.
+Unknown prices are omitted, never represented as zero. Discovery does not enable
+models, use credentials, or contact upstream inference services.
 
-`POST /api/providers`, operation ID `createProviders`:
+Saved-provider summaries contain `id`, `name`, and `baseUrl`. Detail adds configured
+models and header names. Reads never return API keys, header values, credential
+hashes, or credential-derived previews. Avatar upload remains a separate unresolved
+contract and is not accepted by these requests.
 
-```json
-{
-  "providers": [{
-    "name": "OpenAI production",
-    "baseUrl": "https://api.openai.com/v1",
-    "apiKey": "synthetic-write-only-key",
-    "models": [{
-      "name": "gpt-4.1",
-      "protocol": "openai_chat_completions",
-      "path": "/chat/completions",
-      "maxContextTokens": 1048576,
-      "effortMapping": { "low": "low", "medium": "medium" },
-      "catalogRef": { "provider": "openai", "model": "gpt-4.1" },
-      "pricing": {
-        "inputUsdPerMillionTokens": "2.00",
-        "outputUsdPerMillionTokens": "8.00",
-        "cachedUsdPerMillionTokens": "0.50"
-      }
-    }]
-  }]
-}
-```
+## Creation and models
 
-A provider requires a trimmed nonblank name, HTTP(S) base URL, write-only
-credential, and at least one enabled model. Reject credentials, query strings,
-and fragments in base URLs. Provider names are organization-scoped; proposed
-comparison preserves case after trimming. PostgreSQL uniqueness remains the
-concurrency guard when simultaneous requests pass preliminary name checks.
+Creation accepts `{ providers: [definition, ...] }`. Each definition contains
+`name`, `baseUrl`, `apiKey`, `headers`, and `models`. Names are trimmed, required,
+and at most 120 Unicode scalar values; comparison preserves case. Base URLs are
+absolute HTTP(S), at most 512 characters, with no whitespace, credentials, query,
+fragment, or backslash. Keys are required, contain no whitespace, and have at most
+512 characters. Header entries are `{ key, value }`, retaining submitted order.
+Names follow HTTP token syntax, are at most 128 characters, and are unique ignoring
+case. Values and Authorization syntax use the shared HTTP rules.
 
-Discovery lists provider identities before model selection. Models are scoped
-to the selected provider catalog. Submit only explicitly enabled definitions;
-merely viewing a catalog entry does not configure it. A preset and a custom
-connection use the same creation contract. Explicit edits take precedence over
-later catalog changes, including edits to model identifiers and prices.
-
-## Model configuration
+A model write contains `configuration` and, on updates, an optional persisted `id`.
+Creation rejects model IDs. Configuration contains:
 
 | Field | Contract |
 | --- | --- |
-| `name` | Required nonblank upstream identifier; trim whitespace, preserve case, unique within the connection. |
-| `protocol` | Required `openai_chat_completions`, `openai_responses`, or `anthropic_messages`. |
-| `path` | Required editable endpoint path with no host, scheme, query, fragment, or traversal segments. |
-| `maxContextTokens`, `maxOutputTokens` | Optional positive integer limits; null/missing means unspecified. |
-| `effortMapping` | Optional object mapping `low`, `medium`, `high`, `xhigh`, and `max` to nonblank model-specific strings. Missing keys are unmapped; `None` is an editing hint, never a submitted mapping. |
-| `catalogRef` | Optional exact catalog provider/model identity, independent of an edited upstream name. |
-| `pricing` | Three required nonnegative decimal-string token prices. |
+| `name` | 1–40 ASCII letters, digits, underscores, or hyphens; unique within the connection. |
+| `protocol` | `openai_chat_completions`, `openai_responses`, or `anthropic_messages`. |
+| `path` | Required endpoint path, at most 40 characters, beginning with `/`; shared safe-path character rules apply. |
+| `maxContextTokens` | Required integer from 1 to 4,294,967,295; new UI drafts start at 250,000. |
+| `enabled` | Boolean, defaults to true. At least one configured model must be enabled. |
+| `effortMapping` | Optional `low`, `medium`, `high`, `xhigh`, and `max` fields; each configured value uses model-name characters with a 25-character limit. Empty mappings use `{}`. |
+| `capabilities` | Declared capability flags; defaults to `[]`. |
+| `inputPrice`, `outputPrice`, `cachedPrice` | Required exact nonnegative decimal strings in USD per million tokens, below one trillion with at most eight fractional digits. Explicit zero is free. |
+| `catalogRef` | Optional `{ provider, model }` registry identity; independent of edited names. |
 
-The model-creation operation supplies a protocol-specific default path:
-`/chat/completions`, `/responses`, or `/messages`. Append the submitted path to
-the connection base URL, normalizing the joining slash while preserving the
-base path prefix. `https://api.openai.com/v1` plus `/responses` becomes
-`https://api.openai.com/v1/responses`. A model cannot replace the connection's
-host by submitting an absolute or protocol-relative URL. The selected operation
-still determines the request/response adapter; editing its route does not
-change its wire format. Media and arbitrary protocols are outside this flow.
+Model detail contains a required persisted `id` and the same `configuration`.
+Creating connections creates no logical models or router bindings. Append the
+model path to the base URL while preserving its path prefix. Maximum output tokens,
+media adapters, and arbitrary protocols are outside this text-model contract.
+Registry model names may retain upstream punctuation; enabling or editing one
+requires a valid configured model name and all explicit prices.
 
-Prices are USD per million input, output, and cache-read tokens. All three
-values must be present, nonblank, nonnegative decimal strings with at most
-eight decimal places. Explicit `"0"` is free; missing values never imply zero
-or trigger catalog lookup. Do not accept currency symbols, separators, `Auto`,
-or binary floating-point JSON amounts. Cache writes and non-token billing are
-separate contracts. Each submitted model stores its own prices; changing one
-model must not modify another model or historical usage snapshots.
+## Replacement, partial updates, and deletion
 
-Custom header values may contain secrets. The library keeps them in memory and
-preserves entry order while editing; they must not be copied into URL state or
-logs. Header names are case-insensitive and unique and values cannot contain
-line breaks. The API representation, secret-header protection, and persisted
-ordering must be settled before server integration. Avatar upload and storage
-also require an explicit server contract; selecting an image in the library
-only provides a local preview and consumer callback.
+PUT requires `name`, `baseUrl`, `headers`, and `models`. PATCH accepts any nonempty
+subset of those fields. Collections are replaced completely when supplied; omitted
+PATCH fields remain unchanged. Empty header arrays remove all custom headers.
+Model arrays must contain at least one enabled model and unique names and IDs.
+An existing model ID preserves its identity while replacing its configuration;
+no ID creates a model; omitted existing models are removed. IDs must belong to the
+connection and organization. State-dependent ownership and removal checks remain
+server work.
 
-## Validation and persistence
+Both update methods accept an optional `apiKey`. Omission preserves the stored
+credential; empty strings and null are invalid. Other optional update fields also
+reject explicit null. For updates, each header contains `key` and optional `value`:
+omitting a value preserves the stored value for that case-insensitive name.
+New header names require a value. This allows clients to preserve secrets they
+cannot read. Changing a header name requires its replacement value.
 
-Core owns shared invariants through Validify. HTTP normalization reuses those
-rules. The planned service coordinates authorization, name checks, credential
-protection, ID generation, and persistence. PostgreSQL owns database models,
-queries, checked conversions, and concurrency guards.
+DELETE removes the connection, its configured provider models, and associated
+router bindings within the organization. It does not delete logical models or
+usage history. Exact repository retention and foreign-key behavior must be checked
+before runtime deletion is implemented.
 
-The proposed batch is atomic: reject every item if any connection or model
-fails. Reads and credential protection precede the write transaction. Use one
-short transaction to group provider and model inserts, ending it immediately
-after the writes. Creation makes no upstream calls and never requires a
-successful connection test. No database transaction spans email or HTTP calls.
+## Errors and implementation boundaries
 
-`201 Created` returns providers in request order with decimal-string IDs, safe
-connection configuration and model configuration/prices, including model enabled
-states. Never return credentials or credential-derived values. Submitted models
-default to enabled; connections have no enabled flag. Reads, updates, and cloning retain the write-only
-credential boundary described in [management](https://github.com/Midwess/compallm/wiki/Provider-management).
+Errors retain `{ "message": "..." }`. `400` covers malformed or unsupported
+configuration; `401` requires authentication; `403` denies role/origin access;
+`404` covers missing registry entries or organization-scoped providers; `409`
+covers provider-name conflicts. Mutations are atomic, including the creation
+batch. No response echoes secrets or raw upstream payloads. Detailed field-error
+codes, parameters, and messages remain deferred.
 
-| Status | Meaning |
-| --- | --- |
-| `400` | Malformed or unsupported configuration, duplicate model names, or invalid prices; nothing saved. |
-| `401` | Missing/invalid Compallm authentication. |
-| `403` | Organization role or cookie-origin checks deny access. |
-| `409` | Provider-name conflict within the batch, stored data, or concurrent insert; nothing saved. |
-| `500` | Internal failure with no partial batch commit. |
+Core Validify rules own input invariants. The future management service owns
+state-dependent authorization, conflicts, secret protection, and identity checks.
+PostgreSQL owns persistence and concurrency guards. Credential processing and
+reads precede short transactions grouping multiple writes. No transaction spans
+an external call. PUT, PATCH, create, and delete perform no inference requests.
 
-Errors retain `{ "message": "..." }`; an optional proposed `issues` array has
-JSON Pointer `path`, `code`, and safe `message`. Never echo credentials or raw
-upstream responses. If a conflict cannot be safely assigned to one item, use an
-operation-level message instead of inventing a field issue.
-
-## Test unsaved configuration
-
-`POST /api/providers/test-connection`, operation ID `testProviderConnection`,
-accepts one complete provider definition without the batch wrapper. It does not
-save providers, reserve names, create model routes, or require a stored ID.
-Provider-name uniqueness is not checked. Authorization and configuration/price
-validation precede the bounded upstream probe.
-
-A completed test returns `200` with `success` and per-model results in submitted
-order. Success requires every submitted model to pass. Failure codes include
-`invalid_credentials`, `connection_failed`, `timeout`, `model_unavailable`, and
-`rate_limited`. Upstream authentication failure is a test outcome rather than
-Compallm HTTP `401`. Malformed requests and Compallm authorization failures use
-the normal error envelope. A test result applies only to that configuration at
-that moment and does not guarantee later availability.
-
-## Unresolved server requirements
-
-- Translating frontend operation/path, limits, effort-name mappings, and prices
-  into the existing typed model configuration, including complete connections.
-  Catalog identity storage and effort-name mapping persistence remain unresolved.
-- Header representation, secret storage, and avatar upload policy.
-- Credential encryption, rotation, and provider adapter coverage.
-- Batch/model limits, request sizes, exact probes, concurrency budgets,
-  cancellation, admission policy, and probe usage charges.
-- Acceptance of proposed atomic batching, case-sensitive name comparison,
-  decimal-string IDs, and structured error issues.
+Connection testing remains separately planned in [provider management](https://github.com/Midwess/compallm/wiki/Provider-management).
+Its probe, billing, cancellation, and admission rules are unresolved and no test
+endpoint is added here. Translating text-model configuration to Core persistence,
+registry sourcing/refresh, encryption/rotation, request and collection size limits,
+and secret-header storage remain unresolved before runtime integration.

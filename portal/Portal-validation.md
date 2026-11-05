@@ -15,7 +15,9 @@ Supported length, range, and pattern constraints must preserve accepted values.
 String length counts Unicode scalar values, matching Validify; JavaScript UTF-16
 length must not silently replace that rule. Custom URL, HTTP header, decimal, and
 normalization policies need explicit export support. Unknown validation rules or
-modifiers fail generation instead of disappearing. Rules requiring database state,
+modifiers fail generation instead of disappearing. Nested request references and
+optional update fields retain their shared constraints; omission is distinct from
+explicit null. Provider operations are schema-only until handlers are implemented. Rules requiring database state,
 authorization, or upstream services remain server checks.
 
 Provider input contracts cover connection names, base URLs, write-only API keys,

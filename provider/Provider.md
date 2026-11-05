@@ -78,10 +78,10 @@ Credential persistence maps the existing `ProviderApiKey` storage value to
 Credential encryption, rotation, and provider-specific integration behavior
 remain unresolved.
 
-The [API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract) defines proposed request/response schemas
-for `POST /api/providers` and `POST /api/providers/test-connection`. Atomicity,
-name comparison, limits, and error extensions remain proposed as specified
-there. A successful connection test is a result for the submitted configuration
+The [API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract) defines registry list/detail and provider
+list/detail, batch creation, PUT replacement, PATCH updates, and deletion. Rust
+schemas and generated consumer contracts do not register runtime handlers.
+Connection testing, credential protection, and request-size limits remain planned. A successful connection test is a result for the submitted configuration
 at that moment, not a requirement or guarantee for later creation or inference.
 
 ## Related pages
