@@ -34,8 +34,15 @@ Credentials and custom header values remain in memory. Headers can contain
 secrets and must never enter URL parameters, logs, or ordinary read responses.
 An empty new header entry is not saved. Entering its key creates an editable
 entry, and reordering preserves its key/value pair and stable identity.
-Header names are case-insensitive and unique; invalid names and line breaks
-are rejected. Avatar selection reports a file to the consumer; the library
+Header names are case-insensitive and unique and must match the HTTP field-name
+token grammar without surrounding whitespace. Values accept HTTP field-content
+bytes (horizontal tabs, spaces, visible ASCII, and Latin-1 bytes); other control
+characters, line breaks, DEL, and characters above Latin-1 are rejected.
+Authorization values require an authentication scheme with HTTP token syntax.
+Credentials, when present, use token68 or comma-separated authentication
+parameters with token or quoted-string values. Basic and Bearer require their
+token68 credentials; Bearer tokens cannot contain whitespace. Invalid headers
+prevent saving and connection testing. This checks syntax, not credential validity. Avatar selection reports a file to the consumer; the library
 provides a local preview rather than uploading it. Remote avatar persistence
 and accepted upload policy remain unresolved.
 
