@@ -52,7 +52,7 @@ HttpOnly access cookie; nonsecure local development uses compallm-access. Automa
   "name": "providerId",
   "required": true,
   "schema": {
-    "type": "string"
+    "$ref": "#/components/schemas/ProviderResourceId"
   }
 }
 ```
@@ -79,7 +79,7 @@ Safe management detail. API keys and header values are absent by construction.
 | --- | --- | --- | --- |
 | baseUrl | string | true |  |
 | headers | array | true |  |
-| id | string | true |  |
+| id | string | true | Positive u64 as a decimal string. |
 | models | array | true |  |
 | name | string | true |  |
 
@@ -111,7 +111,10 @@ Safe management detail. API keys and header values are absent by construction.
       "type": "array"
     },
     "id": {
-      "type": "string"
+      "description": "Positive u64 as a decimal string.",
+      "pattern": "^[1-9][0-9]*$",
+      "type": "string",
+      "x-compallm-format": "resourceId"
     },
     "models": {
       "items": {
@@ -258,7 +261,10 @@ Safe management detail. API keys and header values are absent by construction.
             "x-compallm-input": true
           },
           "id": {
-            "type": "string"
+            "description": "Positive u64 as a decimal string.",
+            "pattern": "^[1-9][0-9]*$",
+            "type": "string",
+            "x-compallm-format": "resourceId"
           }
         },
         "required": [

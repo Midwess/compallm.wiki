@@ -53,7 +53,7 @@ HttpOnly access cookie; nonsecure local development uses compallm-access. Automa
   "name": "providerId",
   "required": true,
   "schema": {
-    "type": "string"
+    "$ref": "#/components/schemas/ProviderResourceId"
   }
 }
 ```

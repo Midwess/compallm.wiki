@@ -73,7 +73,10 @@ Content type: `application/json`.
             "type": "string"
           },
           "id": {
-            "type": "string"
+            "description": "Positive u64 as a decimal string.",
+            "pattern": "^[1-9][0-9]*$",
+            "type": "string",
+            "x-compallm-format": "resourceId"
           },
           "name": {
             "type": "string"

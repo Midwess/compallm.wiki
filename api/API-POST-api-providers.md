@@ -273,7 +273,10 @@ Content type: `application/json`.
             "type": "array"
           },
           "id": {
-            "type": "string"
+            "description": "Positive u64 as a decimal string.",
+            "pattern": "^[1-9][0-9]*$",
+            "type": "string",
+            "x-compallm-format": "resourceId"
           },
           "models": {
             "items": {
@@ -350,7 +353,10 @@ Content type: `application/json`.
                   "x-compallm-input": true
                 },
                 "id": {
-                  "type": "string"
+                  "description": "Positive u64 as a decimal string.",
+                  "pattern": "^[1-9][0-9]*$",
+                  "type": "string",
+                  "x-compallm-format": "resourceId"
                 }
               },
               "required": [
