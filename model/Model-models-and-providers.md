@@ -29,6 +29,11 @@ clients. Its name is unique within that organization. For example, an
 organization can publish `general-chat` without exposing which external
 provider serves each request.
 
+Logical model names use one or more ASCII letters, digits, underscores, or
+hyphens (`^[A-Za-z0-9_-]+$`). Whitespace and other punctuation are invalid.
+This naming rule is specified for model management; runtime validation remains
+planned. It does not restrict identifiers supplied by upstream providers.
+
 A model owns caller-facing configuration:
 
 - the stable model name;
