@@ -36,7 +36,7 @@ router.add_processors(HeaderReceived, inspect);
 
 Registration accepts cloneable functions, captured closures, or tuples. Independent processor instances are created for each connection, preserving connection-local closure and Local state. Explicitly captured Arc values may share consumer state. Processors execute sequentially in registration order; tuple chain syntax also declares that sequence. An I/O error stops execution and returns through the connection task. There is no dependency graph, before/after configuration, condition engine, parallel executor, or ECS World.
 
-The implementation separates resources.rs, processor.rs, stage.rs, router.rs, connection.rs, and header.rs. lib.rs contains declarations and exports. Execution enters BodyStarted after HeaderReceived succeeds and ends after BodyStarted, without body consumption or provider dispatch.
+The crate groups stream handling and HTTP header parsing in connection/, and processors, stages, and typed resources in processing/. router.rs remains the facade; lib.rs declares modules and re-exports the existing public paths. This organization does not change execution or consumer imports. Execution enters BodyStarted after HeaderReceived succeeds and ends after BodyStarted, without body consumption or provider dispatch.
 
 Header parsing accepts at most 32 KiB and 64 fields and uses a 4 KiB buffered reader. Incomplete, malformed, or oversized headers fail before processors run. No headers are logged by the library. There is no header timeout yet; the caller controls cancellation. No request-body consumption, provider dispatch, or further stages are included.
 
