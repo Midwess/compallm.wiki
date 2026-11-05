@@ -22,8 +22,7 @@ catalog and may add custom model definitions with explicit prices.
 Implementation status: Persistence schema and repository implemented. The Core
 provider entity represents its associated provider models, but repository
 relation loading, HTTP handlers, and provider integrations are not implemented.
-Core creation uses the entity-based service contract described below; its
-implementation is planned. The library provides a consumer-controlled provider form
+Core entity-based creation and provider/model insertion are implemented. The library provides a consumer-controlled provider form
 with creation, saved-configuration, and clone previews; see [component integration](https://github.com/Midwess/compallm/wiki/Portal-add-provider#controller-integration).
 Provider models use their table migration's diagram-aligned service/protocol
 and typed JSONB configuration. Its schema-only transition is defined in
@@ -65,7 +64,7 @@ These management flows remain planned for runtime integration.
 
 Provider persistence and services require organization scope. The repository
 only executes requested data operations and maps database outcomes; provider
-counts, query limits, and other business validation belong to the future
+counts, query limits, and other business validation belong to the
 workflow that invokes it. The library assigns each text model its selected operation and editable endpoint
 path; provider identity supplies connection defaults. Server integration must
 validate the operation/path combination. Typed service/protocol, connection, headers, limits, thinking, and pricing

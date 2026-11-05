@@ -77,8 +77,8 @@ The Core service accepts `Provider` entities, not HTTP DTOs or a parallel creati
 entity. Each input pairs a provider with a separate `ProviderApiKey` holding a
 protected storage value. It supports one provider or a nonempty batch for one
 organization, returning the created entities in input order. HTTP adaptation and
-credential encryption remain separate integration responsibilities. Runtime
-implementation of this contract is planned.
+credential encryption remain separate integration responsibilities. The Core service and provider/model insertion are implemented; HTTP integration
+remains planned.
 
 The caller must authorize owner/admin access and set the parent organization's
 positive ID from trusted context. Input provider/model IDs and model ownership
