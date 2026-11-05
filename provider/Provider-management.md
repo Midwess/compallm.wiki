@@ -26,9 +26,9 @@ Authorization uses organization membership and role.
 ## Creation and connection testing
 
 Creation accepts multiple providers for one organization in a single request.
-The planned `ProviderIntegrationService` validates input, checks provider-name
-conflicts within that organization and within the submitted batch, protects
-credentials, and persists the providers. PostgreSQL's organization/name unique
+The Core `CreationService` validates entities, detects duplicate provider names
+within the submitted batch, and persists providers with their models. The caller
+authorizes organization access and protects credentials before invoking it. PostgreSQL's organization/name unique
 constraint remains the final guard against concurrent conflicting requests.
 An application precheck cannot replace that constraint.
 
@@ -70,6 +70,41 @@ server persistence for this model-specific configuration remains planned. Merely
 catalog entries does not configure or enable them. Creation submits only the
 enabled model definitions; unselected catalog entries remain catalog data.
 Every submitted catalog or custom model requires all three explicit prices.
+
+## Core creation contract
+
+The Core service accepts `Provider` entities, not HTTP DTOs or a parallel creation
+entity. Each input pairs a provider with a separate `ProviderApiKey` holding a
+protected storage value. It supports one provider or a nonempty batch for one
+organization, returning the created entities in input order. HTTP adaptation and
+credential encryption remain separate integration responsibilities. Runtime
+implementation of this contract is planned.
+
+The caller must authorize owner/admin access and set the parent organization's
+positive ID from trusted context. Input provider/model IDs and model ownership
+fields are replaced: the service generates fresh IDs and derives every model's
+organization and provider from its parent. Names are trimmed with case preserved.
+Provider names are unique within the batch and organization; upstream model
+names are nonblank and unique within each submitted provider. Upstream identifiers
+may contain punctuation and do not use logical-model naming restrictions.
+
+Every provider requires at least one enabled model. Each model supplies its complete
+connection and supported service/protocol configuration, distinct capabilities,
+positive optional limits, valid thinking controls, and explicit valid pricing.
+No connection inheritance or catalog lookup occurs. Availability is preserved.
+Connections require a valid HTTP(S) base URL, positive timeout, and valid
+authentication placement. Headers must be syntactically valid and unique ignoring
+case. Only non-secret headers belong in these entities; secret-header protection
+remains unresolved for HTTP integration. Validation errors must not echo values.
+
+Validate the whole batch and generate IDs before writing. Use one short
+transaction for provider/model inserts, without reads or external calls inside it.
+PostgreSQL's unique constraint supplies the existing-name and concurrent-conflict
+guard; a full provider listing or preliminary name lookup is unnecessary. Any
+failure rolls back the batch. Repository insertion persists the entity's model
+collection using the caller's transaction; repository relation loading and model
+updates remain separate work. Core depends on the existing repository contract
+and scoped connection context; SQL and ORM conversions stay in PostgreSQL.
 
 ## Viewing, editing, and cloning
 

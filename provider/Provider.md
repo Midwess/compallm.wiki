@@ -21,8 +21,9 @@ After choosing a provider, callers choose enabled models from that provider's
 catalog and may add custom model definitions with explicit prices.
 Implementation status: Persistence schema and repository implemented. The Core
 provider entity represents its associated provider models, but repository
-relation loading, the Core management service, API, and provider integrations
-are not implemented. The library provides a consumer-controlled provider form
+relation loading, HTTP handlers, and provider integrations are not implemented.
+Core creation uses the entity-based service contract described below; its
+implementation is planned. The library provides a consumer-controlled provider form
 with creation, saved-configuration, and clone previews; see [component integration](https://github.com/Midwess/compallm/wiki/Portal-add-provider#controller-integration).
 Provider models use their table migration's diagram-aligned service/protocol
 and typed JSONB configuration. Its schema-only transition is defined in
@@ -33,11 +34,13 @@ administrator may manage the LLM providers in that organization. Ordinary
 members cannot add, change, or remove provider connections, and a role in one
 organization grants no access to providers in another organization.
 
-The planned Core `ProviderIntegrationService` in
-`provider/integration_service.rs` coordinates organization-scoped provider
-creation, input validation, name conflicts, and credential protection. Creation
-accepts multiple providers in one request and does not contact upstream
-providers or require a successful connection test.
+Core `provider::CreationService` accepts the existing `Provider` entity with
+its models and a separate write-only `ProviderApiKey` containing an already
+protected storage value. Single and batch creation share validation and atomic
+persistence. The caller authorizes owner/admin access and sets the organization
+from trusted context. The service generates fresh identities and assigns model
+ownership from the parent. Creation makes no upstream calls. See
+[the Core creation contract](https://github.com/Midwess/compallm/wiki/Provider-management#core-creation-contract).
 
 A separate planned API accepts complete unsaved connection configuration and
 tests it without inserting or updating any provider. Testing is optional and
