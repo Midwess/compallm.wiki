@@ -4,6 +4,7 @@
 
 - [Architecture and decisions](https://github.com/Midwess/compallm/wiki/Llm-router)
 - [Crate contracts and examples](https://github.com/Midwess/compallm/wiki/Llm-router-contracts)
+- [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec)
 - [Custom model routing](https://github.com/Midwess/compallm/wiki/Llm-router-custom-model)
 
 **Reference**
