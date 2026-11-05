@@ -24,6 +24,15 @@ Signup and signin requests use Validify during extraction. Email addresses are t
 
 With a valid OTP credential, malformed JSON, unknown body fields (including the legacy `token` field), or invalid field formats return 400 before persistence is called. Invalid email-code request fields return 400 before mailing. A well-formed but incorrect code, expired challenge, or invalid signature still returns 401 through Core authentication. Validation errors do not echo emails, codes, or token values. Request rules are also described in the generated API guide and TypeScript hover documentation.
 
+Signup, signin, resend, and confirmation-route restoration consume the shared
+[Rust-derived contracts](https://github.com/Midwess/compallm/wiki/Portal-validation).
+The planned email adapter preserves the current Rust parser and normalization;
+it does not replace email syntax with a browser-specific rule. OTP entry uses
+exported length and character constraints, and controllers validate the complete
+request before submission. Storybook controllers reuse these contracts offline.
+Detailed field-error codes and messages remain deferred; the API error envelope
+and existing inline feedback are unchanged.
+
 ## SMTP configuration
 
 | Environment variable | Required | Development default | Purpose |

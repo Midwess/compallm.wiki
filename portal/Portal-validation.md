@@ -59,5 +59,11 @@ from Vite dependency prebundling so regenerated exports reload without stale cac
 Custom validators provide a sibling `<function>_contract` exporter; standard length and
 range attributes need no repeated schema annotation. The derive currently supports
 concrete named structs, string lengths, numeric ranges, custom exporters, and trimming.
-Unsupported rules fail rather than becoming advisory comments. Email validation still
-uses the existing server policy; exporting an equivalent browser email parser is separate work.
+Unsupported rules fail rather than becoming advisory comments. Authentication uses the same contract path for signup/signin email requests and
+OTP confirmation. The email extension is planned: its explicit browser adapter
+preserves the existing Rust `email_address` policy, including quoted local parts,
+domain literals, supported Unicode, and byte limits. Export trimming and ASCII-only
+lowercasing from the Rust request rules. Native browser email syntax and route-local
+regexes must not add a conflicting policy. Shared acceptance fixtures verify the
+adapter against Rust before use. OTP entry length and accepted characters come from
+the generated confirmation contract in production and Storybook previews.

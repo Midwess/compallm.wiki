@@ -14,6 +14,11 @@ Controllers can be classes. They expose a stable store for UI subscriptions and 
 
 Request-code admission must succeed before entering code verification. Failed admission preserves the submitted email. Signup and signin use distinct endpoints; an existing signup email produces a conflict and must not silently trigger signin.
 
+Email submission and confirmation-route metadata use the generated signup/signin
+contracts. Email normalization trims Rust whitespace and lowercases ASCII letters;
+the explicit browser adapter follows the existing Rust email policy. Native email
+input syntax does not override that policy. The email adapter is planned.
+
 Verification accepts six ASCII digits and allows only one request in flight. A complete code triggers verification. Suppress duplicate verification of an unchanged failed code; changing the code permits another attempt. Temporary failures support explicit retry without requiring code re-entry. Failed verification preserves the code and email context.
 
 Resending explicitly requests a replacement challenge. The portal uses the returned OTP `lifetime.throttleSeconds` to count down the 30-second OTP resend throttle, independently of challenge expiry; it does not invent a fixed delay. The SMTP cooldown remains independent. Failed or throttled resend preserves the current challenge. Successful admission clears the entered code. Queue admission does not guarantee inbox delivery.
