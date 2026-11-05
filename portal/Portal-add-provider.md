@@ -19,6 +19,14 @@ provider identity does not determine every model's protocol. No provider-level
 mode, protocol, or user-configurable timeout is required by the library flow.
 Concrete upstream clients still require bounded request timeouts.
 
+Connection names are required and limited to 120 characters. Base URLs are
+required, limited to 512 characters, and must be absolute HTTP or HTTPS URLs
+with a hostname, without whitespace, embedded credentials, query, or fragment.
+A base path and explicit port are allowed. API keys contain at most 512
+characters and no whitespace. A key is required for creation and cloning;
+an empty replacement key while editing preserves the saved credential.
+Invalid connection fields prevent saving and connection testing.
+
 Credentials and custom header values remain in memory. Headers can contain
 secrets and must never enter URL parameters, logs, or ordinary read responses.
 An empty new header entry is not saved. Entering its key creates an editable
