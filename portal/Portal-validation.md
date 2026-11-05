@@ -53,7 +53,9 @@ do not add library test runners or interaction suites.
 The contract package builds ESM and declarations with `npm --prefix libs/contract run build`.
 Portal and library installation prepare this dependency automatically. Ordinary contract
 generation also rebuilds it. Storybook and Portal exclude the local contract package
-from Vite dependency prebundling so regenerated exports reload without stale cached schemas. Rust/TypeScript parity checks run with
+from Vite dependency prebundling so regenerated exports reload without stale cached schemas.
+Portal explicitly prebundles the contract package’s Zod dependency at startup. This
+prevents visiting a lazy-loaded route from discovering Zod late and triggering a full-page reload. Rust/TypeScript parity checks run with
 `cargo test -p compallm-test --test input_contract` and
 `node --test test/tests/input_contract.mjs` after generation.
 Custom validators provide a sibling `<function>_contract` exporter; standard length and
