@@ -2,28 +2,30 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router) → SEC execution
 
-## Ownership and status
+## Ownership
 
-The root sec crate is the proposed shared execution foundation. It uses only the Rust standard library and has no dependency on Core, Router, HTTP, PostgreSQL, Tokio, Bevy, or Shipyard. Router retains model ownership, TCP tasks, protocol parsing, and HeaderReceived/BodyStarted labels. SEC owns typed Resources, processors, stages, plugins, and execution state.
+SEC provides App/plugin registration, typed Resources, processor conversion, lazy stages, and manual execution. It uses hecs for component storage/borrowing and Tokio for async tasks and blocking-worker execution. It has no Core, Router, HTTP, database, provider, replay, Bevy, or Shipyard dependency. Router owns its model, supplied streams, protocol driver, and stage labels.
 
-App registers stage definitions and shared resource handles. execution() snapshots those definitions and resources through Arc handles. Each Execution owns separate mutable Resources and executable stage instances. Stages and conditions are initialized lazily when reached, then cached with processor fields and Local state. Later App changes affect future executions only. Captured Arc values intentionally share their pointees; caller-owned state must use appropriate synchronization.
+App stores immutable stage definitions and shared Arc services. execution() snapshots these handles cheaply. Each Execution owns separate hecs-backed Resources, processor instances, Local state, and lazy stage plans. Each resource type is stored on a private hecs entity. Shared<T> accesses App-owned Arc values; mutable shared services synchronize their own internals. Res/ResMut use checked per-type borrowing before hecs access, returning an error on conflict. SEC adds no unsafe code.
 
-## Composition and execution
+## Composition and invocation
 
-A Plugin implements build(&self, &mut App) to register resources and processors. add_plugins accepts a plugin or tuple. Omitting a plugin omits that capability in subsequently created executions. This is setup-time composition; runtime plugin removal and lifecycle cleanup are not provided.
+Plugin::build registers resources and processors with App. Plugins are installed during setup; omitting a plugin omits its registrations from future executions. Runtime plugin removal is not included. Existing execution snapshots are unaffected by later App changes.
 
-App supports add_processors and configure_stage with arbitrary StageLabel types. Drivers explicitly call execution.run_stage(label). Registration alone never triggers a stage. Repeating a stage reuses its state and does not undo prior effects or restore input. Replay buffering and calling stages again in the desired order belong to Router plugins/drivers, not SEC.
+Functions, closures, and Processor structs register through add_processors. StageLabel selects a stage; registration never runs one. run_stage executes synchronous work sequentially. run_stage_async executes synchronous and asynchronous work according to dependencies and resource compatibility. Repeating either call reuses that execution's stage state, with no rewind or automatic input restoration. Router plugins/drivers own replay retention and the decision to invoke stages again.
 
-A processor can be a safe Processor struct, function, or mutable closure. Res/ResMut provide checked connection-local resource access; Shared reads an Arc-backed App resource; Local retains processor state. ContextWriter queues insertion until processor success. Failed processors discard pending insertions and stop execution; existing ResMut changes are not rolled back. Typed missing-resource and borrow errors propagate as I/O errors.
+## Async and parallel execution
 
-## Ordering and conditions
+async_processor wraps async functions. Async arguments are owned resource snapshots (Owned<T> where T: Clone), Shared<T> handles, or ContextWriter. They do not retain a hecs resource borrow across await. Synchronous functions continue using Res, ResMut, Shared, ContextWriter, and Local.
 
-chain adds dependencies between consecutive processors. before/after refer to registered processor types within the same stage; tuple constraints apply to the group. A stable topological order is prepared lazily and cached. Missing dependency targets and cycles fail before processors execute. Otherwise unordered processors use registration order. This executor is sequential; dependencies express correctness without claiming parallelism.
+chain/before/after establish completion dependencies. Plans are validated for missing targets and cycles before execution. The async executor runs a bounded wave of ready, compatible processors. App's maximum parallelism is snapshotted per Execution; its default follows available CPU parallelism. Compatible reads may overlap; read/write and write/write conflicts are serialized. Custom Processor structs and ContextWriter access default to exclusive execution. Explicit access declarations can refine custom work; actual borrowing remains checked. Conditions contribute their resource access too.
 
-run_if evaluates a typed boolean or I/O-result condition before its processor. False skips that processor; dependent processors are not automatically denied or skipped. Security gates must return an error or explicitly guard downstream processors. Conditions have their own execution-local parameter state. A processor/condition failure stops the stage.
+Synchronous processors execute on Tokio blocking workers; asynchronous processors run as Tokio tasks. Task ownership preserves processor state for later calls. All wave members finish before successful deferred writes are applied in registration order and dependent work starts. After a failure, no subsequent wave starts; already-running siblings may finish and their successful writes are retained. Parallel failure is not rollback. Ordinary ResMut writes and external side effects are never rolled back.
 
-## Async boundary and limitations
+ContextWriter insertion is local to a processor invocation. Failure/skip discards only that invocation's pending writes. Conditions evaluate before their processor; false skips that processor, not its dependents. Authorization must return an error or explicitly guard downstream work.
 
-Processors and conditions are synchronous. Socket/database futures stay in the consumer's driver or owned background tasks; no resource borrow is held across an await. SEC has no async processor conversion, output piping, arbitrary parallel resource access, entity queries, or persistence semantics in this foundation. Those require separate contracts before implementation.
+## Cancellation and limits
 
-Consumers use sec::prelude for App, Execution, Plugin, Resources, Res, ResMut, Shared, Local, ContextWriter, Processor, Stage, and stage configuration traits. Shared resources are inserted as Arc<T>; each execution references the same underlying shared value without a mutable SEC borrow. Shared mutable services manage their own synchronization.
+Canceling an async stage invalidates that stage for reuse; drop the Execution. Async tasks are aborted, while already-running blocking work may finish. Its deferred writes are not applied after cancellation. Network calls and side effects need consumer-owned cancellation/idempotency policies.
+
+The synchronous runner rejects stages containing async processors. Output piping and entity-query exposure are separate future APIs. SEC does not implement a protocol lifecycle, buffering, fallback, persistence, or arbitrary mutation of the hecs World during running processors.
