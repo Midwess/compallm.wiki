@@ -4,41 +4,26 @@
 
 ## Decision and scope
 
-Each organization-facing logical model has a dedicated `Router` instance. Its model identity scopes shared configuration and future provider resources, plugins, and processing stages. Concurrent connections have independent stream state. Provider clients may eventually be shared across model Routers through reference-counted handles.
+Each caller-facing logical Model has a dedicated Router. Connections share its Model and configured services while keeping their own stream state. Provider clients may eventually be shared across Routers through Arc handles.
 
-The root `router` crate accepts the Core `Model` entity in `Router::new(model)`. Router shares this fixed entity with connections through `Arc<Model>`; it does not detect models or obtain sockets.
+`Router::new(model)` accepts the Core Model. The caller selects it and supplies established TCP streams; Router neither detects models nor obtains sockets.
 
-Router embeds `sec::App`. Registration defines plugins, shared services, and processors before connection admission. `on_connection(&mut self, stream)` snapshots the definitions into a separate `Execution`, creates a `Connection`, and spawns its `run` future on Tokio. Each connection owns its stream, typed Resources, processor fields, Local state, and lazy stage cache. A stage is built only when first reached and reused within that connection. Model and explicitly shared services retain their Arc identity; no stage mutex serializes connections.
+Router embeds `sec::App` for plugins and processor registrations. `on_connection(&mut self, stream)` snapshots those registrations into an independent Execution, creates a Connection, and spawns its `run` future on Tokio. Each connection owns its stream, Resources, processor fields, Local state, and lazy stages. Stages are built when first reached and reused in that connection. Model and shared services retain their Arc identity; no stage mutex serializes connections.
 
 ## Connection workflow
 
-The caller supplies an established TCP stream and selects the model before admission. The HTTP driver inside `Connection::run` triggers stages explicitly; registering a label does not determine when it runs.
+Read this from top to bottom for one connection. The caller has already selected the Model and configured Router before supplying the stream. Other connections can run the same flow independently.
 
 ```mermaid
-sequenceDiagram
-    participant Caller
-    participant Router
-    participant Connection as Connection task
-    participant Execution as Local SEC Execution
-    Caller->>Router: new(model), then register plugins/processors
-    Caller->>Router: on_connection(stream)
-    Router->>Execution: app.execution(): snapshot definitions
-    Router->>Connection: spawn run(stream, Arc Model, Execution)
-    Router-->>Caller: Return and accept further streams
-    Note over Connection,Execution: Each stream has independent state and lazy stages
-    Connection->>Execution: Insert RouterModel and PeerAddress
-    Connection->>Connection: Read and parse one HTTP/1 header
-    Connection->>Execution: Insert RequestHeader
-    Connection->>Execution: await run_stage_async(HeaderReceived)
-    alt HeaderReceived succeeds
-        Connection->>Execution: await run_stage_async(BodyStarted)
-    else HeaderReceived fails
-        Note over Connection,Execution: BodyStarted is skipped
-    end
-    Connection-->>Router: Finish with result retained in JoinSet
-    Caller->>Router: join_next().await
-    Router-->>Caller: Task result and connection I/O result
+flowchart TB
+    Admit["Caller: on_connection(stream)"] --> Task["Router starts a Connection task"]
+    Task --> Parse["Connection reads and parses headers"]
+    Parse --> Header["Run HeaderReceived processors"]
+    Header -->|Success| Body["Run BodyStarted processors"]
+    Body --> End["Connection ends<br/>Caller collects its result with join_next()"]
 ```
+
+If parsing or a stage fails, the connection ends with an error. HeaderReceived failure skips BodyStarted. The code in `Connection::run` decides this order by explicitly awaiting each stage.
 
 Malformed, incomplete, or oversized headers fail before stage execution. Headers are limited to 32 KiB and 64 fields. The 4 KiB reader may read ahead but does not collect the body. `BodyStarted` runs after HeaderReceived succeeds, before body consumption, even for an empty body. Processing currently ends after BodyStarted and closes the stream; provider dispatch and response forwarding remain unimplemented.
 
@@ -54,24 +39,21 @@ router.add_processors(BodyStarted, (select_provider, inspect_provider).chain());
 router.on_connection(stream)?;
 ```
 
-Solid arrows show execution order; dotted arrows show typed resource access. The HTTP driver advances between stages. Within BodyStarted, the dependency makes the selected resource visible before its consumer runs.
+Follow the arrows in order. The insertion box is SEC work between the two BodyStarted processors, after active work finishes.
 
 ```mermaid
-flowchart TD
-    Header["Connection Resource: RequestHeader"] -. "Res&lt;RequestHeader&gt;" .-> Authorize
-    subgraph Headers["HeaderReceived"]
-        Authorize["authorize"] -->|"chain(): success"| InspectHeader["inspect_header"]
+flowchart TB
+    subgraph Headers["1. HeaderReceived"]
+        Authorize["authorize<br/>Read RequestHeader and check access"] --> Inspect["inspect_header<br/>Runs after authorization"]
     end
-    Authorize -->|Error| Stop["Fail connection; skip BodyStarted"]
-    InspectHeader -->|"Driver awaits stage success"| Select
-    Pool["Shared Arc ProviderPool"] -. "Shared&lt;ProviderPool&gt;" .-> Select
-    subgraph Body["BodyStarted"]
-        Select["select_provider"] --> Barrier["Dependency waits for deferred insert<br/>Drain workers; apply SelectedProvider"]
-        Barrier --> InspectProvider["inspect_provider"]
+    subgraph Body["2. BodyStarted"]
+        Select["select_provider<br/>Choose from the shared ProviderPool"] --> Save["SEC applies the queued insertion<br/>SelectedProvider becomes a Resource"]
+        Save --> Use["inspect_provider<br/>Read SelectedProvider"]
     end
-    Select -. "ContextWriter queues insertion" .-> Selected["Connection Resource: SelectedProvider"]
-    Selected -. "Res&lt;SelectedProvider&gt;, after barrier" .-> InspectProvider
+    Inspect -->|"Header stage succeeds"| Select
 ```
+
+`authorize` reads `Res<RequestHeader>`. `select_provider` reads `Shared<ProviderPool>` and queues a SelectedProvider through ContextWriter. `inspect_provider` receives `Res<SelectedProvider>` after the insertion is applied. Both stages use the same connection Resources.
 
 Typed parameters supply resource access metadata; compatible processors can overlap within a stage's parallelism limit. `chain`, `before`, and `after` establish explicit dependencies. A false `run_if` skips only its processor, so authorization rejection must return an error or explicitly guard downstream work. Errors stop new work; running siblings may finish. Deferred insertion becomes visible after successful processing and a worker-draining barrier. Direct resource mutations and external effects are not rolled back.
 
@@ -83,7 +65,7 @@ The intended flow is transport parsing, authorization, unified request mapping, 
 
 Gateway owns authentication, access, allowances, and usage attribution. Core owns domain invariants; PostgreSQL owns persistence and queries. Logical models, provider models, and bindings must be enabled and organization ownership must match before dispatch. Provider calls happen outside database transactions with pooled clients and bounded timeouts. Secrets stay outside public responses and logs.
 
-Further stages, protocol adapters, provider dispatch, fallback, and compatibility remain future work. No OpenAI endpoint, provider set, or capability coverage is selected. HeaderReceived and BodyStarted are the scaffold's only driven moments.
+Only HeaderReceived and BodyStarted run today. Further stages, OpenAI endpoints, provider protocols, and capability coverage remain unspecified.
 
 ## Status
 
