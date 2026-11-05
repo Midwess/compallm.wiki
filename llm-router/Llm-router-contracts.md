@@ -52,23 +52,19 @@ A consumer-supplied selection processor can inspect its available provider insta
 
 A struct implements the safe `Processor::run(&mut self, &Resources) -> io::Result<()>` method and can be passed directly to add_processors, alone or alongside functions in a tuple. Direct registration clones the prototype for each connection; configure_stage can instead construct fresh non-Clone instances. Owned fields persist within a connection; resource lookup failures propagate through the stage. No unsafe method is required. Custom structs default to exclusive access; access declarations can enable compatible parallel work while actual borrows remain checked.
 
-The intercept_tcp example registers an InspectHeader struct with a persistent invocation counter. Its run method reads RequestHeader, RouterModel, and PeerAddress from Resources. BodyStarted still demonstrates function-based processors and selected provider insertion.
+The ECS Router example uses function processors with a Local counter. A consumer can also implement Processor on a struct and register a cloneable prototype or use configure_stage to construct independent instances.
 
-## Example
+## Runnable ECS Router example
 
-`router/examples/intercept_tcp.rs` constructs a Core Model, obtains a stream outside Router, and submits it. It waits for connection completion or Ctrl-C. No application startup or database migration runs.
+`router/examples/ecs_router.rs` demonstrates the current HeaderReceived and BodyStarted flow using consumer-supplied plugins. It creates a Core Model and three loopback connections outside Router, then supplies their streams through on_connection. Two demo credentials resolve to different Principals; an invalid credential returns an authorization error and never enters BodyStarted.
 
-```bash
-cargo run -p router --example intercept_tcp
-```
-
-From another terminal:
+The authorization plugin wraps an async function with async_processor. It uses Owned<RequestHeader>, a shared synthetic auth service, and ContextWriter to insert Principal. Model-access checking and header inspection depend on authorization and may overlap. A Local counter starts at one for each connection. The routing plugin reads an immutable, shared provider-availability snapshot, queues a synthetic SelectedProvider handle, and chains a processor that reads it after insertion. Availability is configured once; no health probe runs per connection.
 
 ```bash
-printf 'GET / HTTP/1.1\r\nHost: localhost\r\n\r\n' | nc 127.0.0.1 7000
+cargo run -p router --example ecs_router
 ```
 
-An optional bind address argument supports `127.0.0.1:0`. Model resolution, other stages, plugins, authorization policy, body processing, provider dispatch, and fallback remain separate work.
+The example completes automatically and prints accepted users, per-connection counters, selected provider/model, and the expected rejected connection. Output order may vary because connections and compatible processors run concurrently. It reaps every task through join_next and propagates unexpected failures. It uses no database, application startup, real authentication client, upstream request, response forwarding, or replay implementation. The Router still stops before consuming the body.
 
 ## SEC execution boundary
 
