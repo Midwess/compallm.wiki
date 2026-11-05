@@ -42,7 +42,12 @@ Authorization values require an authentication scheme with HTTP token syntax.
 Credentials, when present, use token68 or comma-separated authentication
 parameters with token or quoted-string values. Basic and Bearer require their
 token68 credentials; Bearer tokens cannot contain whitespace. Invalid headers
-prevent saving and connection testing. This checks syntax, not credential validity. Avatar selection reports a file to the consumer; the library
+prevent saving and connection testing. The editor rejects typed or pasted invalid
+header-name characters and value bytes. Basic and Bearer inputs also reject
+invalid credential characters and embedded whitespace, while permitting partial
+values during entry. Editing may temporarily leave a name or value incomplete;
+complete validation still gates saving and testing. This checks syntax, not
+credential validity. Avatar selection reports a file to the consumer; the library
 provides a local preview rather than uploading it. Remote avatar persistence
 and accepted upload policy remain unresolved.
 
