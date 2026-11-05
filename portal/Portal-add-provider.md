@@ -12,7 +12,10 @@ operations. Storybook controllers use local sample data without upstream calls.
 Provider persistence and connection-test integration remain planned.
 
 Input checks use the generated [shared contract](https://github.com/Midwess/compallm/wiki/Portal-validation).
-Local draft state is adapted to contract values before validation. Provider APIs remain planned.
+Local draft state is adapted to contract values before validation. Generated input guards
+reject invalid typed or pasted characters and overlong values for names, paths, keys,
+effort values, context numbers, prices, and headers. Clearing a field and entering
+a partial decimal remain possible; final validation gates saving. Provider APIs remain planned.
 
 ## Connection configuration
 
@@ -37,7 +40,7 @@ Credentials and custom header values remain in memory. Headers can contain
 secrets and must never enter URL parameters, logs, or ordinary read responses.
 An empty new header entry is not saved. Entering its key creates an editable
 entry, and reordering preserves its key/value pair and stable identity.
-Header names contain at most 128 characters, are case-insensitive and unique, contain at most 128 characters,
+Header names contain at most 128 characters and are case-insensitive and unique,
 and must match the HTTP field-name token grammar without surrounding whitespace. Values accept HTTP field-content
 bytes (horizontal tabs, spaces, visible ASCII, and Latin-1 bytes); other control
 characters, line breaks, DEL, and characters above Latin-1 are rejected.
@@ -68,7 +71,8 @@ host, query, fragment, or traversal segments. Append it to the connection's base
 URL while retaining the base path prefix and normalizing the joining slash.
 For example, `https://api.openai.com/v1` and `/responses` produce
 `https://api.openai.com/v1/responses`. Never resolve a leading slash by replacing
-`/v1`. Invalid input remains editable but cannot be saved.
+`/v1`. Generated input guards reject invalid characters and overlong entries. Incomplete
+values needed during entry remain editable, and final validation prevents saving them.
 
 Custom model names contain 1–40 ASCII letters, digits, hyphens, or underscores.
 Custom endpoint paths contain at most 40 characters, including the leading `/`,

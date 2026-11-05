@@ -33,9 +33,13 @@ No migration is needed for shared validation.
 
 UI drafts remain strings while editing. Explicit adapters build contract-shaped
 values, preserving decimal strings and converting context limits only after checking
-their syntax. Empty optional effort values are omitted. Invalid or incomplete drafts
-can remain editable; generated validators determine field errors and submission
-eligibility. Dirty-state detection, focus, filters, pending requests, and sequential
+their syntax. Empty optional effort values are omitted. Generated input guards reject
+typed or pasted characters and values that exceed supported limits before updating
+the draft. Guards allow deletion and incomplete values needed for entry, including an
+empty number or a trailing decimal point. Rust custom-rule exporters describe any
+distinct entry pattern alongside the final constraint; components do not repeat regexes
+or limits. Final validators still determine field errors and submission eligibility,
+including URL completeness, required values, numeric ranges, and collection rules. Dirty-state detection, focus, filters, pending requests, and sequential
 editing behavior remain local. Native constraints must come from exported metadata
 where they accurately express the rule; they must not duplicate hard-coded limits.
 
