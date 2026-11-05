@@ -34,8 +34,8 @@ Credentials and custom header values remain in memory. Headers can contain
 secrets and must never enter URL parameters, logs, or ordinary read responses.
 An empty new header entry is not saved. Entering its key creates an editable
 entry, and reordering preserves its key/value pair and stable identity.
-Header names are case-insensitive and unique and must match the HTTP field-name
-token grammar without surrounding whitespace. Values accept HTTP field-content
+Header names are case-insensitive and unique, contain at most 128 characters,
+and must match the HTTP field-name token grammar without surrounding whitespace. Values accept HTTP field-content
 bytes (horizontal tabs, spaces, visible ASCII, and Latin-1 bytes); other control
 characters, line breaks, DEL, and characters above Latin-1 are rejected.
 Authorization values require an authentication scheme with HTTP token syntax.
