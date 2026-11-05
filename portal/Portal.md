@@ -13,7 +13,13 @@ The portal is a React application built with Vite. Axum serves it and the API fr
 Storybook renders the same implementations with sample data and caller-supplied handlers. Previews run without Rust, PostgreSQL, authentication, or generated API clients. Library packaging, previews, and portal email authentication integration are implemented.
 
 API contract generation exports OpenAPI and refreshes the TypeScript client,
-including descriptions in JSDoc. Public API-guide rendering is opt-in through
+including descriptions in JSDoc. Shared input contracts generate runtime validators
+in the standalone `@compallm/contract` package under `libs/contract`. Portal and
+the component library consume the same package; neither imports the other’s source.
+Rust Validify rules own input constraints. A contract macro exports supported rules
+into OpenAPI without repeating validation constraints in schema attributes.
+Custom rules require explicit export support; unsupported rules fail generation.
+See [shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation). Public API-guide rendering is opt-in through
 the generator's `--docs-output` directory for subsequent Wiki publication.
 Ordinary generation and frontend development startup do not write documentation
 into the application repository. Documentation lives in the Compallm Wiki;

@@ -11,6 +11,9 @@ reports intents; consumers own discovery, navigation, credentials, and API
 operations. Storybook controllers use local sample data without upstream calls.
 Provider persistence and connection-test integration remain planned.
 
+Input checks use the generated [shared contract](https://github.com/Midwess/compallm/wiki/Portal-validation).
+Local draft state is adapted to contract values before validation. Provider APIs remain planned.
+
 ## Connection configuration
 
 A connection owns its name, base URL, credential, avatar, and ordered custom
@@ -89,7 +92,7 @@ hint and is never submitted as a mapped value. Levels are configured sequentiall
 first unconfigured level, but cannot skip ahead. Clearing a level also clears
 later mappings. Navigating between available levels retains entered mappings. Prices are nonnegative decimal strings in USD per million
 input, output, and cache-read tokens; explicit zero is valid, while missing,
-blank, or over-precision rates cannot enable a model. Rates accept up to eight
+blank, or over-precision rates cannot enable a model. Rates are less than one trillion and accept up to eight
 decimal places, stay as decimal strings, and reject text, signs, exponent notation,
 and separators. The editor identifies USD per million tokens and explains that
 zero represents a free rate.
