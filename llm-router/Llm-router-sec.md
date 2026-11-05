@@ -4,7 +4,7 @@
 
 ## Pattern and ownership
 
-Configure an `App` once, then create an `Execution` for each independent job. In Router, one job is one TCP connection.
+Configure App once; create an Execution per connection. Named processors/services are consumer examples; health refresh remains planned.
 
 | Name | What it does |
 | --- | --- |
@@ -14,18 +14,34 @@ Configure an `App` once, then create an `Execution` for each independent job. In
 | Processor | A function or struct that performs one piece of work. |
 | Resource | A typed value requested by a processor's parameters. |
 
-SEC applies the entity-component-system (ECS) pattern: each Execution has one hecs entity, its resource values are components, and processors perform the system role. hecs stores the values; Tokio runs concurrent work.
+In ECS terms, each Execution has one hecs entity, Resources are components, and processors are systems. Tokio drives concurrent work.
 
-`execution()` creates independent state from the App configuration. Later App changes affect only new executions. Each stage is built when first called, then reused within that execution.
+Admission snapshots App definitions. Stages are built on first use and reused. App changes affect only future executions.
 
 ```mermaid
 flowchart TB
-    Plugins["Plugins register processors and services"] --> App["App: configure once"]
-    App -->|"execution()"| A["Execution A<br/>Own Resources and processor state"]
-    App -->|"execution()"| B["Execution B<br/>Own Resources and processor state"]
+    subgraph Router["Router for one facing Model"]
+        Plugins["Plugins register capabilities<br/>Authorization, selection, mapping, usage"]
+        App["SEC App<br/>Shared stage definitions; lazy stage construction"]
+        Shared["Shared handles<br/>Arc Model, ProviderPool, AuthService"]
+        Health["RefreshProviderHealth: planned<br/>Update availability outside connections"]
+        Plugins --> App
+        Plugins --> Shared
+        Health -.-> Shared
+    end
+    App -->|"on_connection(stream A)"| A
+    App -->|"on_connection(stream B)"| B
+    subgraph A["Connection A / Execution A"]
+        ResourcesA["Own hecs World and resource entity<br/>RequestHeader A, Principal A, SelectedProvider A"]
+        StateA["Own cached processors, fields, and Local state<br/>Own stream and task"]
+    end
+    subgraph B["Connection B / Execution B"]
+        ResourcesB["Own hecs World and resource entity<br/>RequestHeader B, Principal B, SelectedProvider B"]
+        StateB["Own cached processors, fields, and Local state<br/>Own stream and task"]
+    end
 ```
 
-Both executions refer to the same explicitly shared `Arc` services. Their ordinary Resources, processor fields, and `Local` values remain separate.
+RouterModel wraps the same Arc<Model> in both entities. Shared<T> accesses shared services; Resources and processor state remain private.
 
 ## Rust example
 
@@ -85,40 +101,50 @@ run 1: world
 
 ## Register, then invoke
 
-Plugins register functions, closures, or `Processor` structs at setup. Omitting a plugin omits its registrations; runtime removal is unsupported. Direct registration clones prototypes for each execution; `configure_stage` can construct non-Clone structs lazily.
+Plugins register cloneable processor prototypes or configure_stage factories for non-Clone structs. Omitting a plugin omits its registrations; runtime removal is unsupported. StageLabel identifies a stage by type. run_stage is sequential; run_stage_async supports concurrency. Registration never invokes a stage.
 
-`StageLabel` identifies a stage by Rust type. `run_stage` is sequential; `run_stage_async` supports bounded concurrency. Repeated calls preserve Resources and processor state. Replay storage, input restoration, and stage invocation belong to the consumer's driver.
-
-`chain()`, `before()`, and `after()` define completion dependencies. Missing optional before/after targets have no effect. Access conflicts prevent overlap but do not establish producer/consumer order; use an explicit dependency when one processor needs another's output. `run_if` evaluates before its processor. False skips that processor but releases its dependents; authorization must return an error or guard downstream work explicitly.
+chain/before/after define dependencies. Missing optional targets have no effect. Access conflicts prevent overlap but do not establish producer/consumer order. False run_if skips its processor and releases dependents.
 
 ## Stage execution workflow
 
-A processor is ready when its dependencies finish. SEC starts compatible work within the parallelism limit. This diagram shows a successful run.
+After authorization inserts Principal, check_limits and inspect_header may overlap. The driver waits for the entire stage before entering BodyStarted.
 
 ```mermaid
 flowchart TB
-    Start["Driver calls run_stage_async(label)"] --> Run["Run ready processors<br/>Compatible work can run together"]
-    Run --> Finish["A processor finishes<br/>Apply queued resource insertions when safe"]
-    Finish --> Done{"All work finished?"}
-    Done -->|No| Next["Unblock dependent processors"]
-    Next --> Run
-    Done -->|Yes| Return["Return to the driver"]
+    Driver["Connection::run<br/>Insert RequestHeader; await HeaderReceived"]
+    subgraph Header["HeaderReceived: example consumer processors"]
+        Auth["authorize<br/>Owned&lt;RequestHeader&gt; + Shared&lt;AuthService&gt;<br/>ContextWriter queues Principal"]
+        Apply["SEC applies pending Principal<br/>Drain active workers before structural insertion"]
+        Limits["check_limits<br/>Owned&lt;Principal&gt; + Shared&lt;QuotaService&gt;"]
+        Inspect["inspect_header<br/>Res&lt;RequestHeader&gt; + Local&lt;u32&gt;"]
+        Done["HeaderReceived completes<br/>Both branches must succeed"]
+        Auth --> Apply
+        Apply --> Limits
+        Apply --> Inspect
+        Limits --> Done
+        Inspect --> Done
+    end
+    Driver --> Auth
+    Done --> Body["Driver calls BodyStarted"]
+    Body --> Select["select_provider<br/>Shared&lt;ProviderPool&gt; supplies cached availability"]
+    Select --> Selected["SEC applies SelectedProvider Resource"]
+    Selected --> Read["inspect_provider<br/>Res&lt;SelectedProvider&gt;"]
 ```
 
-Readers of the same Resource may overlap; writers wait. Explicit dependencies determine order.
+Both branches use after(authorize); selection/inspection use chain(). Authorization errors prevent dependent work. Local<u32> is processor-private state.
 
-First use validates the graph and typed access, rejects cycles, and caches the plan. Queued insertions pause new work, drain active processors, then apply in registration order before dependents start. Counters and conflict bitsets track readiness and access.
+Initialization rejects cycles and conflicting parameters. SEC caches counters and conflict bitsets. Pending inserts pause admission, drain workers, then apply in registration order before dependents start.
 
 Conditions contribute resource access too. Custom structs default to running alone unless they declare compatible access; registration cannot override that declaration. Maximum parallelism comes from App and defaults to available CPU parallelism.
 
 ## Resource access and failure boundaries
 
-Resources stores values on one entity in `Arc<hecs::World>`. Worker invocations temporarily share this World.
+Resources holds Arc<hecs::World> and one entity. Workers temporarily share the World.
 
-Res/ResMut alias hecs borrow guards; SEC adds no borrow counters or unsafe code. Missing Resources return I/O errors; undeclared conflicting borrows panic and invalidate the stage. `Shared<T>` accesses Arc services, which synchronize their own internals.
+Res/ResMut are hecs borrow guards. Missing Resources return errors; undeclared conflicts panic and invalidate the stage. SEC adds no unsafe code or borrow counters.
 
-`async_processor` accepts owned cloned snapshots (`Owned<T>`), Shared handles, and ContextWriter without retaining component borrows across await. ContextWriter queues invocation-local inserts without immediate exclusive access. Its short mutex protects only the queue. Structural application requires all workers to release the World.
+async_processor uses Owned snapshots, Shared handles, or ContextWriter without borrowing components across await. ContextWriter queues invocation-local insertions; its mutex only protects the queue. Applying inserts requires workers to release the World.
 
 Failure stops new work; running siblings may finish and retain successful writes. Failed/skipped invocations discard their queued inserts. Direct mutations and external effects are not rolled back. Cancellation invalidates the stage: drop the Execution. Async tasks abort; already-running blocking work may finish, but canceled deferred writes are not applied. Consumers own network cancellation and idempotency.
 
-The synchronous runner rejects async processors. SEC has no Core, Router, HTTP, database, or provider dependency. Protocol lifecycle, buffering, fallback, and persistence belong to consumers; entity queries and output piping remain future APIs. See [Router usage](https://github.com/Midwess/compallm/wiki/Llm-router#example-plugin-workflow) for consumer composition.
+The synchronous runner rejects async processors. SEC has no Router/Core/HTTP/database/provider dependency. Consumers own lifecycle, buffering, fallback, and persistence; queries/output piping remain future APIs. See [Router usage](https://github.com/Midwess/compallm/wiki/Llm-router#example-plugin-workflow).

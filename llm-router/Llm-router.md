@@ -4,75 +4,109 @@
 
 ## Decision and scope
 
-Each caller-facing logical Model has a dedicated Router. Connections share its Model and configured services while keeping their own stream state. Provider clients may eventually be shared across Routers through Arc handles.
+Each caller-facing logical Model has a dedicated Router. `Router::new(model)` accepts the Core Model; the caller selects it and supplies established TCP streams. Router neither resolves models nor obtains sockets.
 
-`Router::new(model)` accepts the Core Model. The caller selects it and supplies established TCP streams; Router neither detects models nor obtains sockets.
-
-Router embeds `sec::App` for plugins and processor registrations. `on_connection(&mut self, stream)` snapshots those registrations into an independent Execution, creates a Connection, and spawns its `run` future on Tokio. Each connection owns its stream, Resources, processor fields, Local state, and lazy stages. Stages are built when first reached and reused in that connection. Model and shared services retain their Arc identity; no stage mutex serializes connections.
+Router embeds SEC App. Plugins register stages and shared services. Admission creates a Connection with its own Execution and spawns Connection::run on Tokio. Resources, processor fields, Local state, and lazy stage instances remain connection-local. Model and explicitly shared services retain their Arc identity. Registration changes affect only future executions; no stage mutex serializes connections.
 
 ## Connection workflow
 
-Read this from top to bottom for one connection. The caller has already selected the Model and configured Router before supplying the stream. Other connections can run the same flow independently.
+Read downward through processing moments and horizontally across processor responsibilities. Named processors are consumer-supplied examples. Only HeaderReceived and BodyStarted are currently driven; the orange continuation is planned.
 
 ```mermaid
-flowchart TB
-    Admit["Caller: on_connection(stream)"] --> Task["Router starts a Connection task"]
-    Task --> Parse["Connection reads and parses headers"]
-    Parse --> Header["Run HeaderReceived processors"]
-    Header -->|Success| Body["Run BodyStarted processors"]
-    Body --> End["Connection ends<br/>Caller collects its result with join_next()"]
+sequenceDiagram
+    participant Caller
+    participant HTTP as Connection HTTP driver
+    participant Auth as Authorization processors
+    participant Select as Provider selection
+    participant Map as Request mapping
+    participant Provider as Provider I/O
+    participant Response as Response mapping
+    participant Store as Persistence / usage
+
+    Caller->>HTTP: Router.on_connection(stream) starts a task
+    rect rgb(240, 248, 242)
+        Note over HTTP,Store: HeaderReceived / BodyStarted exist, named processors are consumer examples
+        HTTP->>HTTP: Read header and insert RequestHeader
+        HTTP->>Auth: Run HeaderReceived: AuthorizeApiKey
+        Auth->>Auth: Queue Principal, apply it, then CheckMemberLimits
+        Auth->>Store: StartUsageAttribution
+        Store-->>HTTP: HeaderReceived succeeds
+        HTTP->>Select: Run BodyStarted: SelectProvider
+        Note over Select: Read shared cached availability, without a health probe
+        Select->>Select: Queue SelectedProvider, then SEC applies insertion
+        Select->>Map: InspectRoute reads SelectedProvider
+        Map-->>HTTP: BodyStarted succeeds
+        Note over HTTP,Store: Current scaffold ends here, body remains unconsumed
+    end
+    rect rgb(255, 246, 233)
+        Note over HTTP,Store: PLANNED: illustrative future driver moments and processors
+        loop One request event at a time
+            HTTP->>HTTP: ParseRequestEvent: message, tool call, tool result, or end
+            HTTP->>Map: MapRequestEvent / MapMessage / MapToolCall / MapEffort
+            Map->>Provider: WriteProviderEvent using SelectedProvider
+            HTTP->>Store: SaveUserMessage when applicable
+        end
+        Provider->>Response: ReadProviderHeader, then MapResponseHeader
+        Response->>HTTP: WriteClientHeader
+        loop One provider event at a time
+            Provider->>Response: ParseProviderEvent, then MapProviderEvent
+            Response->>HTTP: WriteClientEvent
+            Response->>Store: SaveResponse
+        end
+        Provider->>Store: FinishAttempt: RecordUsageAndOutcome
+    end
+    HTTP-->>Caller: Connection result, collected with Router.join_next()
 ```
 
-If parsing or a stage fails, the connection ends with an error. HeaderReceived failure skips BodyStarted. The code in `Connection::run` decides this order by explicitly awaiting each stage.
+Parsing rejects malformed, incomplete, or oversized headers before processors run. Headers are bounded to 32 KiB and 64 fields. A 4 KiB reader may read ahead without collecting the body. BodyStarted runs after successful HeaderReceived, before body consumption, including for empty bodies. The scaffold then closes the stream.
 
-Malformed, incomplete, or oversized headers fail before stage execution. Headers are limited to 32 KiB and 64 fields. The 4 KiB reader may read ahead but does not collect the body. `BodyStarted` runs after HeaderReceived succeeds, before body consumption, even for an empty body. Processing currently ends after BodyStarted and closes the stream; provider dispatch and response forwarding remain unimplemented.
-
-The Router-owned JoinSet tracks active and completed tasks. Long-lived callers must reap results with `join_next()` to avoid accumulating handles. Dropping Router aborts tracked tasks. Callers own admission limits, network timeouts, shutdown, socket acquisition, TLS termination, and organization/model resolution. A TCP connection is not a general HTTP request loop; this scaffold parses one header block per connection.
+Errors stop new work; running siblings may finish. Header rejection skips BodyStarted. Real authorization, provider protocols, body/response forwarding, persistence, usage hooks, and later moments remain consumer examples or future work. The sequence shows dependency order, not mandatory serialization of independent hooks. Streaming needs bounded flow control; buffering and retention policies remain unresolved.
 
 ## Example plugin workflow
 
-These processors are consumer-supplied examples, not built-in authorization or provider policy. A shared provider pool can retain validated availability across connections; each connection stores only its selected provider handle. Cross-request health and validation policy remain consumer responsibilities.
+The driver explicitly calls stages; registration does not trigger them. Provider selection reads shared cached availability and queues SelectedProvider through ContextWriter. SEC drains active workers before applying structural insertions; dependent processors then read that Resource. Availability refresh happens outside individual connections.
 
-```rust
-router.add_processors(HeaderReceived, (authorize, inspect_header).chain());
-router.add_processors(BodyStarted, (select_provider, inspect_provider).chain());
-router.on_connection(stream)?;
+See [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec#stage-execution-workflow) for typed parameters, concurrent branches, and connection ownership. The [runnable example](https://github.com/Midwess/compallm/wiki/Llm-router-contracts#runnable-ecs-router-example) uses synthetic authentication/providers and three loopback connections:
+
+```bash
+cargo run -p router --example ecs_router
 ```
 
-Follow the arrows in order. The insertion box is SEC work between the two BodyStarted processors, after active work finishes.
+## Fallback and replay (planned)
+
+A consumer driver prepares attempt state and invokes the same stages against retained input. SEC has no rewind or automatic restoration.
 
 ```mermaid
 flowchart TB
-    subgraph Headers["1. HeaderReceived"]
-        Authorize["authorize<br/>Read RequestHeader and check access"] --> Inspect["inspect_header<br/>Runs after authorization"]
+    subgraph Input["Planned input sources"]
+        Live["Live client event"]
+        Retain["Replay plugin retains input<br/>Storage and capacity policy TBD"]
+        Saved["Retained event"]
+        Live -.-> Retain
+        Retain -.-> Saved
     end
-    subgraph Body["2. BodyStarted"]
-        Select["select_provider<br/>Choose from the shared ProviderPool"] --> Save["SEC applies the queued insertion<br/>SelectedProvider becomes a Resource"]
-        Save --> Use["inspect_provider<br/>Read SelectedProvider"]
-    end
-    Inspect -->|"Header stage succeeds"| Select
+    Live --> Stage["Same request-event stage<br/>Map event, then write to SelectedProvider"]
+    Saved --> Stage
+    Stage --> Failure["Upstream attempt fails<br/>Record outcome"]
+    Failure --> Policy{"Fallback eligible?<br/>Error, provider, retained input,<br/>and delivered output policy"}
+    Policy -->|No| Stop["Finish with an error<br/>Never silently restart delivered output"]
+    Policy -->|Yes| Select["Driver calls BodyStarted again<br/>Select another provider and apply its Resource"]
+    Select --> Replay["Driver supplies retained events<br/>Invoke the same stages explicitly"]
+    Replay --> Stage
 ```
 
-`authorize` reads `Res<RequestHeader>`. `select_provider` reads `Shared<ProviderPool>` and queues a SelectedProvider through ContextWriter. `inspect_provider` receives `Res<SelectedProvider>` after the insertion is applied. Both stages use the same connection Resources.
+Repeated calls retain Resources, processor fields, and Local values. Consumers decide what to reset. Direct mutations, successful external effects, and already-running work are not rolled back. Define eligible errors, retry limits, timeouts, retention capacity/storage, backpressure, cancellation, duplicate persistence, and usage attribution before implementation. Never silently restart a partially delivered response.
 
-Typed parameters supply resource access metadata; compatible processors can overlap within a stage's parallelism limit. `chain`, `before`, and `after` establish explicit dependencies. A false `run_if` skips only its processor, so authorization rejection must return an error or explicitly guard downstream work. Errors stop new work; running siblings may finish. Deferred insertion becomes visible after successful processing and a worker-draining barrier. Direct resource mutations and external effects are not rolled back.
+## Responsibilities and constraints
 
-SEC owns generic composition, storage, scheduling, and Tokio execution. Router owns the Model, streams, HTTP driver, and HeaderReceived/BodyStarted labels. Custom labels require an explicit driver invocation. Repeating a stage uses current Resources and cached processor state; a future replay driver must prepare retained input and invoke the required stages itself. SEC has no automatic rewind. See [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec) for ownership, access, and cancellation contracts.
+Gateway owns authentication, allowances, and usage attribution. Core owns domain invariants; PostgreSQL owns persistence. Before dispatch, logical/provider models and bindings must be enabled and organization ownership must match. Provider calls use pooled clients and bounded timeouts outside database transactions. Secrets stay out of public responses and logs.
 
-## Future composition boundaries
+The caller owns socket acquisition, TLS termination, admission limits, timeouts, and shutdown. Router tracks tasks in JoinSet; long-lived callers must reap results through join_next. Dropping Router aborts tracked tasks. This scaffold handles one HTTP/1 header block per connection, not a general keep-alive request loop.
 
-The intended flow is transport parsing, authorization, unified request mapping, provider selection, dispatch, and response mapping. Future plugins register processors at these processing moments. Model-scoped resources hold provider instances and route bindings; request-scoped resources hold the selected provider and attempt history. Fallback selects another eligible provider only under a defined policy, and cannot silently restart a response after client delivery begins.
-
-Gateway owns authentication, access, allowances, and usage attribution. Core owns domain invariants; PostgreSQL owns persistence and queries. Logical models, provider models, and bindings must be enabled and organization ownership must match before dispatch. Provider calls happen outside database transactions with pooled clients and bounded timeouts. Secrets stay outside public responses and logs.
-
-Only HeaderReceived and BodyStarted run today. Further stages, OpenAI endpoints, provider protocols, and capability coverage remain unspecified.
-
-## Status
-
-The scaffold implements model-scoped connection admission, bounded header parsing, and the two manually driven stages. Model and route persistence already exist. Runtime inference and provider protocol translation remain unimplemented.
+Model and route persistence exist. Inference, protocol translation, and fallback remain unimplemented; no OpenAI endpoint, provider set, or capability coverage is selected. Further stage names in the diagram are illustrative.
 
 ## Standalone HTTP experiment
 
-The independent `.dev/ai-api` workspace has a minimal Axum entry point planned: `cargo run` binds `127.0.0.1:3000`, and `GET /` returns plain-text `OK`. Bind and serve errors propagate to the process. This local scaffold does not connect to the application Router, call providers, access a database, or run migrations; it does not establish a public inference API contract.
+The independent `.dev/ai-api` workspace has a minimal Axum entry point planned: cargo run binds 127.0.0.1:3000 and GET / returns plain-text OK. Bind/serve errors propagate. It has no Router, provider, database, or migration integration and establishes no public inference contract.
 
-See [Router contracts and usage](https://github.com/Midwess/compallm/wiki/Llm-router-contracts), [models and providers](https://github.com/Midwess/compallm/wiki/Model-models-and-providers), and [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway).
+See [Router contracts](https://github.com/Midwess/compallm/wiki/Llm-router-contracts), [models and providers](https://github.com/Midwess/compallm/wiki/Model-models-and-providers), and [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway).
