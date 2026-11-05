@@ -19,6 +19,7 @@
 - [Notebook](https://github.com/Midwess/compallm/wiki/Notebook)
 - [Usage and administration](https://github.com/Midwess/compallm/wiki/Usage-administration)
 - [Portal](https://github.com/Midwess/compallm/wiki/Portal)
+  - [Session integration](https://github.com/Midwess/compallm/wiki/Portal-session)
   - [Shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation)
 
 **Reference**

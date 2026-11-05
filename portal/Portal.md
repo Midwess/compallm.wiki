@@ -53,7 +53,7 @@ it through `/api/auth/me`. Guest and organization routes recheck the session;
 401 redirects to signin, while network failures remain recoverable errors.
 Organization names in routes are encoded path segments derived from the verified
 identity. A shared organization controller owns workspace state across child routes.
-See [account integration](https://github.com/Midwess/compallm/wiki/Portal-account)
+See [session integration](https://github.com/Midwess/compallm/wiki/Portal-session)
 for session ownership and restoration.
 
 ## URL state and controller dependencies

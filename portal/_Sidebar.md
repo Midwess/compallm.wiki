@@ -16,3 +16,4 @@
 [Project board](https://github.com/orgs/Midwess/projects/7)
 
 - [Shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation)
+- [Session integration](https://github.com/Midwess/compallm/wiki/Portal-session)
