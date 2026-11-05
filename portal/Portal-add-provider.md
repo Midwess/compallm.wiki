@@ -54,8 +54,9 @@ tokens. The editor does not configure a maximum output-token limit. Default
 context and endpoint values alone do not make a new draft dirty.
 The draft also owns effort-name mappings and three explicit token prices. Effort maps
 associate Low, Medium, High, Xhigh, and Max with model-specific request values.
-Each configured value contains 1–25 ASCII letters (`A–Z`, `a–z`); whitespace,
-digits, and punctuation are rejected. Empty values remain unconfigured.
+Each configured value uses the model-name character rules with a shorter limit:
+1–25 ASCII letters, digits, hyphens, or underscores. Whitespace and other
+punctuation are rejected. Empty values remain unconfigured.
 The form calls this configuration Thinking efforts. Contextual help explains
 that increasing reasoning effort can use more time and tokens, that mappings
 must match values accepted by the upstream model, and that empty levels remain
