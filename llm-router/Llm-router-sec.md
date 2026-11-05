@@ -27,21 +27,73 @@ flowchart TB
 
 Both executions refer to the same explicitly shared `Arc` services. Their ordinary Resources, processor fields, and `Local` values remain separate.
 
-Shared services synchronize their own mutable internals.
+## Rust example
+
+Use the workspace `sec` crate and Tokio with `rt` and `macros` enabled. This example uses synchronous processors driven by Tokio.
+
+```rust
+use sec::prelude::*;
+use std::io;
+
+struct MessageReceived;
+impl StageLabel for MessageReceived {}
+
+struct Message(String);
+
+fn normalize(mut message: ResMut<Message>) {
+    message.0 = message.0.trim().to_owned();
+}
+
+fn inspect(message: Res<Message>, mut runs: Local<u32>) {
+    *runs += 1;
+    println!("run {}: {}", *runs, message.0);
+}
+
+struct MessagePlugin;
+impl Plugin for MessagePlugin {
+    fn build(&self, app: &mut App) {
+        app.add_processors(MessageReceived, (normalize, inspect).chain());
+    }
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> io::Result<()> {
+    let mut app = App::new();
+    app.add_plugins(MessagePlugin);
+
+    let mut first = app.execution();
+    first.resources_mut().insert(Message(" hello ".into()));
+    first.run_stage_async(MessageReceived).await?;
+    first.run_stage_async(MessageReceived).await?;
+
+    let mut second = app.execution();
+    second.resources_mut().insert(Message(" world ".into()));
+    second.run_stage_async(MessageReceived).await?;
+    Ok(())
+}
+```
+
+Output:
+
+```text
+run 1: hello
+run 2: hello
+run 1: world
+```
+
+`ResMut<Message>` requests mutable access; `Res<Message>` requests read access. `Local<u32>` is the inspect processor's private counter. No Resource derive is required. `chain()` runs normalize before inspect. Registration does no work until the driver calls `run_stage_async`. The first execution keeps its counter across calls; the second has its own message and counter.
 
 ## Register, then invoke
 
-Plugins install resources and processors during setup. Omitting a plugin omits its registrations; runtime plugin removal is not included. Functions, closures, and `Processor` structs use `add_processors`. Cloneable prototypes produce separate instances per execution; `configure_stage` can construct non-Clone structs lazily.
+Plugins register functions, closures, or `Processor` structs at setup. Omitting a plugin omits its registrations; runtime removal is unsupported. Direct registration clones prototypes for each execution; `configure_stage` can construct non-Clone structs lazily.
 
-`StageLabel` identifies a stage by Rust type. Registration never triggers execution. The consumer calls `run_stage(label)` for sequential synchronous work or awaits `run_stage_async(label)` for bounded concurrent work. Repeated calls preserve processor fields, `Local` values, and current Resources. There is no automatic lifecycle, rewind, or input restoration; replay storage and repeated invocation belong to the consumer's driver.
+`StageLabel` identifies a stage by Rust type. `run_stage` is sequential; `run_stage_async` supports bounded concurrency. Repeated calls preserve Resources and processor state. Replay storage, input restoration, and stage invocation belong to the consumer's driver.
 
 `chain()`, `before()`, and `after()` define completion dependencies. Missing optional before/after targets have no effect. Access conflicts prevent overlap but do not establish producer/consumer order; use an explicit dependency when one processor needs another's output. `run_if` evaluates before its processor. False skips that processor but releases its dependents; authorization must return an error or guard downstream work explicitly.
 
 ## Stage execution workflow
 
-The driver chooses when to run a stage. A processor is ready when its dependencies have finished. The scheduler starts it when its resource access is compatible with running work and the parallelism limit allows it.
-
-This diagram shows a successful run. A failure stops new work; already-running processors may finish.
+A processor is ready when its dependencies finish. SEC starts compatible work within the parallelism limit. This diagram shows a successful run.
 
 ```mermaid
 flowchart TB
@@ -53,9 +105,9 @@ flowchart TB
     Done -->|Yes| Return["Return to the driver"]
 ```
 
-For example, two processors reading the same Resource can run together. A processor writing that Resource must wait. Dependencies such as `chain()` determine which runs first.
+Readers of the same Resource may overlap; writers wait. Explicit dependencies determine order.
 
-On first use, SEC builds and validates the stage and caches its plan. Later calls reuse it. Queued insertions pause new work until active processors finish, then apply in registration order before dependent processors start. The internal plan uses dependency counters and conflict bitsets.
+First use validates the graph and typed access, rejects cycles, and caches the plan. Queued insertions pause new work, drain active processors, then apply in registration order before dependents start. Counters and conflict bitsets track readiness and access.
 
 Conditions contribute resource access too. Custom structs default to running alone unless they declare compatible access; registration cannot override that declaration. Maximum parallelism comes from App and defaults to available CPU parallelism.
 
@@ -63,7 +115,7 @@ Conditions contribute resource access too. Custom structs default to running alo
 
 Resources stores values on one entity in `Arc<hecs::World>`. Worker invocations temporarily share this World.
 
-Synchronous parameters include `Res<T>`, `ResMut<T>`, `Local<T>`, `Shared<T>`, and `ContextWriter`. Res/ResMut alias hecs borrow guards; SEC adds no duplicate borrow counters or unsafe code. Missing resources return I/O errors; undeclared conflicting borrows panic and invalidate the stage.
+Res/ResMut alias hecs borrow guards; SEC adds no borrow counters or unsafe code. Missing Resources return I/O errors; undeclared conflicting borrows panic and invalidate the stage. `Shared<T>` accesses Arc services, which synchronize their own internals.
 
 `async_processor` accepts owned cloned snapshots (`Owned<T>`), Shared handles, and ContextWriter without retaining component borrows across await. ContextWriter queues invocation-local inserts without immediate exclusive access. Its short mutex protects only the queue. Structural application requires all workers to release the World.
 
