@@ -10,6 +10,8 @@ The planned endpoints create organization-owned connections and optionally test
 unsaved configuration. Neither endpoint nor `ProviderIntegrationService` is
 implemented. Storybook previews use consumer controllers without these APIs.
 Rust/OpenAPI must generate the consumer API guide and client when implemented.
+Shared input components and generated browser validators exist independently of these
+endpoints; see [shared validation](https://github.com/Midwess/compallm/wiki/Portal-validation).
 
 Provider identity supplies editable connection defaults in the frontend. Each
 configured text-model draft owns its operation, endpoint path, limits, effort

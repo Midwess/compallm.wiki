@@ -37,7 +37,7 @@ Credentials and custom header values remain in memory. Headers can contain
 secrets and must never enter URL parameters, logs, or ordinary read responses.
 An empty new header entry is not saved. Entering its key creates an editable
 entry, and reordering preserves its key/value pair and stable identity.
-Header names are case-insensitive and unique, contain at most 128 characters,
+Header names contain at most 128 characters, are case-insensitive and unique, contain at most 128 characters,
 and must match the HTTP field-name token grammar without surrounding whitespace. Values accept HTTP field-content
 bytes (horizontal tabs, spaces, visible ASCII, and Latin-1 bytes); other control
 characters, line breaks, DEL, and characters above Latin-1 are rejected.
@@ -76,7 +76,7 @@ and use the same characters within slash-separated segments. The editor retains
 the leading slash. Existing endpoint safety checks still reject traversal.
 
 New drafts default to a required positive maximum context window of 250,000
-tokens. The editor does not configure a maximum output-token limit. Default
+tokens (at most 4,294,967,295). The editor does not configure a maximum output-token limit. Default
 context and endpoint values alone do not make a new draft dirty.
 The draft also owns effort-name mappings and three explicit token prices. Effort maps
 associate Low, Medium, High, Xhigh, and Max with model-specific request values.

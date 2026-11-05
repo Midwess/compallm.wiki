@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Portal](https://github.com/Midwess/compallm/wiki/Portal) → Shared input validation
 
-Decision: accepted. Implementation: planned.
+Decision: accepted. Implementation: shared provider input and OTP contracts are implemented; provider endpoints remain planned.
 
 Rust owns input constraints. Validify executes server validation; a contract macro
 exports the same constraints into Utoipa/OpenAPI. Orval generates runtime Zod
@@ -20,7 +20,7 @@ authorization, or upstream services remain server checks.
 
 Provider input contracts cover connection names, base URLs, write-only API keys,
 model identifiers, endpoint paths, effort mappings, positive context limits, and
-exact decimal-string prices. Header syntax and case-insensitive uniqueness are
+exact decimal-string prices. Header names are limited to 128 characters. Header syntax and case-insensitive uniqueness are
 shared collection checks. Pricing rejects amounts at or above one trillion USD
 per unit and accepts at most eight fractional digits, consistent with Core.
 Create requires a credential; editing can omit a replacement to preserve the
@@ -45,3 +45,14 @@ committed so standalone Storybook builds need no backend. Verify Rust business-r
 boundaries and cross-language accepted/rejected fixtures in the shared test suite.
 Validate the library with lint, type checks, builds, and manual Storybook inspection;
 do not add library test runners or interaction suites.
+
+The contract package builds ESM and declarations with `npm --prefix libs/contract run build`.
+Portal and library installation prepare this dependency automatically. Ordinary contract
+generation also rebuilds it. Rust/TypeScript parity checks run with
+`cargo test -p compallm-test --test input_contract` and
+`node --test test/tests/input_contract.mjs` after generation.
+Custom validators provide a sibling `<function>_contract` exporter; standard length and
+range attributes need no repeated schema annotation. The derive currently supports
+concrete named structs, string lengths, numeric ranges, custom exporters, and trimming.
+Unsupported rules fail rather than becoming advisory comments. Email validation still
+uses the existing server policy; exporting an equivalent browser email parser is separate work.
