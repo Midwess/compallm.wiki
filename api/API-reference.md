@@ -16,6 +16,8 @@ Send the content type specified by the operation. Use the HTTP response status t
 
 Examples contain synthetic values. Replace challenges and credentials with values obtained from your own requests; do not publish real credentials.
 
+Provider registry and management operations below are schema-only and do not have runtime handlers.
+
 ## Operations
 
 - [GET /api/auth/me](https://github.com/Midwess/compallm/wiki/API-GET-api-auth-me) — Read the current authenticated identity and organization scope.
@@ -24,3 +26,11 @@ Examples contain synthetic values. Replace challenges and credentials with value
 - [POST /api/auth/signout](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signout) — Sign out of the current session.
 - [POST /api/auth/signup/email](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signup-email) — Request an email signup code.
 - [POST /api/auth/signup/email/confirmation/otp](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signup-email-confirmation-otp) — Confirm email signup with a verification code.
+- [GET /api/provider-registry](https://github.com/Midwess/compallm/wiki/API-GET-api-provider-registry) — List provider registry.
+- [GET /api/provider-registry/{registryId}](https://github.com/Midwess/compallm/wiki/API-GET-api-provider-registry-registryId) — Get provider registry detail.
+- [GET /api/providers](https://github.com/Midwess/compallm/wiki/API-GET-api-providers) — List saved providers.
+- [POST /api/providers](https://github.com/Midwess/compallm/wiki/API-POST-api-providers) — Create providers atomically.
+- [GET /api/providers/{providerId}](https://github.com/Midwess/compallm/wiki/API-GET-api-providers-providerId) — Get saved provider detail.
+- [PUT /api/providers/{providerId}](https://github.com/Midwess/compallm/wiki/API-PUT-api-providers-providerId) — Replace provider configuration.
+- [DELETE /api/providers/{providerId}](https://github.com/Midwess/compallm/wiki/API-DELETE-api-providers-providerId) — Delete provider.
+- [PATCH /api/providers/{providerId}](https://github.com/Midwess/compallm/wiki/API-PATCH-api-providers-providerId) — Partially update provider configuration.

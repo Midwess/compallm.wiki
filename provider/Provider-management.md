@@ -49,9 +49,10 @@ Responses expose a safe test result without credentials or raw upstream bodies.
 The exact probe, possible usage charges, and supported endpoint modes must be
 defined before implementing the test API.
 
-The [API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract) proposes the batch and unsaved-test request
-schemas, responses, atomicity, name comparison, and per-item errors. Batch
-limits and the identified persistence gaps remain unresolved.
+The [API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract) defines registry discovery, provider reads,
+atomic batch creation, PUT replacement, PATCH updates, and deletion. Only schemas
+and generated clients exist; these operations have no runtime handlers.
+Connection testing, request limits, and the identified persistence gaps remain unresolved.
 
 Each connection contains one or more upstream models. Each model requires
 explicit input, output, and cache-read prices. Catalog presets may prefill

@@ -10,6 +10,17 @@
 - [POST /api/auth/signup/email](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signup-email)
 - [POST /api/auth/signup/email/confirmation/otp](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signup-email-confirmation-otp)
 
+**Provider contracts · schema only**
+
+- [GET /api/provider-registry](https://github.com/Midwess/compallm/wiki/API-GET-api-provider-registry)
+- [GET /api/providers](https://github.com/Midwess/compallm/wiki/API-GET-api-providers)
+- [POST /api/providers](https://github.com/Midwess/compallm/wiki/API-POST-api-providers)
+- [GET /api/providers/{providerId}](https://github.com/Midwess/compallm/wiki/API-GET-api-providers-providerId)
+- [PATCH /api/providers/{providerId}](https://github.com/Midwess/compallm/wiki/API-PATCH-api-providers-providerId)
+- [PUT /api/providers/{providerId}](https://github.com/Midwess/compallm/wiki/API-PUT-api-providers-providerId)
+- [DELETE /api/providers/{providerId}](https://github.com/Midwess/compallm/wiki/API-DELETE-api-providers-providerId)
+- [GET /api/provider-registry/{registryId}](https://github.com/Midwess/compallm/wiki/API-GET-api-provider-registry-registryId)
+
 **Reference**
 
 - [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema)

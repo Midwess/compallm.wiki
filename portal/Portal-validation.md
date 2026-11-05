@@ -59,10 +59,13 @@ from Vite dependency prebundling so regenerated exports reload without stale cac
 Portal explicitly prebundles the contract package’s Zod dependency at startup. This
 prevents visiting a lazy-loaded route from discovering Zod late and triggering a full-page reload. Rust/TypeScript parity checks run with
 `cargo test -p compallm-test --test input_contract` and
-`node --test test/tests/input_contract.mjs` after generation.
+`node --test test/tests/input_contract.mjs test/tests/provider_api_contract.mjs` after generation.
 Custom validators provide a sibling `<function>_contract` exporter; standard length and
 range attributes need no repeated schema annotation. The derive currently supports
-concrete named structs, string lengths, numeric ranges, custom exporters, and trimming.
+concrete named structs, string and optional-string lengths, numeric ranges,
+custom exporters, and trimming. Nested references and bounded arrays retain shared
+field validation. Provider contract fixtures cover nested creation, replacement,
+and PATCH requests in Rust and TypeScript.
 Unsupported rules fail rather than becoming advisory comments. Authentication uses the same contract path for signup/signin email requests and
 OTP confirmation. The explicit browser email adapter
 preserves the existing Rust `email_address` policy, including quoted local parts,

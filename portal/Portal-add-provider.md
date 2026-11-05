@@ -15,7 +15,10 @@ Input checks use the generated [shared contract](https://github.com/Midwess/comp
 Local draft state is adapted to contract values before validation. Generated input guards
 reject invalid typed or pasted characters and overlong values for names, paths, keys,
 effort values, context numbers, prices, and headers. Clearing a field and entering
-a partial decimal remain possible; final validation gates saving. Provider APIs remain planned.
+a partial decimal remain possible; final validation gates saving. Registry identities,
+model operations, capability and effort types come from the Rust-generated API
+package. Request adapters validate creation and replacement payloads without sending
+requests. Registry loading and provider persistence remain planned.
 
 ## Connection configuration
 
