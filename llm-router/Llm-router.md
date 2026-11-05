@@ -26,4 +26,8 @@ HeaderReceived and BodyStarted are the implemented moments. Further stages, prot
 
 The model-scoped TCP Router and runnable example are planned for this change. Model and route persistence already exist. Runtime inference and provider protocol translation remain unimplemented.
 
+## Standalone HTTP experiment
+
+The independent `.dev/ai-api` workspace has a minimal Axum entry point planned: `cargo run` binds `127.0.0.1:3000`, and `GET /` returns plain-text `OK`. Bind and serve errors propagate to the process. This local scaffold does not connect to the application Router, call providers, access a database, or run migrations; it does not establish a public inference API contract.
+
 See [Router contracts and usage](https://github.com/Midwess/compallm/wiki/Llm-router-contracts), [models and providers](https://github.com/Midwess/compallm/wiki/Model-models-and-providers), and [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway).
