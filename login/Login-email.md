@@ -26,7 +26,7 @@ With a valid OTP credential, malformed JSON, unknown body fields (including the 
 
 Signup, signin, resend, and confirmation-route restoration consume the shared
 [Rust-derived contracts](https://github.com/Midwess/compallm/wiki/Portal-validation).
-The planned email adapter preserves the current Rust parser and normalization;
+The email adapter preserves the current Rust parser and normalization;
 it does not replace email syntax with a browser-specific rule. OTP entry uses
 exported length and character constraints, and controllers validate the complete
 request before submission. Storybook controllers reuse these contracts offline.

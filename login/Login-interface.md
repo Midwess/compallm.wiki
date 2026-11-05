@@ -17,7 +17,7 @@ Request-code admission must succeed before entering code verification. Failed ad
 Email submission and confirmation-route metadata use the generated signup/signin
 contracts. Email normalization trims Rust whitespace and lowercases ASCII letters;
 the explicit browser adapter follows the existing Rust email policy. Native email
-input syntax does not override that policy. The email adapter is planned.
+input syntax does not override that policy. The shared email adapter is implemented.
 
 Verification accepts six ASCII digits and allows only one request in flight. A complete code triggers verification. Suppress duplicate verification of an unchanged failed code; changing the code permits another attempt. Temporary failures support explicit retry without requiring code re-entry. Failed verification preserves the code and email context.
 

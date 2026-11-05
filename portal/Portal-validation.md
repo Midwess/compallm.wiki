@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Portal](https://github.com/Midwess/compallm/wiki/Portal) → Shared input validation
 
-Decision: accepted. Implementation: shared provider input and OTP contracts are implemented; provider endpoints remain planned.
+Decision: accepted. Implementation: shared provider and authentication input contracts are implemented; provider endpoints remain planned.
 
 Rust owns input constraints. Validify executes server validation; a contract macro
 exports the same constraints into Utoipa/OpenAPI. Orval generates runtime Zod
@@ -60,9 +60,10 @@ Custom validators provide a sibling `<function>_contract` exporter; standard len
 range attributes need no repeated schema annotation. The derive currently supports
 concrete named structs, string lengths, numeric ranges, custom exporters, and trimming.
 Unsupported rules fail rather than becoming advisory comments. Authentication uses the same contract path for signup/signin email requests and
-OTP confirmation. The email extension is planned: its explicit browser adapter
+OTP confirmation. The explicit browser email adapter
 preserves the existing Rust `email_address` policy, including quoted local parts,
-domain literals, supported Unicode, and byte limits. Export trimming and ASCII-only
+domain literals, supported Unicode, and byte limits. The Rust dependency supplies
+the character classes and limits; the adapter implements its parsing structure. Export trimming and ASCII-only
 lowercasing from the Rust request rules. Native browser email syntax and route-local
 regexes must not add a conflicting policy. Shared acceptance fixtures verify the
 adapter against Rust before use. OTP entry length and accepted characters come from
