@@ -44,8 +44,15 @@ For example, `https://api.openai.com/v1` and `/responses` produce
 `https://api.openai.com/v1/responses`. Never resolve a leading slash by replacing
 `/v1`. Invalid input remains editable but cannot be saved.
 
-The draft also owns the upstream model name, optional positive context/output
-limits, effort-name mappings, and three explicit token prices. Effort maps
+Custom model names contain 1–40 ASCII letters, digits, hyphens, or underscores.
+Custom endpoint paths contain at most 40 characters, including the leading `/`,
+and use the same characters within slash-separated segments. The editor retains
+the leading slash. Existing endpoint safety checks still reject traversal.
+
+New drafts default to a required positive maximum context window of 250,000
+tokens. The editor does not configure a maximum output-token limit. Default
+context and endpoint values alone do not make a new draft dirty.
+The draft also owns effort-name mappings and three explicit token prices. Effort maps
 associate Low, Medium, High, Xhigh, and Max with model-specific request values.
 The form calls this configuration Thinking efforts. Contextual help explains
 that increasing reasoning effort can use more time and tokens, that mappings
@@ -56,7 +63,10 @@ hint and is never submitted as a mapped value. Levels are configured sequentiall
 first unconfigured level, but cannot skip ahead. Clearing a level also clears
 later mappings. Navigating between available levels retains entered mappings. Prices are nonnegative decimal strings in USD per million
 input, output, and cache-read tokens; explicit zero is valid, while missing,
-blank, or over-precision rates cannot enable a model.
+blank, or over-precision rates cannot enable a model. Rates accept up to eight
+decimal places, stay as decimal strings, and reject text, signs, exponent notation,
+and separators. The editor identifies USD per million tokens and explains that
+zero represents a free rate.
 
 Each model may declare capability flags: text, vision, PDF, audio input, video
 input, image generation, audio generation, web search, reasoning, tool calling,
