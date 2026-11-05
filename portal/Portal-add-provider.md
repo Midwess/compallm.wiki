@@ -26,6 +26,9 @@ A base path and explicit port are allowed. API keys contain at most 512
 characters and no whitespace. A key is required for creation and cloning;
 an empty replacement key while editing preserves the saved credential.
 Invalid connection fields prevent saving and connection testing.
+API keys are masked by default. A visibility toggle reveals only the currently
+entered key; it does not retrieve an existing saved credential. Visibility is
+local to the mounted connection form and is not persisted.
 
 Credentials and custom header values remain in memory. Headers can contain
 secrets and must never enter URL parameters, logs, or ordinary read responses.
