@@ -2,30 +2,63 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router) → SEC execution
 
-## Ownership
+## Pattern and ownership
 
-SEC provides App/plugin registration, typed Resources, processor conversion, lazy stages, and manual execution. It uses hecs for component storage/borrowing and Tokio for async tasks and blocking-worker execution. It has no Core, Router, HTTP, database, provider, replay, Bevy, or Shipyard dependency. Router owns its model, supplied streams, protocol driver, and stage labels.
+SEC applies the entity-component-system (ECS) pattern to typed processing. Each `Execution` has one hecs entity; its components are execution-local resource values, and processors perform the system role. SEC implements registration, lazy stages, and manual execution using hecs storage and Tokio tasks. It has no Core, Router, HTTP, database, or provider dependency. Entity queries and output piping remain future APIs.
 
-App stores immutable stage definitions and shared Arc services. execution() snapshots these handles cheaply. Each Execution owns separate hecs-backed Resources, processor instances, Local state, and lazy stage plans. Resources directly holds an Arc<hecs::World> and one dedicated entity whose components are the execution-local resource values. There is no ResourceStore wrapper or TypeId-to-entity index; hecs resolves component types within that entity. Worker invocations share the World handle only while processing. Shared<T> accesses App-owned Arc values; mutable shared services synchronize their own internals. Res and ResMut directly alias hecs::Ref and hecs::RefMut. SEC does not duplicate hecs borrow counters. Missing resources return an I/O error; invalid simultaneous component borrows panic as defined by hecs. The executor serializes declared conflicts; incompatible typed parameters within a processor or condition fail stage initialization before effects. Incorrect manual access or undeclared conflicts are programming errors; a worker panic invalidates that stage. SEC adds no unsafe code.
+`App` holds immutable stage definitions and shared `Arc` services. `execution()` snapshots their handles and creates independent execution state. Later App changes use copy-on-write and do not affect existing executions. Stages and processors are built only when their label is first invoked, then cached for that execution.
 
-## Composition and invocation
+```mermaid
+flowchart TD
+    Plugin["Plugin::build registers capabilities"] --> App["App: definitions and shared services"]
+    Direct["add_processors / configure_stage"] --> App
+    App -->|"execution()"| A["Execution A"]
+    App -->|"execution()"| B["Execution B"]
+    A --> LocalA["Own hecs World and resource entity<br/>Own cached stages, processors, Local state"]
+    B --> LocalB["Own hecs World and resource entity<br/>Own cached stages, processors, Local state"]
+    App --> Services["Shared Arc service instances"]
+    A -. "Shared&lt;T&gt;" .-> Services
+    B -. "Shared&lt;T&gt;" .-> Services
+```
 
-Plugin::build registers resources and processors with App. Plugins are installed during setup; omitting a plugin omits its registrations from future executions. Runtime plugin removal is not included. Existing execution snapshots are unaffected by later App changes.
+Resources directly holds `Arc<hecs::World>` and its resource entity. Worker invocations share that World temporarily. hecs resolves component types without a ResourceStore wrapper or a type-to-entity index. Shared services synchronize their own mutable internals; they are outside execution-local borrowing.
 
-Functions, closures, and Processor structs register through add_processors. StageLabel selects a stage; registration never runs one. run_stage executes synchronous work sequentially. run_stage_async executes synchronous and asynchronous work according to dependencies and resource compatibility. Repeating either call reuses that execution's stage state, with no rewind or automatic input restoration. Router plugins/drivers own replay retention and the decision to invoke stages again.
+## Register, then invoke
 
-## Async and parallel execution
+Plugins install resources and processors during setup. Omitting a plugin omits its registrations; runtime plugin removal is not included. Functions, closures, and `Processor` structs use `add_processors`. Cloneable prototypes produce separate instances per execution; `configure_stage` can construct non-Clone structs lazily.
 
-Tokio-backed async processing is an intentional extension of Bevy's synchronous schedule design and remains available by default. async_processor wraps async functions. Async arguments are owned resource snapshots (Owned<T> where T: Clone), Shared<T> handles, or ContextWriter. They do not retain a hecs resource borrow across await. Synchronous functions continue using Res, ResMut, Shared, ContextWriter, and Local.
+`StageLabel` identifies a stage by Rust type. Registration never triggers execution. The consumer calls `run_stage(label)` for sequential synchronous work or awaits `run_stage_async(label)` for bounded concurrent work. Repeated calls preserve processor fields, `Local` values, and current Resources. There is no automatic lifecycle, rewind, or input restoration; replay storage and repeated invocation belong to the consumer's driver.
 
-chain/before/after establish completion dependencies. Cycles and incompatible typed parameter access fail before execution. As in Bevy, before/after references to an unregistered processor have no effect; ordering does not install or require that processor. Stage configuration, graph validation, compiled metadata, executor state, and sequential/concurrent executors are separate modules, adapted from Bevy's scheduling design. Processor and condition access is validated and cached during stage initialization. The compiled plan stores dependency counts, dependents, and dense conflict bitsets. The bounded concurrent executor releases ready dependents on each completion, checking cached processor and condition conflict masks against running work. No whole-wave barrier delays unrelated completed dependencies. App's maximum parallelism is snapshotted per Execution; its default follows available CPU parallelism. Compatible reads may overlap; read/write and write/write conflicts are serialized. Custom Processor structs default to exclusive execution and may declare their own access metadata. Registration cannot override those declarations. ContextWriter queues invocation-local work without claiming exclusive resource access, like Bevy Commands; actual structural insertion still requires the deferred-work barrier. Actual hecs borrowing remains checked. Conditions contribute their resource access too.
+`chain()`, `before()`, and `after()` define completion dependencies. Missing optional before/after targets have no effect. Access conflicts prevent overlap but do not establish producer/consumer order; use an explicit dependency when one processor needs another's output. `run_if` evaluates before its processor. False skips that processor but releases its dependents; authorization must return an error or guard downstream work explicitly.
 
-Synchronous processors execute on Tokio blocking workers; asynchronous processors run as Tokio tasks. Task ownership preserves processor state for later calls. Successful work without deferred writes releases its dependents immediately. Pending insertions request an explicit synchronization point: admission pauses, active workers drain, then queued writes apply in registration order and their dependents become ready. This is required for exclusive structural access to the hecs World. After a failure, no new work starts; running siblings may finish and their successful writes are retained. Parallel failure is not rollback. Ordinary ResMut writes and external side effects are never rolled back.
+## Stage execution workflow
 
-context_writer.rs owns ContextWriter and its invocation-local pending insertion queue. Its short synchronous mutex protects queued writes only; no resource value or await is locked. resources.rs only adapts typed lookup on the dedicated resource entity and retains shared handles and parameter wrappers. Small generic parameter-fetch and function-call adapters use inline hints; dynamic dispatch and async tasks remain. There is no blanket inline(always) policy or unmeasured performance claim. ContextWriter insertion is local to a processor invocation. Failure/skip discards only that invocation's pending writes. Conditions evaluate before their processor; false skips that processor, not its dependents. Authorization must return an error or explicitly guard downstream work.
+Stage configuration, dependency validation, compiled metadata, reusable run state, and executors are separate. Initialization rejects cycles and incompatible typed parameters before effects. The plan caches dependency counters, dependents, and processor/condition conflict bitsets. Ready, running, and completed sets track each invocation.
 
-## Cancellation and limits
+This diagram follows a successful asynchronous stage run. The driver chooses the label and when to call it.
 
-Canceling an async stage invalidates that stage for reuse; drop the Execution. Async tasks are aborted, while already-running blocking work may finish. Its deferred writes are not applied after cancellation. Network calls and side effects need consumer-owned cancellation/idempotency policies.
+```mermaid
+flowchart TD
+    Call["Driver awaits run_stage_async(label)"] --> Prepare["First call: build, validate, cache plan<br/>Every call: reset run counters and bitsets"]
+    Prepare --> Ready["Choose dependency-ready processors<br/>Check running conflicts and parallelism limit"]
+    Ready --> Run["Run async tasks or synchronous blocking workers"]
+    Run --> Pending{"Successful completion<br/>has queued resource insertions?"}
+    Pending -->|No| Release["Mark complete; release eligible dependents"]
+    Pending -->|Yes| Barrier["Pause admission; drain active workers<br/>Apply pending inserts in registration order"]
+    Barrier --> Release
+    Release --> Done{"All processors complete?"}
+    Done -->|No| Ready
+    Done -->|Yes| Return["Return to driver"]
+```
 
-The synchronous runner rejects stages containing async processors. Output piping and entity-query exposure are separate future APIs. SEC does not implement a protocol lifecycle, buffering, fallback, persistence, or arbitrary mutation of the hecs World during running processors.
+Compatible reads may overlap; read/write and write/write conflicts serialize. Conditions contribute access metadata too. Custom structs default to exclusive access and may declare their own metadata; registration cannot override it. Maximum parallelism is snapshotted from App and defaults to available CPU parallelism. Completed work releases dependents immediately unless structural insertions require the barrier.
+
+## Resource access and failure boundaries
+
+Synchronous parameters include `Res<T>`, `ResMut<T>`, `Local<T>`, `Shared<T>`, and `ContextWriter`. Res/ResMut alias hecs borrow guards; SEC adds no duplicate borrow counters or unsafe code. Missing resources return I/O errors; undeclared conflicting borrows panic and invalidate the stage.
+
+`async_processor` accepts owned cloned snapshots (`Owned<T>`), Shared handles, and ContextWriter without retaining component borrows across await. ContextWriter queues invocation-local inserts without immediate exclusive access. Its short mutex protects only the queue. Structural application requires all workers to release the World.
+
+Failure stops new work; running siblings may finish and retain successful writes. Failed/skipped invocations discard their queued inserts. Direct mutations and external effects are not rolled back. Cancellation invalidates the stage: drop the Execution. Async tasks abort; already-running blocking work may finish, but canceled deferred writes are not applied. Consumers own network cancellation and idempotency.
+
+The synchronous runner rejects async processors. Protocol lifecycle, buffering, fallback, and persistence belong outside SEC. See [Router usage](https://github.com/Midwess/compallm/wiki/Llm-router#example-plugin-workflow) for consumer composition.

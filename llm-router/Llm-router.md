@@ -8,11 +8,74 @@ Each organization-facing logical model has a dedicated `Router` instance. Its mo
 
 The root `router` crate accepts the Core `Model` entity in `Router::new(model)`. Router shares this fixed entity with connections through `Arc<Model>`; it does not detect models or obtain sockets.
 
-During runtime, `on_connection(&mut self, stream)` creates a `Connection` and spawns its asynchronous `run` future on Tokio. A Router-owned `JoinSet` stores the task handles. `join_next()` lets the caller observe completion, I/O failure, or task failure and removes that completed task from tracking. Each connection owns its stream and reads incrementally. Router embeds sec::App and shares its immutable stage registration definitions; connection admission snapshots their Arc handle. Connection::run creates a lazy stage cache from that definition. Each registered stage and its processor instances are built only when first reached and reused on subsequent runs within that connection. Unreached stages are never constructed. Model remains shared through Arc<Model>. Dropping Router aborts its tracked tasks.
+Router embeds `sec::App`. Registration defines plugins, shared services, and processors before connection admission. `on_connection(&mut self, stream)` snapshots the definitions into a separate `Execution`, creates a `Connection`, and spawns its `run` future on Tokio. Each connection owns its stream, typed Resources, processor fields, Local state, and lazy stage cache. A stage is built only when first reached and reused within that connection. Model and explicitly shared services retain their Arc identity; no stage mutex serializes connections.
 
-The first stage is `HeaderReceived`. `Connection::run` reads one HTTP/1 request header block, parses it, and explicitly runs the local HeaderReceived stage against connection-local Resources. Ordinary functions obtain typed parameters through Res, ResMut, and Local. Processors follow explicit dependencies and checked resource access. Compatible processors can run concurrently in bounded completion-driven execution; a failure prevents new processors and BodyStarted from starting; running siblings may finish. After HeaderReceived succeeds, BodyStarted runs before consuming body bytes. This transition occurs even for an empty body and does not wait for a first byte. BodyStarted processors can check consumer-supplied provider availability and insert the selected instance as a connection-local resource. Processing currently ends after this stage; body forwarding and provider dispatch remain future work. Header bytes are limited to 32 KiB and 64 fields. A 4 KiB buffered reader may read ahead but does not collect the body. TLS termination belongs outside Router. The caller owns stream acquisition, admission limits, and shutdown. A long-lived consumer must reap completed tasks rather than accumulate handles.
+## Connection workflow
 
-The runnable example obtains one connection outside Router, passes its stream to `on_connection`, registers HeaderReceived processors before admission, then waits for the task or Ctrl-C. TCP connections are not HTTP requests; parsing, shared-port organization/model resolution, API integration, and TLS remain separate work.
+The caller supplies an established TCP stream and selects the model before admission. The HTTP driver inside `Connection::run` triggers stages explicitly; registering a label does not determine when it runs.
+
+```mermaid
+sequenceDiagram
+    participant Caller
+    participant Router
+    participant Connection as Connection task
+    participant Execution as Local SEC Execution
+    Caller->>Router: new(model), then register plugins/processors
+    Caller->>Router: on_connection(stream)
+    Router->>Execution: app.execution(): snapshot definitions
+    Router->>Connection: spawn run(stream, Arc Model, Execution)
+    Router-->>Caller: Return and accept further streams
+    Note over Connection,Execution: Each stream has independent state and lazy stages
+    Connection->>Execution: Insert RouterModel and PeerAddress
+    Connection->>Connection: Read and parse one HTTP/1 header
+    Connection->>Execution: Insert RequestHeader
+    Connection->>Execution: await run_stage_async(HeaderReceived)
+    alt HeaderReceived succeeds
+        Connection->>Execution: await run_stage_async(BodyStarted)
+    else HeaderReceived fails
+        Note over Connection,Execution: BodyStarted is skipped
+    end
+    Connection-->>Router: Finish with result retained in JoinSet
+    Caller->>Router: join_next().await
+    Router-->>Caller: Task result and connection I/O result
+```
+
+Malformed, incomplete, or oversized headers fail before stage execution. Headers are limited to 32 KiB and 64 fields. The 4 KiB reader may read ahead but does not collect the body. `BodyStarted` runs after HeaderReceived succeeds, before body consumption, even for an empty body. Processing currently ends after BodyStarted and closes the stream; provider dispatch and response forwarding remain unimplemented.
+
+The Router-owned JoinSet tracks active and completed tasks. Long-lived callers must reap results with `join_next()` to avoid accumulating handles. Dropping Router aborts tracked tasks. Callers own admission limits, network timeouts, shutdown, socket acquisition, TLS termination, and organization/model resolution. A TCP connection is not a general HTTP request loop; this scaffold parses one header block per connection.
+
+## Example plugin workflow
+
+These processors are consumer-supplied examples, not built-in authorization or provider policy. A shared provider pool can retain validated availability across connections; each connection stores only its selected provider handle. Cross-request health and validation policy remain consumer responsibilities.
+
+```rust
+router.add_processors(HeaderReceived, (authorize, inspect_header).chain());
+router.add_processors(BodyStarted, (select_provider, inspect_provider).chain());
+router.on_connection(stream)?;
+```
+
+Solid arrows show execution order; dotted arrows show typed resource access. The HTTP driver advances between stages. Within BodyStarted, the dependency makes the selected resource visible before its consumer runs.
+
+```mermaid
+flowchart TD
+    Header["Connection Resource: RequestHeader"] -. "Res&lt;RequestHeader&gt;" .-> Authorize
+    subgraph Headers["HeaderReceived"]
+        Authorize["authorize"] -->|"chain(): success"| InspectHeader["inspect_header"]
+    end
+    Authorize -->|Error| Stop["Fail connection; skip BodyStarted"]
+    InspectHeader -->|"Driver awaits stage success"| Select
+    Pool["Shared Arc ProviderPool"] -. "Shared&lt;ProviderPool&gt;" .-> Select
+    subgraph Body["BodyStarted"]
+        Select["select_provider"] --> Barrier["Dependency waits for deferred insert<br/>Drain workers; apply SelectedProvider"]
+        Barrier --> InspectProvider["inspect_provider"]
+    end
+    Select -. "ContextWriter queues insertion" .-> Selected["Connection Resource: SelectedProvider"]
+    Selected -. "Res&lt;SelectedProvider&gt;, after barrier" .-> InspectProvider
+```
+
+Typed parameters supply resource access metadata; compatible processors can overlap within a stage's parallelism limit. `chain`, `before`, and `after` establish explicit dependencies. A false `run_if` skips only its processor, so authorization rejection must return an error or explicitly guard downstream work. Errors stop new work; running siblings may finish. Deferred insertion becomes visible after successful processing and a worker-draining barrier. Direct resource mutations and external effects are not rolled back.
+
+SEC owns generic composition, storage, scheduling, and Tokio execution. Router owns the Model, streams, HTTP driver, and HeaderReceived/BodyStarted labels. Custom labels require an explicit driver invocation. Repeating a stage uses current Resources and cached processor state; a future replay driver must prepare retained input and invoke the required stages itself. SEC has no automatic rewind. See [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec) for ownership, access, and cancellation contracts.
 
 ## Future composition boundaries
 
@@ -20,11 +83,11 @@ The intended flow is transport parsing, authorization, unified request mapping, 
 
 Gateway owns authentication, access, allowances, and usage attribution. Core owns domain invariants; PostgreSQL owns persistence and queries. Logical models, provider models, and bindings must be enabled and organization ownership must match before dispatch. Provider calls happen outside database transactions with pooled clients and bounded timeouts. Secrets stay outside public responses and logs.
 
-HeaderReceived and BodyStarted are the implemented moments. Further stages, protocol adapters, provider dispatch, fallback, and compatibility remain future work. No OpenAI endpoint, provider set, or capability coverage is selected. Stage execution is provided by the independent sec crate, inspired by Bevy's separation of labels, typed parameters, processors, and execution. SEC provides dependency ordering, typed conditions, Resources, plugin registration, and per-execution state without Bevy; one dedicated hecs entity per execution stores typed Resources. Its hecs-backed Resources support checked access, and its Tokio async executor runs bounded compatible processors concurrently according to dependencies. Tokio drives socket I/O and asynchronous stage execution after headers are ready. Stages, processor Local state, mutable captured state, and Resources are connection-local. No shared stage mutex serializes connections. SEC depends on hecs and Tokio, not Core, Router, HTTP, or PostgreSQL. Processor state persists only for repeated runs within its owning connection. Resource storage and borrow guards come from hecs. Missing resources return an I/O error; undeclared conflicting borrows panic. The executor serializes correctly declared conflicts.
+Further stages, protocol adapters, provider dispatch, fallback, and compatibility remain future work. No OpenAI endpoint, provider set, or capability coverage is selected. HeaderReceived and BodyStarted are the scaffold's only driven moments.
 
 ## Status
 
-The model-scoped TCP Router and runnable example are planned for this change. Model and route persistence already exist. Runtime inference and provider protocol translation remain unimplemented.
+The scaffold implements model-scoped connection admission, bounded header parsing, and the two manually driven stages. Model and route persistence already exist. Runtime inference and provider protocol translation remain unimplemented.
 
 ## Standalone HTTP experiment
 
