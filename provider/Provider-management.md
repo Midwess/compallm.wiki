@@ -74,8 +74,8 @@ Every submitted catalog or custom model requires all three explicit prices.
 ## Core creation contract
 
 The Core service accepts `Provider` entities, not HTTP DTOs or a parallel creation
-entity. Each input pairs a provider with a separate `ProviderApiKey` holding a
-protected storage value. It supports one provider or a nonempty batch for one
+entity. The provider owns required `api_key: ProviderApiKey`, whose private
+value is always encrypted. It supports one provider or a nonempty batch for one
 organization, returning the created entities in input order. HTTP adaptation and
 credential encryption remain separate integration responsibilities. The Core service and provider/model insertion are implemented; HTTP integration
 remains planned.
@@ -111,7 +111,7 @@ and scoped connection context; SQL and ORM conversions stay in PostgreSQL.
 Planned provider management opens saved configuration directly for editing.
 Save changes is disabled while the values match the saved configuration and
 enabled only after an actual change. Reverting every change disables saving
-again. Reading never returns the credential; leaving its replacement empty
+again. Management API reads never return the credential; leaving its replacement empty
 preserves the stored key. Cancel discards edits rather than updating the saved
 provider.
 
@@ -134,14 +134,40 @@ contain credentials.
 
 Persistence stores the protected value in `providers.credentials`, an unbounded
 `TEXT`. The provider table migration creates it directly and has no credential
-backfill. Callers remain responsible for protecting keys before storage.
+backfill. `Provider` owns the encrypted `ProviderApiKey`. Internal repository
+reads restore it without decryption; insert and update accept only the provider
+entity and persist its encrypted value. An unchanged entity key preserves the
+stored ciphertext; replacing it supplies a newly encrypted value. Management
+response DTOs omit this field entirely. The entity and credential have no
+serialization implementation; credential debug output is always redacted.
+Cloning a Core entity copies ciphertext only. Management cloning must require a
+new credential rather than returning the internal clone directly.
+
+`ProviderApiKey::new(plaintext, &cipher)` validates the key and encrypts it
+immediately. `ProviderApiKey::from_encrypted(value)` validates the version and
+encoding when restoring storage. `provider.api_key.read(&cipher)` authenticates
+and decrypts a temporary string without changing or caching the entity value.
+A malformed, tampered, or wrong-key credential fails with a safe error. There is
+no plaintext fallback. These Core credential changes are planned.
+
+`ProviderCredentialCipher` is a concrete reusable Core helper, supplied explicitly
+to key construction and reading. It derives a 256-bit key with HKDF-SHA256 from a
+caller-supplied secret of at least 32 bytes. The derivation and authenticated-data
+context is `compallm:provider:credentials:v1`, separate from auth-token encryption;
+the HKDF expansion label is `credential-encryption`. ChaCha20-Poly1305 encrypts
+with a fresh random 12-byte nonce. Storage is `v1.` followed by unpadded base64url
+of nonce and authenticated ciphertext. No cipher or plaintext is held by the
+entity, and no entity method reads environment or global configuration.
+
+Existing storage values must match this format; malformed or plaintext values
+are rejected. This change adds no schema migration or credential backfill.
 
 Replacing a credential accepts a new protected value without revealing the
 old value. Removing a provider also removes its model routes; it does not expose
 the removed credential.
 
-Credential encryption, key rotation, and provider-specific verification remain
-unresolved. Neither creation nor a prior successful test guarantees that later
+Deployment key provisioning, key rotation, secret-header storage, and
+provider-specific verification remain unresolved. Neither creation nor a prior successful test guarantees that later
 provider requests will succeed.
 
 Availability is controlled by logical models, provider models, and router
