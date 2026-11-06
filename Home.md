@@ -14,6 +14,7 @@ Compallm is an organization workspace for using LLMs across providers, governing
 | Understand Router execution and plugins | [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec) |
 | Understand browser session state | [Session integration](https://github.com/Midwess/compallm/wiki/Portal-session) |
 | Share API and UI input rules | [Shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation) |
+| Understand reusable provider defaults | [Provider templates](https://github.com/Midwess/compallm/wiki/Provider-templates) |
 | Integrate with the application | [API reference](https://github.com/Midwess/compallm/wiki/API-reference) |
 | Explore tables and relationships | [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema) |
 

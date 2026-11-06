@@ -10,6 +10,7 @@
 - [Organization](https://github.com/Midwess/compallm/wiki/Organization)
 - [Mailing](https://github.com/Midwess/compallm/wiki/Mailing)
 - [Providers](https://github.com/Midwess/compallm/wiki/Provider)
+  - [Provider templates](https://github.com/Midwess/compallm/wiki/Provider-templates)
 - [Models](https://github.com/Midwess/compallm/wiki/Model)
 - [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router)
 - [LLM Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway)
