@@ -12,7 +12,8 @@ encrypted credentials on the Core entity are accepted; key provisioning,
 rotation, secret headers, and provider-specific verification remain unresolved.
 Provider credentials use PostgreSQL `TEXT` named `credentials`.
 It stores an opaque encrypted string because upstream calls require recovery of
-the API key. The provider table migration creates this column directly; the versioned authenticated-encryption format is specified in
+the API key. The provider table migration creates this column directly; the
+versioned authenticated-encryption format is specified in
 [credential boundaries](https://github.com/Midwess/compallm/wiki/Provider-management#credential-boundaries).
 Deployment key provisioning and rotation remain unresolved.
 Each provider model requires explicit input, output, and cache-read prices.
@@ -25,7 +26,8 @@ Implementation status: Persistence schema and repository implemented. The Core
 provider entity represents its associated provider models, but repository
 relation loading, HTTP handlers, and provider integrations are not implemented.
 Core entity-based creation and provider/model insertion are implemented.
-The entity-owned encrypted credential contract is planned for implementation. The library provides a consumer-controlled provider form
+Entity-owned encrypted credentials and explicit decryption are implemented.
+The library provides a consumer-controlled provider form
 with creation, saved-configuration, and clone previews; see [component integration](https://github.com/Midwess/compallm/wiki/Portal-add-provider#controller-integration).
 Provider models use their table migration's diagram-aligned service/protocol
 and typed JSONB configuration. Its schema-only transition is defined in
@@ -37,7 +39,8 @@ members cannot add, change, or remove provider connections, and a role in one
 organization grants no access to providers in another organization.
 
 Core `provider::CreationService` accepts the existing `Provider` entity with
-its models and required encrypted `api_key: ProviderApiKey`. Single and batch creation share validation and atomic
+its models and required encrypted `api_key: ProviderApiKey`. Single and batch
+creation share validation and atomic
 persistence. The caller authorizes owner/admin access and sets the organization
 from trusted context. The service generates fresh identities and assigns model
 ownership from the parent. Creation makes no upstream calls. See
@@ -71,7 +74,8 @@ workflow that invokes it. The library assigns each text model its selected opera
 path; provider identity supplies connection defaults. Server integration must
 validate the operation/path combination. Typed service/protocol, connection, headers, limits, thinking, and pricing
 persistence is implemented. Translating the frontend operation/path and
-effort-name mappings into that configuration remains planned. Internal provider reads retain encrypted credentials on the entity. Decryption
+effort-name mappings into that configuration remains planned. Internal provider
+reads retain encrypted credentials on the entity. Decryption
 requires an explicit cipher through `provider.api_key.read(&cipher)`; API
 responses omit the credential and logs redact it.
 Provider persistence retains connection configuration without applying routing policy.
@@ -86,7 +90,8 @@ provider-specific integration behavior remain unresolved.
 The [API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract) defines registry list/detail and provider
 list/detail, batch creation, PUT replacement, PATCH updates, and deletion. Rust
 schemas and generated consumer contracts do not register runtime handlers.
-Connection testing, deployment key configuration, and request-size limits remain planned. A successful connection test is a result for the submitted configuration
+Connection testing, deployment key configuration, and request-size limits remain
+planned. A successful connection test is a result for the submitted configuration
 at that moment, not a requirement or guarantee for later creation or inference.
 
 ## Related pages

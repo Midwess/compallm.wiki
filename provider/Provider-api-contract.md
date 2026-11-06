@@ -122,7 +122,8 @@ an external call. PUT, PATCH, create, and delete perform no inference requests.
 Connection testing remains separately planned in [provider management](https://github.com/Midwess/compallm/wiki/Provider-management).
 Its probe, billing, cancellation, and admission rules are unresolved and no test
 endpoint is added here. Translating text-model configuration to Core persistence,
-registry sourcing/refresh, deployment key provisioning/rotation, request and collection size limits,
+registry sourcing/refresh, deployment key provisioning/rotation, request and
+collection size limits,
 and secret-header storage remain unresolved before runtime integration.
 
 ## Core integration boundary
@@ -133,5 +134,6 @@ The API adapter must translate request fields into complete Core configuration,
 authorize organization access, encrypt the API key with `ProviderApiKey::new`,
 protect secret headers, and map safe responses that omit the encrypted field.
 Internal reads retain ciphertext; plaintext is available only through the
-credential's explicit `read(&cipher)` method. Core creation alone does not register these HTTP operations or
+credential's explicit `read(&cipher)` method. Core creation alone does not
+register these HTTP operations or
 resolve endpoint-path, effort-mapping, or secret-storage integration gaps.

@@ -28,7 +28,8 @@ Authorization uses organization membership and role.
 Creation accepts multiple providers for one organization in a single request.
 The Core `CreationService` validates entities, detects duplicate provider names
 within the submitted batch, and persists providers with their models. The caller
-authorizes organization access and protects credentials before invoking it. PostgreSQL's organization/name unique
+authorizes organization access and encrypts the entity credential before invoking
+it. PostgreSQL's organization/name unique
 constraint remains the final guard against concurrent conflicting requests.
 An application precheck cannot replace that constraint.
 
@@ -77,8 +78,8 @@ The Core service accepts `Provider` entities, not HTTP DTOs or a parallel creati
 entity. The provider owns required `api_key: ProviderApiKey`, whose private
 value is always encrypted. It supports one provider or a nonempty batch for one
 organization, returning the created entities in input order. HTTP adaptation and
-credential encryption remain separate integration responsibilities. The Core service and provider/model insertion are implemented; HTTP integration
-remains planned.
+credential construction remain caller responsibilities. The Core service and
+provider/model insertion are implemented; HTTP integration remains planned.
 
 The caller must authorize owner/admin access and set the parent organization's
 positive ID from trusted context. Input provider/model IDs and model ownership
@@ -111,7 +112,8 @@ and scoped connection context; SQL and ORM conversions stay in PostgreSQL.
 Planned provider management opens saved configuration directly for editing.
 Save changes is disabled while the values match the saved configuration and
 enabled only after an actual change. Reverting every change disables saving
-again. Management API reads never return the credential; leaving its replacement empty
+again. Management API reads never return the credential; leaving its replacement
+empty
 preserves the stored key. Cancel discards edits rather than updating the saved
 provider.
 
@@ -148,7 +150,8 @@ immediately. `ProviderApiKey::from_encrypted(value)` validates the version and
 encoding when restoring storage. `provider.api_key.read(&cipher)` authenticates
 and decrypts a temporary string without changing or caching the entity value.
 A malformed, tampered, or wrong-key credential fails with a safe error. There is
-no plaintext fallback. These Core credential changes are planned.
+no plaintext fallback. Encrypted Core credentials, repository mapping, and
+explicit decryption are implemented.
 
 `ProviderCredentialCipher` is a concrete reusable Core helper, supplied explicitly
 to key construction and reading. It derives a 256-bit key with HKDF-SHA256 from a
@@ -167,7 +170,8 @@ old value. Removing a provider also removes its model routes; it does not expose
 the removed credential.
 
 Deployment key provisioning, key rotation, secret-header storage, and
-provider-specific verification remain unresolved. Neither creation nor a prior successful test guarantees that later
+provider-specific verification remain unresolved. Neither creation nor a prior
+successful test guarantees that later
 provider requests will succeed.
 
 Availability is controlled by logical models, provider models, and router
