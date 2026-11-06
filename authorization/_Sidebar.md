@@ -4,6 +4,7 @@
 
 - [Architecture and implementation scope](https://github.com/Midwess/compallm/wiki/Authorization)
 - [Cedar policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring)
+- [Proposed capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
 - [Versioned sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions)
 - [Organization and membership](https://github.com/Midwess/compallm/wiki/Organization)
 - [Browser sessions](https://github.com/Midwess/compallm/wiki/Login-session)

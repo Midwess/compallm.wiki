@@ -19,6 +19,10 @@ sessions, scoped queries, and concurrency guards. Axum authenticates credentials
 and transports replacements. Portal consumes server capabilities; it cannot grant
 access. Provider entities remain business input, with actor context separate.
 
+The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
+proposes the enterprise action vocabulary across current business areas. It is
+review input for task #55, not an accepted built-in-role grant matrix.
+
 Cedar runs inside Rust without a separate server. The frontend builds editable
 Cedar source; policy-write APIs accept a Cedar rules string. Rust parses and
 schema-validates it, enforces scope and delegation, and persists accepted source.

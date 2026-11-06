@@ -11,6 +11,7 @@ Compallm is an organization workspace for using LLMs across providers, governing
 | Understand the product | [Product overview](https://github.com/Midwess/compallm/wiki/Product-overview) |
 | Deploy and configure Compallm | [Setup guide](https://github.com/Midwess/compallm/wiki/Setup) |
 | Understand permission enforcement and versioned sessions | [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization) |
+| Review proposed enterprise permission capabilities | [Capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog) |
 | Understand a feature's behavior and architecture | [Feature guide](https://github.com/Midwess/compallm/wiki/Feature-guide) |
 | Understand Router execution and plugins | [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec) |
 | Understand browser session state | [Session integration](https://github.com/Midwess/compallm/wiki/Portal-session) |

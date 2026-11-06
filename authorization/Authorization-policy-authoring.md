@@ -22,6 +22,12 @@ remain separate fields; a UI-only grants DTO is not the policy-content contract.
 Responses return accepted Cedar source and its revision so either editing mode
 can reopen it without reverse-engineering a server-generated policy.
 
+The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
+is proposed input to the server-owned action/schema contract. Filtering capabilities
+never changes source or grants. A batch edit changes only the explicitly matched,
+editable action statements and preserves hidden selections and advanced source;
+it does not synthesize a wildcard grant for an entire resource type.
+
 Frontend controls build Cedar, and direct edits update those controls through
 Cedar parsing. The server does not reconstruct policies from a visual-editor DTO
 or trust frontend validation. Rust parses the submitted policy set using
