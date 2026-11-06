@@ -19,11 +19,9 @@ existing registry response contracts. SeaORM queries remain in PostgreSQL.
 
 Schema definitions and migrations are supplied without applying them. Repository
 queries, HTTP handlers, and frontend data fetching remain planned. An embedded
-seed snapshot imports registry-listed providers and model defaults from
-[9Router](https://github.com/decolua/9router), pinned by source commit in the data
-artifact at `1fe586bb1cf35e1ed0cb2150a8ef7d1db040b21d`: 143 providers and
-1,273 unique model templates, including static media
-model definitions. Importing the catalog does not implement its adapters or authentication.
+seed snapshot in `provider-templates.json` contains 143 providers and 1,273
+unique model templates, including static media model definitions. Catalog
+imports do not implement provider adapters or authentication.
 Future refreshes require reviewed migrations; no runtime network fetch is needed.
 
 ## Identity and defaults
@@ -69,7 +67,8 @@ metadata; broad name-pattern guesses and generic fallback limits/rates are omitt
 Token prices remain catalog estimates requiring review. Non-token services do not
 inherit token prices. OAuth client secrets, cookies, tokens, account headers, and
 transport/client identity headers are excluded; only public vendor-version headers
-are copied. The data artifact carries the source commit and MIT attribution.
+are copied. The importer pins its source commit. Third-party copyright and license notices
+are retained separately from provider/model data.
 
 JSONB fields retain typed object/array shapes and empty defaults. They are
 configuration defaults, not arbitrary upstream payload dumps. All header values
