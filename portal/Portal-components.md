@@ -119,3 +119,14 @@ output. Syntax errors and save failures retain drafts; invalid or stale projecti
 cannot publish grants. The server remains responsible for schema validation,
 organization scope, delegation, and authorization before accepting production writes.
 See [Cedar policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring).
+
+Consumers supply permission-catalog entries with action identity, category,
+description, resource boundary, and access classification. Catalog searches,
+filters, and category disclosure do not mutate policy source. Category changes
+call one controller operation with the explicitly matched editable action IDs
+and desired grant state; advanced statements and hidden selections survive.
+Single-action changes follow the same source-preservation rules. First-release
+model viewing and invocation cover all models in the active organization;
+the settings controller does not expose per-model grant selection. The proposed
+[capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
+does not establish built-in grants or replace server security checks.
