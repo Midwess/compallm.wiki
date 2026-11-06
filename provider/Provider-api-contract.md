@@ -37,7 +37,8 @@ strings, preserving precision in JavaScript. Registry IDs are separate opaque st
 
 Lists return the complete current collection; pagination and server filtering
 are outside this initial contract. Registry list entries contain `id`, `name`,
-`protocol`, and `baseUrl` connection defaults. `protocol` is a catalog family hint
+`protocol`, and nullable `baseUrl` connection defaults. Null means that a fixed
+endpoint is unavailable and must be supplied before creating a connection. `protocol` is a catalog family hint
 (`openai_compatible`, `anthropic`, or `provider_specific`), not a provider-wide
 request adapter. Registry detail adds model identities, supported text operations,
 capability flags, descriptions, and optional context, effort, and price defaults.

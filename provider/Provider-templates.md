@@ -18,20 +18,26 @@ query a concrete PostgreSQL repository directly and map database entities to
 existing registry response contracts. SeaORM queries remain in PostgreSQL.
 
 Schema definitions and migrations are supplied without applying them. Repository
-queries, HTTP handlers, seed/import jobs, and frontend data fetching remain
-planned. The source and maintenance process for production catalog data remain
-unresolved; sample data must not become fictional production discovery.
+queries, HTTP handlers, and frontend data fetching remain planned. An embedded
+seed snapshot imports registry-listed providers and model defaults from
+[9Router](https://github.com/decolua/9router), pinned by source commit in the data
+artifact. Importing the catalog does not implement its adapters or authentication.
+Future refreshes require reviewed migrations; no runtime network fetch is needed.
 
 ## Identity and defaults
 
 Provider template IDs are stable text keys such as `openai`. Model template IDs
 are opaque catalog keys scoped by their parent, with composite identity
 `(provider_template_id, id)`. The same upstream identifier may occur under
-multiple providers. IDs support the existing `{ provider, model }` catalog
+multiple providers. A seed migration inserts providers before their model rows
+in one atomic statement. Existing key collisions fail without overwriting data.
+Rollback removes unchanged seed models, then unchanged seed providers with no
+remaining models, preserving edited templates and later additions. IDs support the existing `{ provider, model }` catalog
 reference without using organization-owned IDs.
 
 Provider defaults include display name, description, icon key, protocol family,
-base URL, and non-secret headers. An icon key identifies packaged artwork;
+nullable base URL, and non-secret headers. Missing, account-specific, or
+non-HTTP endpoints remain null until configured. An icon key identifies packaged artwork;
 missing artwork can use the existing generic fallback. Protocol family is a
 catalog hint and does not select the operation of every model.
 
@@ -43,6 +49,22 @@ Missing context and prices remain unknown. Explicit zero is a free price; no
 missing price becomes zero. Prices are `numeric(20,8)` and nonnegative, matching
 the existing price precision. Catalog names retain upstream punctuation and
 lengths; configured models still pass the separate shared Rust input rules.
+
+The snapshot includes registry-listed hidden and media providers; it omits
+commented-out registry entries and live account-specific model discovery. Static
+model lists from provider/media configuration are merged by provider and catalog
+ID; duplicate service entries share one catalog row. Media and unsupported native,
+OAuth-only, browser, or proprietary transports expose no selectable text operation.
+Only declared standard text endpoints compatible with the API-key flow become
+operation/path defaults. Shared base path prefixes are preserved when splitting
+an endpoint into base URL and relative path.
+
+Limits, capabilities, and token prices use explicit model or exact-ID catalog
+metadata; broad name-pattern guesses and generic fallback limits/rates are omitted.
+Token prices remain catalog estimates requiring review. Non-token services do not
+inherit token prices. OAuth client secrets, cookies, tokens, account headers, and
+transport/client identity headers are excluded; only public vendor-version headers
+are copied. The data artifact carries the source commit and MIT attribution.
 
 JSONB fields retain typed object/array shapes and empty defaults. They are
 configuration defaults, not arbitrary upstream payload dumps. All header values

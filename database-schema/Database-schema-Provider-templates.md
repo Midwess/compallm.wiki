@@ -15,7 +15,7 @@ for read boundaries, copying behavior, and unresolved catalog maintenance.
 | `description` | `text` | Optional provider description. |
 | `icon_key` | `text` | Optional key for packaged provider artwork. |
 | `protocol` | `text` | Required `openai_compatible`, `anthropic`, or `provider_specific`. |
-| `base_url` | `varchar(512)` | Required nonblank base URL default. Full URL validation remains in the shared Rust input rules. |
+| `base_url` | `varchar(512)` | Nullable base URL default. Unknown or account-specific URLs remain null; full URL validation applies when configuring a connection. |
 | `headers` | `jsonb` | Required object, default `{}`; public non-secret header defaults only. |
 
 ## provider_model_templates
