@@ -75,3 +75,12 @@ lowercasing from the Rust request rules. Native browser email syntax and route-l
 regexes must not add a conflicting policy. Shared acceptance fixtures verify the
 adapter against Rust before use. OTP entry length and accepted characters come from
 the generated confirmation contract in production and Storybook previews.
+
+## Cedar policy input
+
+[Policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring)
+accepts Cedar source strings generated and edited in the frontend. The browser
+uses official Cedar WASM against the exported application schema for authoring
+feedback; Rust independently parses, schema-validates, and authorizes publication.
+This planned behavior does not replace shared Rust input constraints or add
+independent frontend business-validation messages.

@@ -19,9 +19,12 @@ sessions, scoped queries, and concurrency guards. Axum authenticates credentials
 and transports replacements. Portal consumes server capabilities; it cannot grant
 access. Provider entities remain business input, with actor context separate.
 
-Cedar runs inside Rust without a separate server. Parse and validate reusable
-policy files once; load changing grants from PostgreSQL when building a snapshot.
-Keep the signed snapshot bounded and typed. Session restrictions can narrow grants;
+Cedar runs inside Rust without a separate server. The frontend builds editable
+Cedar source; policy-write APIs accept a Cedar rules string. Rust parses and
+schema-validates it, enforces scope and delegation, and persists accepted source.
+Cache parsed policy sets by accepted revision; load assignments when building a snapshot.
+[Cedar policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring)
+defines bidirectional source editing and validation. Keep the signed snapshot bounded and typed. Session restrictions can narrow grants;
 merging additional Cedar permits must not expand authority. Deny missing grants,
 foreign-organization resources, invalid policies, and unavailable authorization
 state. Management permissions do not expose provider credentials.

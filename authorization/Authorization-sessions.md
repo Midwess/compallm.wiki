@@ -19,7 +19,10 @@ PostgreSQL signed INTEGER cannot represent all u32 values. Persistence uses chec
 
 Session ID, user ID, and organization ID establish identity. Revocation remains
 separate from version mismatch. The access token also carries a signed, bounded
-permission snapshot derived from current direct and group-assigned roles. The
+permission snapshot derived from accepted Cedar policy source and current direct
+and group-assigned roles. Policy-write APIs accept source built and edited in the
+frontend; [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring)
+defines independent server validation before persistence or snapshot issuance. The
 snapshot format, size budget, custom-role matrix, and resource restrictions must
 be published before implementing issuance. Never silently truncate grants. Refresh
 tokens convey renewal authority, not an application permission snapshot.
