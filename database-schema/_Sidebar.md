@@ -4,6 +4,8 @@
 
 - [Overview](https://github.com/Midwess/compallm/wiki/Database-schema)
 - [Identity and membership](https://github.com/Midwess/compallm/wiki/Database-schema-Identity-and-membership)
+- [Provider templates](https://github.com/Midwess/compallm/wiki/Database-schema-Provider-templates)
+
 - [Models and routing](https://github.com/Midwess/compallm/wiki/Database-schema-Models-and-routing)
 - [Client requests](https://github.com/Midwess/compallm/wiki/Database-schema-Client-requests)
 - [Token usage](https://github.com/Midwess/compallm/wiki/Database-schema-Token-usage)

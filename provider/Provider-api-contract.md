@@ -7,8 +7,9 @@
 Decision: registry discovery and organization-scoped provider management use the
 contracts below. Implementation is limited to Rust schemas, generated OpenAPI,
 TypeScript clients/validators, and consumer type adapters. These operations are
-not registered HTTP routes. Registry loading, authorization, credential protection,
-persistence, and upstream calls remain unimplemented. No migration is required.
+not registered HTTP routes. Registry reads, HTTP authorization, persistence integration, and upstream calls
+remain unimplemented. Global catalog tables are defined separately by the
+[template schema](https://github.com/Midwess/compallm/wiki/Provider-templates); migration execution is separate.
 
 Rust owns input rules and exports them through the [shared input contract](https://github.com/Midwess/compallm/wiki/Portal-validation).
 Portal and Storybook consume the same generated package. UI drafts keep strings,
@@ -40,7 +41,10 @@ are outside this initial contract. Registry list entries contain `id`, `name`,
 (`openai_compatible`, `anthropic`, or `provider_specific`), not a provider-wide
 request adapter. Registry detail adds model identities, supported text operations,
 capability flags, descriptions, and optional context, effort, and price defaults.
-Unknown prices are omitted, never represented as zero. Discovery does not enable
+Registry data is backed by global provider/model template tables without
+organization or user ownership. Future registry handlers call a concrete
+PostgreSQL repository directly; no Core service is needed. List queries exclude
+models, and detail queries load the selected template’s model rows. Unknown prices are omitted, never represented as zero. Discovery does not enable
 models, use credentials, or contact upstream inference services.
 
 Saved-provider summaries contain `id`, `name`, and `baseUrl`. Detail adds configured

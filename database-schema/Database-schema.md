@@ -4,13 +4,16 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema)
 
-These PostgreSQL 18 schema views present the repository's [DBML definition](https://github.com/Midwess/compallm/blob/main/dbdiagram.dbml) as Mermaid ER diagrams, grouped by domain. Together they include all 15 tables, every column, and all 33 foreign-key constraints. They describe the schema design, not the state of a running database. Management, routing, and accounting behavior may remain planned as explained in the feature pages.
+These PostgreSQL 18 schema views describe the repository's migration definitions,
+grouped by domain. The 17 tables include global provider templates and their
+model defaults alongside organization-owned application data. They describe the schema design, not the state of a running database. Management, routing, and accounting behavior may remain planned as explained in the feature pages.
 
 ## Schema views
 
 | View | Contents |
 | --- | --- |
 | [Identity and membership](https://github.com/Midwess/compallm/wiki/Database-schema-Identity-and-membership) | Users, organizations, memberships, API keys, sessions, and member usage limits. |
+| [Provider templates](https://github.com/Midwess/compallm/wiki/Database-schema-Provider-templates) | Global provider catalog defaults and provider-scoped model templates. |
 | [Models and routing](https://github.com/Midwess/compallm/wiki/Database-schema-Models-and-routing) | Provider connections, logical models, provider models, and router bindings. |
 | [Client requests](https://github.com/Midwess/compallm/wiki/Database-schema-Client-requests) | Organization, member, API-key, and logical-model request attribution. |
 | [Token usage](https://github.com/Midwess/compallm/wiki/Database-schema-Token-usage) | Upstream token measurements and immutable token-rate snapshots. |

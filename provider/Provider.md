@@ -19,7 +19,9 @@ Deployment key provisioning and rotation remain unresolved.
 Each provider model requires explicit input, output, and cache-read prices.
 Catalog presets may prefill editable prices; creation never infers missing
 rates or substitutes zero.
-Provider discovery lists provider identities independently of their models.
+Global [provider templates](https://github.com/Midwess/compallm/wiki/Provider-templates) supply reusable catalog defaults without
+organization/user ownership. Their read-only API queries a concrete PostgreSQL
+repository directly, with no Core service. Provider discovery lists provider identities independently of their models.
 After choosing a provider, callers choose enabled models from that provider's
 catalog and may add custom model definitions with explicit prices.
 Implementation status: Persistence schema and repository implemented. The Core

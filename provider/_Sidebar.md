@@ -6,6 +6,8 @@
 - [Provider creation API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract)
 - [Managing LLM providers](https://github.com/Midwess/compallm/wiki/Provider-management)
 
+- [Provider templates](https://github.com/Midwess/compallm/wiki/Provider-templates)
+
 **Reference**
 
 - [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema)
