@@ -4,7 +4,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema) → Constraints and types
 
-Exact enum values, indexes, and all 33 foreign-key mappings complement the individual table diagrams.
+Exact enum values, indexes, and all 34 foreign-key mappings complement the individual table diagrams.
 
 ## Enum values
 
@@ -18,7 +18,11 @@ Exact enum values, indexes, and all 33 foreign-key mappings complement the indiv
 
 ## Indexes and uniqueness
 
-The membership primary key is `(organization_id, user_id)`. Other tables use `id` as their primary key. The definitions below retain the DBML indexes, including expression-based email uniqueness and organization-scoped compound keys.
+The membership primary key is `(organization_id, user_id)`. Global model templates
+use `(provider_template_id, id)`; other tables use `id`. Template IDs are stable
+text keys; application-owned IDs remain numeric. The definitions below retain
+expression-based email uniqueness and organization-scoped compound keys.
+See [template columns](https://github.com/Midwess/compallm/wiki/Database-schema-Provider-templates).
 
 <details>
 <summary>users</summary>
@@ -184,12 +188,22 @@ organization_id [name: 'providers_organization_id_index']
 
 </details>
 
+<details>
+<summary>provider_templates and provider_model_templates</summary>
+
+`provider_templates` uses primary key `id`. `provider_model_templates` uses primary
+key `(provider_template_id, id)`; its leading column indexes provider-detail reads.
+Neither table has ownership keys or extra indexes.
+
+</details>
+
 ## Foreign-key constraints
 
 Every relationship uses `ON UPDATE NO ACTION`. `CASCADE` deletes dependent rows; `RESTRICT` prevents deleting referenced rows. These database actions do not authorize application-level deletion.
 
 | Constraint | Referencing columns | Referenced columns | On delete |
 | --- | --- | --- | --- |
+| `provider_model_templates_provider_template_id_fkey` | `provider_model_templates (provider_template_id)` | `provider_templates (id)` | CASCADE |
 | `organization_members_organization_id_fkey` | `organization_members (organization_id)` | `organizations (id)` | CASCADE |
 | `organization_members_user_id_fkey` | `organization_members (user_id)` | `users (id)` | CASCADE |
 | `api_keys_membership_fkey` | `api_keys (organization_id, user_id)` | `organization_members (organization_id, user_id)` | CASCADE |
@@ -226,7 +240,7 @@ Every relationship uses `ON UPDATE NO ACTION`. `CASCADE` deletes dependent rows;
 
 ## Configuration and integrity
 
-- Primary keys and attempt IDs are positive application-generated Hero snowflake IDs. The schema defines no generic creation/update timestamps, sequences, views, or triggers.
+- Organization-owned primary keys and attempt IDs are positive application-generated Hero snowflake IDs. Global templates use stable text IDs and have no owner. The schema defines no generic creation/update timestamps, sequences, views, or triggers.
 - API keys store SHA-256 digests. Provider credentials store protected recoverable values; encryption format and rotation remain unresolved. Ordinary reads and logs must not expose credentials.
 - Logical models and provider models independently own capabilities, limits, thinking, pricing, and enabled state. Provider-model connections are complete configurations. Provider connections have no provider-wide enabled flag.
 - JSONB column types alone do not express their full contracts. Core validates typed configuration, supported service/protocol pairs, distinct capability flags, reasoning controls, and exact decimal pricing. See [models and providers](https://github.com/Midwess/compallm/wiki/Model-models-and-providers).
