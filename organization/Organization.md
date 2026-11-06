@@ -30,8 +30,9 @@ Organizations and memberships omit generic creation/update timestamps. Default m
 ## Permission design
 
 [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization)
-proposes the shared action permissions, enforcement, and revocation model. It is
-open for discussion and does not change current role or session behavior.
+defines the accepted Cedar, custom-role/group, and session-version architecture.
+Implementation is planned; exact role grants and delegation policies remain gates
+in the ordered permission implementation tasks.
 
 ## Open questions
 

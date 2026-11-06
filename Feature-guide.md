@@ -9,7 +9,7 @@ Find the feature you need, then read its architecture page for decisions, implem
 | Feature | What it covers |
 | --- | --- |
 | [Login](https://github.com/Midwess/compallm/wiki/Login) | Email and OAuth identity, browser sessions, and authentication integration. |
-| [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization) | Proposed permission model, enforcement boundaries, revocation, and open decisions. |
+| [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization) | Cedar permissions, custom roles/groups, versioned sessions, and automatic revalidation. |
 | [Organization](https://github.com/Midwess/compallm/wiki/Organization) | Workspace ownership, membership, and organization settings. |
 | [Mailing](https://github.com/Midwess/compallm/wiki/Mailing) | Queued SMTP delivery, throttling, and delivery limits. |
 | [Providers](https://github.com/Midwess/compallm/wiki/Provider) | Organization-owned provider connections and management contracts. |

@@ -2,6 +2,16 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Portal](https://github.com/Midwess/compallm/wiki/Portal) → Session integration
 
+## Accepted authorization integration
+
+The [permission architecture](https://github.com/Midwess/compallm/wiki/Authorization)
+and [versioned-session contract](https://github.com/Midwess/compallm/wiki/Authorization-sessions)
+require one authoritative session-version lookup on protected access requests and
+server-side permission revalidation on mismatch. Custom roles and groups are in
+scope. This target behavior is planned; the runtime description below remains the
+current implementation until the corresponding tasks land. Access-only bearer
+revalidation cannot extend expiration. Cookie renewal stays inside the request.
+
 ## Root session state
 
 The library’s `AuthControllerContext` wraps the router and notification host. Pages use `useAuthController()` to access the same stable instance and refresh identity at any time. Its in-memory Zustand store holds the current-user response, with explicit unknown, checking, authenticated, anonymous, and error states. No user data or credentials are persisted in browser storage. A reload restores session state by calling `/api/auth/me` with cookies. Concurrent initial checks share one request, and aborted or stale responses cannot overwrite newer identity state. A refresh that confirms an anonymous session or returns no user clears identity and soft-navigates to `/login`; guest-route checks allow anonymous users to remain on signup or signin. Network and server failures enter the error state without treating the user as signed out.

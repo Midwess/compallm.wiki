@@ -6,6 +6,16 @@
 
 A session records one successful signup or signin. Core authentication persists sessions, renews JWTs without database writes, and changes organization through a separate operation. Signup/signin confirmation supports cookie and JSON token delivery. Protected APIs accept access cookies or Bearer access tokens, with automatic cookie renewal. Signout is implemented; OAuth remains planned. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) explains the decisions behind this flow.
 
+## Accepted authorization integration
+
+The [permission architecture](https://github.com/Midwess/compallm/wiki/Authorization)
+and [versioned-session contract](https://github.com/Midwess/compallm/wiki/Authorization-sessions)
+require one authoritative session-version lookup on protected access requests and
+server-side permission revalidation on mismatch. Custom roles and groups are in
+scope. This target behavior is planned; the runtime description below remains the
+current implementation until the corresponding tasks land. Access-only bearer
+revalidation cannot extend expiration. Cookie renewal stays inside the request.
+
 ## What a session represents
 
 A second login creates another session; refreshing credentials keeps the same session. Each record identifies its organization, owner, and revocation state. Expiry comes from the signed JWT; normal refresh does not write an activity timestamp or expiry to the database. No creation or update timestamp is stored, so sessions do not provide login-time history.

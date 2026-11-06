@@ -2,103 +2,106 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → Permissions and authorization
 
-## Status and outcome
+## Decision and implementation
 
-Decision status: Proposed for discussion. The work currently authorized is to
-agree on the permission model, its boundaries, and observable acceptance criteria.
-The proposed policies below require explicit decisions before implementation.
-Implementation status: Organization roles and access-token guards exist; the
-enterprise authorization service, configurable permissions, and audit contracts
-are not implemented.
+Accepted architecture: embedded Cedar, custom roles and groups, signed access-token
+permission snapshots, and an authoritative session-version check. Implement this
+foundation end to end before expanding other features. Implementation is planned;
+existing role guards do not yet provide this behavior. The permission matrix and
+remaining policy gates below must be settled in the first relevant subtask.
 
-## Problem
+## Responsibilities
 
-Compallm serves several organizations, each with provider connections, logical
-models, members, usage, and shared or private content. A valid login must not
-implicitly authorize every operation in that workspace.
+Core owns typed actions, organization/resource scope, Cedar evaluation, and trusted
+actor context. Domain services authorize before acting, including internal and
+background entry points. PostgreSQL owns memberships, custom roles, groups, grants,
+sessions, scoped queries, and concurrency guards. Axum authenticates credentials
+and transports replacements. Portal consumes server capabilities; it cannot grant
+access. Provider entities remain business input, with actor context separate.
 
-Current access JWTs carry a cached owner, administrator, or member role.
-Session revocation and membership changes are checked during renewal; a valid
-access token can retain its previous authority until expiry. Provider creation
-also relies on its caller to authorize access. These boundaries need an agreed
-solution before more management operations become available.
+Cedar runs inside Rust without a separate server. Parse and validate reusable
+policy files once; load changing grants from PostgreSQL when building a snapshot.
+Keep the signed snapshot bounded and typed. Session restrictions can narrow grants;
+merging additional Cedar permits must not expand authority. Deny missing grants,
+foreign-organization resources, invalid policies, and unavailable authorization
+state. Management permissions do not expose provider credentials.
 
-## Proposed solution
+## Request flow
 
-Use explicit action permissions scoped to an organization or resource, with
-roles grouping those permissions. Deny requests without an applicable grant.
-Resolve an authenticated actor, the requested action, and the actual resource
-scope for every protected operation. Never accept caller-submitted identity or
-organization ownership as proof of authority.
+```mermaid
+flowchart TD
+    Request[Protected request] --> Verify{Signature and token type valid?}
+    Verify -->|No| Reject[Reject before business effects]
+    Verify -->|Yes| Session[One indexed primary session lookup]
+    Session --> Active{Session active and scope valid?}
+    Active -->|No| Reject
+    Active -->|Yes| Fresh{Access unexpired and version matches?}
+    Fresh -->|Yes| Cedar[Cedar checks action and actual resource scope]
+    Fresh -->|No| Revalidate[Validate renewal authority and rebuild current permissions]
+    Revalidate --> Allowed{Current identity and snapshot valid?}
+    Allowed -->|No| Reject
+    Allowed -->|Yes| Replace[Issue replacement claims with current version]
+    Replace --> Cedar
+    Cedar --> Decision{Allowed?}
+    Decision -->|No| Deny[Forbidden]
+    Decision -->|Yes| Execute[Execute original operation once]
+    Execute --> Response[Return result and permitted replacement credentials]
+```
 
-Start by evaluating the existing owner, administrator, and member roles against
-a named permission catalog. Whether custom roles, groups, or team-specific model
-access belong in the initial release remains undecided. Role membership alone
-must not bypass organization isolation or resource-sharing rules.
+Valid access requests fetch only session version and active state, scoped by
+session, user, and organization. A match reuses the signed permission snapshot
+and evaluates Cedar locally. A mismatch rebuilds authority before executing the
+original request. Missing, revoked, malformed, or foreign credentials never renew.
+Expiry still requires normal refresh. Existing browser Origin protections apply.
 
-Axum verifies credentials and constructs trusted execution context. A focused
-Core authorization service evaluates the action and scope before the domain
-operation. PostgreSQL owns scoped queries, persisted grants when required, and
-concurrency guards. Core entities remain business inputs; actor context is
-separate. Lists, searches, exports, internal calls, and background jobs require
-the same authorization coverage as individual-resource endpoints. Frontend
-capabilities reflect server decisions without replacing them.
+Cookie requests renew automatically using a valid refresh cookie, without a
+separate browser refresh request or interactive login. Token-only clients can
+revalidate an unexpired stale access token without extending its original expiry;
+extending lifetime requires a refresh credential. Replacement delivery and legacy
+JWT handling are specified before implementation. A stale permission version on a
+refresh token alone does not revoke its renewal authority.
 
-Recommended freshness is to check current session, user, organization, and
-membership state on protected operations, reusing the result within a request.
-A shared cache would require explicit invalidation and a maximum revocation
-delay. Long-running work needs a reauthorization boundary before sensitive
-external actions; revocation cannot undo an already-dispatched provider call.
-The exact guarantees for concurrent policy changes remain undecided.
+## Version and consistency
 
-## Permission examples
+Use one `authorization_version: u32` per session, initially 1. Both JWT types keep
+embedding Session; do not duplicate its version elsewhere in the claims. Store
+PostgreSQL BIGINT constrained to `1..4294967295`, preserving the full Rust u32
+range. Increment atomically on authority changes; never decrement or wrap. At the
+ceiling, retire the session rather than reuse an earlier version. Refresh copies
+the current version and never increments it.
 
-These names illustrate the proposed catalog; they do not establish grants.
+Commit role/grant changes, group membership changes, account disablement, and
+all affected session invalidations together. Membership changes cover every
+session of that member; shared role/group changes cover all affected members.
+Organization switching also invalidates the previous access snapshot. Snapshot
+building must read a coherent permission/version state and never stamp old grants
+with a newer version. Policy deployments must coordinate activation and invalidation
+across instances. [Versioned sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions)
+defines the race and renewal contracts.
 
-| Area | Example actions and scope |
-| --- | --- |
-| Providers | `provider.read`, `provider.create`, `provider.update`, `provider.delete` within an organization |
-| Models | `model.use` for eligible models; separate model and route management |
-| Usage | `usage.read.own` and `usage.read.organization` |
-| Members | Invite, remove, assign roles, and transfer ownership as separate actions |
-| Content | Read, edit, and share specific conversations or notebooks |
-| Audit | Read security events under an explicit organization permission |
+Read the primary without shared authorization caching or replica reads initially.
+A change committed before the lookup must affect that request. A request already
+authorized can finish under its checked snapshot; sensitive deferred external work
+reauthorizes before dispatch. One lookup concerns authority freshness, not every
+business query. Measure query cost, refresh bursts, and invalidation fan-out.
 
-Using a model must not expose its provider credential. The proposed management
-permissions do not grant plaintext credential export. Recommended private-content
-policy gives administrators no automatic content-reading privilege; sharing and
-exceptional access need a deliberate decision.
+## Delivery and verification
 
-API-key permissions should be bounded by both the key's scopes and its owner's
-current permissions. Expired or revoked keys cannot authorize work. Machine
-identities, service accounts, and worker delegation require an explicit contract.
+Follow the ordered [implementation subtasks](https://github.com/Midwess/compallm/issues/54):
+Cedar/catalog; persistence/invalidation; tokens/renewal; Core/API enforcement;
+machine credentials/delegation; Portal administration/capabilities; audit and
+performance verification.
+Each task publishes its detailed contract and records it in its issue before code.
+Completion requires deployed-path business tests, generated API contracts, Portal
+integration, durable security evidence, and measured latency/throughput. No
+application code or migrations are executed by this documentation change.
 
-## Consequences and completion
+## Policy gates
 
-The design affects Core service entry points, membership and grant persistence,
-JWT authorization semantics, Gateway credentials, and consumer capability data.
-Existing session and provider documentation must be updated when decisions are
-accepted. Exact tables and migration compatibility follow the agreed role and
-scope model; this proposal authorizes no schema changes or migrations.
+Custom roles and groups are required. Exact grants, group nesting, private-content
+access, delegation ceilings, last-owner safeguards, Gateway key scopes, audit
+retention, and numeric performance budgets remain decisions to settle in the
+owning tasks. Their implementation cannot silently choose these business rules.
+SSO, SCIM, and unrelated product endpoints follow separate feature scope.
 
-Complete the design by recording the permission matrix, enforcement contracts,
-revocation guarantees, delegation rules, and audit requirements here or in
-focused authorization pages. Acceptance scenarios must cover allowed actions,
-missing grants, cross-organization access, removed membership, expired or revoked
-keys, and alternate entry points. Implementation work follows accepted decisions.
-
-## Decisions to resolve
-
-- Initial permission matrix; custom roles, groups, and team/model restrictions.
-- Private-resource access, sharing, and exceptional administrative access.
-- Revocation delay, concurrent changes, in-flight work, and storage-failure behavior.
-- Delegation ceilings, administrator assignment, ownership transfer, and last-owner protection.
-- API-key scopes, machine identities, and background-job authority.
-- Audit events, durability, access, retention, and verification evidence.
-
-## Related features
-
-- [Organization and membership](https://github.com/Midwess/compallm/wiki/Organization)
-- [Browser sessions](https://github.com/Midwess/compallm/wiki/Login-session)
-- [Provider management](https://github.com/Midwess/compallm/wiki/Provider-management)
-- [Gateway API keys](https://github.com/Midwess/compallm/wiki/Llm-gateway-api-keys)
+[Login](https://github.com/Midwess/compallm/wiki/Login) · [Organization](https://github.com/Midwess/compallm/wiki/Organization) · [Providers](https://github.com/Midwess/compallm/wiki/Provider)

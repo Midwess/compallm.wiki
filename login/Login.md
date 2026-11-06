@@ -6,6 +6,12 @@
 
 Implementation: Partial. Core sessions, read-only renewal, organization switching, cookie/JSON delivery, and protected API middleware are implemented. Signout is implemented; OAuth remains planned.
 
+## Planned authorization
+
+The accepted [permission architecture](https://github.com/Midwess/compallm/wiki/Authorization)
+adds session-version validation and automatic revalidation. It is not implemented;
+the runtime behavior described below remains current.
+
 ## Requirements
 
 Browser login keeps reusable credentials out of JavaScript, supports session revocation, and preserves organization scope.
@@ -18,7 +24,9 @@ Signup creates a user and personal organization atomically. Signin loads an exis
 
 Default to short-lived access JWTs and renewable refresh JWTs in secure HttpOnly cookies. Each signup/signin step accepts `delivery: "cookie" | "token"`: cookie mode omits token values from JSON; token mode returns them and sets no cookies. Delivery is an HTTP concern, never a Core property or JWT claim. Vite and Axum share one origin, so the browser sends cookies without exposing their values to frontend code.
 
-Explicit token-issuing responses return validity metadata for cookie and token delivery. Lifetimes include `throttleSeconds`: 30 for OTP and 0 for access/refresh tokens. The portal uses this throttle for its resend countdown; SMTP throttling remains independent. See [token lifetime responses](https://github.com/Midwess/compallm/wiki/Login-session#token-lifetime-responses).
+Token-issuing responses include expiry and `throttleSeconds`: 30 for OTP and 0
+for access/refresh tokens. The portal uses this throttle for resend independently
+of SMTP admission. See [token lifetime responses](https://github.com/Midwess/compallm/wiki/Login-session#token-lifetime-responses).
 
 Each session belongs to an organization and user. Both JWT types embed Session directly: its ID, organization ID and name, user ID, and revocation state. Access JWTs also carry the membership role. Lookups and validation use Session directly. Every session operation checks organization and user together. Store the session, not the complete JWT; no separate refresh credential identifier is needed. Device information is optional.
 
@@ -86,7 +94,9 @@ Clients expecting JSON credentials must explicitly request token delivery. Token
 
 ## Unresolved before implementation
 
-The [authentication pages](https://github.com/Midwess/compallm/wiki/Login-interface) accept consumer controllers with scoped Zustand stores and granular UI subscriptions. Store factories and controller interfaces belong to the UI library. The portal uses the generated cookie-delivery API client, rendering signup at `/` (also `/signup`) and signin at `/login`, with reloadable `/signup/confirmation` and `/login/confirmation` steps. After confirmation the portal verifies `/api/auth/me`, retains the current identity in root in-memory auth state, and navigates to `/:organizationName/chat`.
+Authentication controllers own scoped in-memory state. The portal uses generated
+cookie-delivery APIs and verifies `/api/auth/me` after confirmation before opening
+the organization workspace. See [authentication integration](https://github.com/Midwess/compallm/wiki/Login-interface).
 
 - Which operations require immediate access-token revocation; the current access lifetime is 30 minutes.
 - Cross-provider account linking and which login methods ship first.

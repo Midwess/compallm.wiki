@@ -12,6 +12,8 @@ Removing membership changes access to organization resources. Permissions, self-
 
 Per-member usage budgets are governed by the [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway-member-limits), independently of membership role. See [organization architecture](https://github.com/Midwess/compallm/wiki/Organization).
 
-The proposed [permission design](https://github.com/Midwess/compallm/wiki/Authorization)
-owns the discussion of delegation, role assignment, private-resource access, and
-last-owner protection. These policies remain undecided.
+The accepted [permission architecture](https://github.com/Midwess/compallm/wiki/Authorization)
+includes custom roles and groups, scoped enforcement, and atomic invalidation of
+affected sessions when grants or group membership change. Implementation is
+planned. Exact delegation, role-assignment, private-resource, and last-owner
+policies must be accepted before the corresponding management writes are exposed.

@@ -2,7 +2,8 @@
 
 **Permissions and authorization**
 
-- [Architecture and open decisions](https://github.com/Midwess/compallm/wiki/Authorization)
+- [Architecture and implementation scope](https://github.com/Midwess/compallm/wiki/Authorization)
+- [Versioned sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions)
 - [Organization and membership](https://github.com/Midwess/compallm/wiki/Organization)
 - [Browser sessions](https://github.com/Midwess/compallm/wiki/Login-session)
 - [Gateway API keys](https://github.com/Midwess/compallm/wiki/Llm-gateway-api-keys)

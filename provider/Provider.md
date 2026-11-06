@@ -67,6 +67,15 @@ requires a new key, and does not copy routes, usage, or test results. See
 [viewing, editing, and cloning](https://github.com/Midwess/compallm/wiki/Provider-management#viewing-editing-and-cloning).
 These management flows remain planned for runtime integration.
 
+## Authorization integration
+
+The accepted [permission architecture](https://github.com/Midwess/compallm/wiki/Authorization)
+requires Core provider operations to authorize a server-verified actor against the
+actual organization and action. The entity remains the business input; actor
+context is separate. This enforcement is planned and replaces reliance on callers
+remembering role checks when implemented. Provider credential decryption remains
+an internal integration capability, never a management response field.
+
 ## Consequences
 
 Provider persistence and services require organization scope. The repository
