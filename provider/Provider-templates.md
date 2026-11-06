@@ -18,9 +18,9 @@ query a concrete PostgreSQL repository directly and map database entities to
 existing registry response contracts. SeaORM queries remain in PostgreSQL.
 
 Schema definitions and migrations are supplied without applying them. Repository
-queries, HTTP handlers, and frontend data fetching remain planned. An embedded
-seed snapshot in `provider-templates.json` contains 143 providers and 1,273
-unique model templates, including static media model definitions. Catalog
+queries, HTTP handlers, and frontend data fetching remain planned. Immutable Rust seed rows in a data migration define 143 providers and 1,273
+unique model templates, including static media model definitions. There is no
+external JSON seed file or recurring importer. Catalog
 imports do not implement provider adapters or authentication.
 Future refreshes require reviewed migrations; no runtime network fetch is needed.
 
@@ -67,8 +67,9 @@ metadata; broad name-pattern guesses and generic fallback limits/rates are omitt
 Token prices remain catalog estimates requiring review. Non-token services do not
 inherit token prices. OAuth client secrets, cookies, tokens, account headers, and
 transport/client identity headers are excluded; only public vendor-version headers
-are copied. The importer pins its source commit. Third-party copyright and license notices
-are retained separately from provider/model data.
+are copied. New providers and catalog corrections require a new migration with their rows
+defined directly in Rust; existing migration data is never edited or replayed.
+Third-party copyright and license notices remain separate from provider/model data.
 
 JSONB fields retain typed object/array shapes and empty defaults. They are
 configuration defaults, not arbitrary upstream payload dumps. All header values
