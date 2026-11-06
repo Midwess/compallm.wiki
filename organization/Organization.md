@@ -27,6 +27,12 @@ Organizations and memberships omit generic creation/update timestamps. Default m
 
 `organization_members` entries with role `owner` are the sole ownership record. Organizations have no separate creator field or creator history. Membership foreign keys cascade on user or organization deletion.
 
+## Permission design
+
+[Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization)
+proposes the shared action permissions, enforcement, and revocation model. It is
+open for discussion and does not change current role or session behavior.
+
 ## Open questions
 
 See [membership administration](https://github.com/Midwess/compallm/wiki/Organization-members) for operation boundaries and unresolved policies.

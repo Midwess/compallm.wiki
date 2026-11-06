@@ -11,3 +11,7 @@ Member queries operate within the current organization. Membership creation time
 Removing membership changes access to organization resources. Permissions, self-removal, owner removal, and the requirement to retain an owner must be defined before exposing removal operations. Invitations, role changes, member visibility, search, and activity tracking also remain unresolved.
 
 Per-member usage budgets are governed by the [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway-member-limits), independently of membership role. See [organization architecture](https://github.com/Midwess/compallm/wiki/Organization).
+
+The proposed [permission design](https://github.com/Midwess/compallm/wiki/Authorization)
+owns the discussion of delegation, role assignment, private-resource access, and
+last-owner protection. These policies remain undecided.

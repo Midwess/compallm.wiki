@@ -3,6 +3,7 @@
 **Organization**
 
 - [Architecture and decisions](https://github.com/Midwess/compallm/wiki/Organization)
+- [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization)
 - [Membership administration](https://github.com/Midwess/compallm/wiki/Organization-members)
 - [Organization settings](https://github.com/Midwess/compallm/wiki/Organization-settings)
 

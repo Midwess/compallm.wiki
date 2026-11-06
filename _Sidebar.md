@@ -7,6 +7,7 @@
 **Features**
 
 - [Login](https://github.com/Midwess/compallm/wiki/Login)
+- [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization)
 - [Organization](https://github.com/Midwess/compallm/wiki/Organization)
 - [Mailing](https://github.com/Midwess/compallm/wiki/Mailing)
 - [Providers](https://github.com/Midwess/compallm/wiki/Provider)
