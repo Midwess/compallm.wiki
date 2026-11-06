@@ -28,6 +28,12 @@ never changes source or grants. A batch edit changes only the explicitly matched
 editable action statements and preserves hidden selections and advanced source;
 it does not synthesize a wildcard grant for an entire resource type.
 
+First-release grants for model.read and model.use apply to all models in the
+active organization. Per-model grant selection is deferred. Generated source must
+retain the organization boundary. Imported or advanced source still retains its
+exact semantics; projection and formatting cannot discard resource conditions
+or silently broaden an existing draft.
+
 Frontend controls build Cedar, and direct edits update those controls through
 Cedar parsing. The server does not reconstruct policies from a visual-editor DTO
 or trust frontend validation. Rust parses the submitted policy set using

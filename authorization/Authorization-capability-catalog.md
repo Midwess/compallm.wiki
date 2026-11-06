@@ -6,7 +6,7 @@
 
 This is a proposed enterprise capability vocabulary for review, not an accepted built-in-role grant matrix or implemented server catalog. It covers current Compallm feature plans, including features whose APIs remain planned. Task #55 must settle the exact action names, resource attributes, grants, delegation, last-owner protection, and private-content rules before enforcement or management writes ship.
 
-Every capability is evaluated against the actual resource and active organization. A resource filter changes which capabilities are being inspected; filtering cannot add, revoke, or broaden authority. Selected model and plugin resources require explicit identity constraints. Conversations and notebooks retain ownership/sharing checks rather than granting access to every private record.
+Every capability is evaluated against the actual resource and active organization. A resource filter changes which capabilities are being inspected; filtering cannot add, revoke, or broaden authority. For the first release, model.read and model.use cover all models in the active organization. Individual-model grants are deferred. Selected plugin resources require explicit identity constraints. Conversations and notebooks retain ownership/sharing checks rather than granting access to every private record.
 
 Provider management and credential replacement never expose stored credentials. There is no provider-secret read/export capability: decryption is an internal integration operation. API-key inspection returns non-secret metadata; key delegation cannot exceed the issuing membership.
 
@@ -17,8 +17,8 @@ Provider management and credential replacement never expose stored credentials. 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
 | `model.read` | View models | All models |
-| `model.use` | Use models | Selected models |
-| `model.create` | Create models | This organization |
+| `model.use` | Use models | All models |
+| `model.create` | Create models | Active organization |
 | `model.update` | Edit models | All models |
 | `model.delete` | Delete models | All models |
 | `model.routes.manage` | Manage model routes | All models |
@@ -29,7 +29,7 @@ Provider management and credential replacement never expose stored credentials. 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
 | `provider.read` | View provider configuration | All providers |
-| `provider.create` | Create providers | This organization |
+| `provider.create` | Create providers | Active organization |
 | `provider.update` | Edit providers | All providers |
 | `provider.delete` | Delete providers | All providers |
 | `provider.test` | Test provider connections | All providers |
@@ -40,7 +40,7 @@ Provider management and credential replacement never expose stored credentials. 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
 | `conversation.read` | View conversations | Owned or shared |
-| `conversation.create` | Create conversations | This organization |
+| `conversation.create` | Create conversations | Active organization |
 | `conversation.update` | Edit conversations | Owned or shared |
 | `conversation.delete` | Delete conversations | Owned or shared |
 | `conversation.share` | Share conversations | Owned or shared |
@@ -50,7 +50,7 @@ Provider management and credential replacement never expose stored credentials. 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
 | `notebook.read` | View notebooks | Owned or shared |
-| `notebook.create` | Create notebooks | This organization |
+| `notebook.create` | Create notebooks | Active organization |
 | `notebook.update` | Edit notebooks | Owned or shared |
 | `notebook.sources.manage` | Manage notebook sources | Owned or shared |
 | `notebook.delete` | Delete notebooks | Owned or shared |
@@ -61,7 +61,7 @@ Provider management and credential replacement never expose stored credentials. 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
 | `plugin.read` | View plugins | All plugins |
-| `plugin.install` | Install plugins | This organization |
+| `plugin.install` | Install plugins | Active organization |
 | `plugin.configure` | Configure plugins | All plugins |
 | `plugin.execute` | Use plugin tools | Selected plugins |
 | `plugin.remove` | Remove plugins | All plugins |
@@ -71,15 +71,15 @@ Provider management and credential replacement never expose stored credentials. 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
 | `usage.read.own` | View own usage | Own usage |
-| `usage.read.organization` | View organization usage | This organization |
-| `usage.limits.manage` | Manage spending limits | This organization |
+| `usage.read.organization` | View organization usage | Active organization |
+| `usage.limits.manage` | Manage spending limits | Active organization |
 
 ### Members
 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
 | `member.read` | View members | Organization members |
-| `member.invite` | Invite members | This organization |
+| `member.invite` | Invite members | Active organization |
 | `member.roles.assign` | Assign member roles | Organization members |
 | `member.remove` | Remove members | Organization members |
 
@@ -88,7 +88,7 @@ Provider management and credential replacement never expose stored credentials. 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
 | `role.read` | View roles | Organization roles |
-| `role.create` | Create roles | This organization |
+| `role.create` | Create roles | Active organization |
 | `role.update` | Edit roles | Custom roles |
 | `role.delete` | Delete roles | Custom roles |
 | `role.assign` | Assign roles | Organization roles |
@@ -98,7 +98,7 @@ Provider management and credential replacement never expose stored credentials. 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
 | `group.read` | View groups | Organization groups |
-| `group.create` | Create groups | This organization |
+| `group.create` | Create groups | Active organization |
 | `group.update` | Edit groups | Organization groups |
 | `group.members.manage` | Manage group members | Organization groups |
 | `group.roles.assign` | Assign group roles | Organization groups |
@@ -116,16 +116,16 @@ Provider management and credential replacement never expose stored credentials. 
 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
-| `organization.read` | View organization settings | This organization |
-| `organization.update` | Edit organization settings | This organization |
-| `organization.delete` | Delete organization | This organization |
+| `organization.read` | View organization settings | Active organization |
+| `organization.update` | Edit organization settings | Active organization |
+| `organization.delete` | Delete organization | Active organization |
 
 ### Audit log
 
 | Action | Capability | Resource boundary |
 | --- | --- | --- |
-| `audit.read` | View audit events | This organization |
-| `audit.export` | Export audit events | This organization |
+| `audit.read` | View audit events | Active organization |
+| `audit.export` | Export audit events | Active organization |
 
 ## Publication constraints
 
