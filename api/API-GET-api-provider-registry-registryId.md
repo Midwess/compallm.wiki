@@ -223,7 +223,11 @@ Content type: `application/json`.
       "description": "Provider identity and editable connection defaults from the registry.",
       "properties": {
         "baseUrl": {
-          "type": "string"
+          "description": "Null when an account-specific endpoint must be supplied during configuration.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "id": {
           "type": "string"
@@ -244,8 +248,7 @@ Content type: `application/json`.
       "required": [
         "id",
         "name",
-        "protocol",
-        "baseUrl"
+        "protocol"
       ],
       "type": "object"
     }

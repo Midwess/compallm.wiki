@@ -21,7 +21,9 @@ Schema definitions and migrations are supplied without applying them. Repository
 queries, HTTP handlers, and frontend data fetching remain planned. An embedded
 seed snapshot imports registry-listed providers and model defaults from
 [9Router](https://github.com/decolua/9router), pinned by source commit in the data
-artifact. Importing the catalog does not implement its adapters or authentication.
+artifact at `1fe586bb1cf35e1ed0cb2150a8ef7d1db040b21d`: 143 providers and
+1,273 unique model templates, including static media
+model definitions. Importing the catalog does not implement its adapters or authentication.
 Future refreshes require reviewed migrations; no runtime network fetch is needed.
 
 ## Identity and defaults
@@ -32,12 +34,15 @@ are opaque catalog keys scoped by their parent, with composite identity
 multiple providers. A seed migration inserts providers before their model rows
 in one atomic statement. Existing key collisions fail without overwriting data.
 Rollback removes unchanged seed models, then unchanged seed providers with no
-remaining models, preserving edited templates and later additions. IDs support the existing `{ provider, model }` catalog
+remaining models, preserving edited templates and later additions. Restoring the
+previous non-null URL constraint refuses rollback if retained rows still need
+null URLs; the migration transaction leaves those rows intact. IDs support the existing `{ provider, model }` catalog
 reference without using organization-owned IDs.
 
 Provider defaults include display name, description, icon key, protocol family,
 nullable base URL, and non-secret headers. Missing, account-specific, or
-non-HTTP endpoints remain null until configured. An icon key identifies packaged artwork;
+non-HTTP endpoints remain null until configured. The pinned seed has ten such
+providers, including Azure, AWS Bedrock, and Cloudflare account-specific routes. An icon key identifies packaged artwork;
 missing artwork can use the existing generic fallback. Protocol family is a
 catalog hint and does not select the operation of every model.
 
