@@ -94,3 +94,28 @@ Popup, popover, and dialog motion comes from the shared theme and respects reduc
 ## Page headers
 
 Compose page headers as `<PageHeader><Title>…</Title><Functions>…</Functions></PageHeader>`. The header owns the page heading and caller-provided actions. `Title` supplies heading semantics; `Functions` groups the actions. No header component creates controllers or invokes navigation automatically.
+
+## Settings page contract
+
+Settings page compositions use one consumer-owned settings controller through
+`SettingsControllerContext`, defined in the library's public context module.
+Its vanilla Zustand store holds the active destination, preference values,
+account and organization drafts, memberships, groups, roles, and operation state.
+Components subscribe to the values they display and call controller methods for
+navigation and mutations. The settings page does not create its own controller.
+
+Storybook supplies an in-memory controller and fictional fixtures for personal,
+account, organization, permission, usage, and audit settings. Preview actions
+change only that store. They do not authenticate users, invoke WebAuthn, authorize
+applications, create real credentials, remove persisted members, or write usage.
+Empty reporting states preserve unknown measurements rather than inventing totals.
+Production controllers and the corresponding server operations remain planned.
+
+Role drafts keep Cedar source canonical across editing modes. Browser parsing is
+an injected controller capability; the preview uses the official Cedar WASM parser.
+The visual projection exposes recognized action statements and retains other
+expressions as source. Unsupported source is never silently replaced by checkbox
+output. Syntax errors and save failures retain drafts; invalid or stale projections
+cannot publish grants. The server remains responsible for schema validation,
+organization scope, delegation, and authorization before accepting production writes.
+See [Cedar policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring).
