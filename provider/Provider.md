@@ -42,8 +42,8 @@ organization grants no access to providers in another organization.
 
 Core `provider::CreationService` accepts the existing `Provider` entity with
 its models and required encrypted `api_key: ProviderApiKey`. Single and batch
-creation share validation and atomic
-persistence. The caller authorizes owner/admin access and sets the organization
+creation share validation. One provider uses a single atomic PostgreSQL statement
+without an explicit transaction; multiple providers use one short transaction. The caller authorizes owner/admin access and sets the organization
 from trusted context. The service generates fresh identities and assigns model
 ownership from the parent. Creation makes no upstream calls. See
 [the Core creation contract](https://github.com/Midwess/compallm/wiki/Provider-management#core-creation-contract).

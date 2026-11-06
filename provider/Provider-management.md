@@ -98,12 +98,16 @@ authentication placement. Headers must be syntactically valid and unique ignorin
 case. Only non-secret headers belong in these entities; secret-header protection
 remains unresolved for HTTP integration. Validation errors must not echo values.
 
-Validate the whole batch and generate IDs before writing. Use one short
-transaction for provider/model inserts, without reads or external calls inside it.
+Validate the whole batch and generate IDs before writing. For one provider,
+`create_many` uses the normal connection scope and opens no transaction. PostgreSQL
+inserts that provider and its models in one parameterized statement using a
+data-modifying CTE, preserving atomicity if a model fails. For multiple providers,
+use one short transaction around the provider insert statements, without reads
+or external calls inside it.
 PostgreSQL's unique constraint supplies the existing-name and concurrent-conflict
 guard; a full provider listing or preliminary name lookup is unnecessary. Any
 failure rolls back the batch. Repository insertion persists the entity's model
-collection using the caller's transaction; repository relation loading and model
+collection in the same statement; repository relation loading and model
 updates remain separate work. Core depends on the existing repository contract
 and scoped connection context; SQL and ORM conversions stay in PostgreSQL.
 
@@ -146,8 +150,8 @@ Cloning a Core entity copies ciphertext only. Management cloning must require a
 new credential rather than returning the internal clone directly.
 
 `ProviderApiKey::new(plaintext, &cipher)` validates the key and encrypts it
-immediately. `ProviderApiKey::from_encrypted(value)` validates the version and
-encoding when restoring storage. `provider.api_key.read(&cipher)` authenticates
+immediately. `ProviderApiKey::try_from(value)` validates the version and encoding when
+restoring storage; `String::from(key)` extracts ciphertext for persistence. `provider.api_key.read(&cipher)` authenticates
 and decrypts a temporary string without changing or caching the entity value.
 A malformed, tampered, or wrong-key credential fails with a safe error. There is
 no plaintext fallback. Encrypted Core credentials, repository mapping, and
