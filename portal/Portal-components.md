@@ -131,8 +131,9 @@ the settings controller does not expose per-model grant selection. The proposed
 [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
 does not establish built-in grants or replace server security checks.
 
-Role creation and record selection use the sidebar destinations; there is no
-separate roles-list destination. Cancelling creation or deleting a role returns
+Role and group creation and record selection use the sidebar destinations; there
+are no separate list or view-only detail destinations. Create and edit use the
+same respective editor. Cancelling creation or deleting a role or group returns
 to general settings. Group drafts retain member and role selections independently
 of their respective searches. Selection changes update the draft; explicit save
 commits the group. Searching one set cannot clear its hidden selections or change
