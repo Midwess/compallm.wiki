@@ -4,7 +4,15 @@
 
 Decision: accepted. Implementation: shared provider and authentication input contracts are implemented; provider endpoints remain planned.
 
-Rust owns input constraints. Validify executes server validation; a contract macro
+Rust owns input constraints. Stateless validators and their sibling contract
+exporters live in `compallm-utils`: email parsing and policy export in `email`,
+and shared field syntax, limits, and schema constraints in `input`. Core entities,
+HTTP requests, and contract types call these helpers directly. Core owns domain
+invariants and composes the applicable rules; Utils has no dependency on Core.
+Validators and their exporters preserve the same accepted values, error codes,
+normalization, and generated contracts across consumers.
+
+Validify executes server validation; a contract macro
 exports the same constraints into Utoipa/OpenAPI. Orval generates runtime Zod
 validators alongside request types. `@compallm/contract`, under `libs/contract`,
 contains generated code and explicit adapters for custom rules. Portal and the

@@ -78,6 +78,10 @@ an internal integration capability, never a management response field.
 
 ## Consequences
 
+Stateless field validators and their contract exporters live in
+`compallm_utils::input`. Core composes these helpers to enforce provider/model
+invariants; contract types use the same helpers for request validation and export.
+
 Provider persistence and services require organization scope. The repository
 only executes requested data operations and maps database outcomes; provider
 counts, query limits, and other business validation belong to the

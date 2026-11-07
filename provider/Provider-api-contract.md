@@ -118,7 +118,9 @@ covers provider-name conflicts. Mutations are atomic, including the creation
 batch. No response echoes secrets or raw upstream payloads. Detailed field-error
 codes, parameters, and messages remain deferred.
 
-Core Validify rules own input invariants. The future management service owns
+Stateless field validators and contract exporters live in `compallm_utils::input`.
+Core Validify implementations compose these helpers to enforce domain invariants.
+The future management service owns
 state-dependent authorization, conflicts, secret protection, and identity checks.
 PostgreSQL owns persistence and concurrency guards. Credential processing and
 reads precede short transactions grouping multiple writes. No transaction spans
