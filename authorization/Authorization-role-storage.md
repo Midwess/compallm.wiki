@@ -59,73 +59,62 @@ ordering using mock connections. Real migration execution requires explicit auth
 
 ## Role and group integration
 
-Core `Role` owns organization/id, name, description, canonical Cedar source,
-positive revision, and optional builtin_key. `Group` owns organization/id,
-name/description/revision and assigned `Vec<Role>`. `OrganizationMember` exposes
-`roles: Vec<Role>` for direct assignments and `groups: Vec<Group>` for inherited
-roles. Never flatten inherited roles into the direct collection. Effective-role
-iteration combines both for snapshot building and compatibility display.
+Core Role stores organization/id, name, description, canonical Cedar source, and
+revision. Group stores organization/id, name/description/revision and assigned
+roles. OrganizationMember exposes direct roles and groups separately; group roles
+remain inherited. Checked TryFrom conversions produce Cedar entities/entity slices
+and parse Role source fallibly. Cross-organization relationships and conflicting
+role identities fail. Schema validation does not establish a trusted actor.
 
-Owner/Admin/Member are protected rows identified by immutable builtin_key values
-owner/admin/member, not an enum or editable display name. Reserve role IDs 1/2/3
-within each organization for those default rows. New organizations insert those
-rows with the organization; signup assigns the stored Owner record. The migration
-creates defaults for existing organizations and copies every legacy enum assignment
-into organization_member_roles before dropping the old column/type. Key/ID/name
-collisions fail instead of overwriting data. Owner source grants the explicit current organization-scoped action catalog,
-including role/group administration, bounded to its organization. Personal-account
-and session operations are excluded. Admin/Member retain empty Cedar source until
-their grant matrix is accepted; existing signin compatibility is preserved.
+Default roles are persisted rows with organization-local reserved IDs: 1 Owner,
+2 Admin, 3 Member. There is no role enum or builtin_key column. Database name
+uniqueness prevents duplicate names; editable names never establish authority.
+Default identities remain protected by ID, and custom creation cannot use IDs 1–3.
+Owner/Admin/Member records and their Cedar sources are inserted during organization
+creation; the creator receives Owner in the same transaction. Initial source is a
+fixed application-owned snapshot, not an automatically expanding action wildcard.
 
-A unique index on (organization_id, builtin_key) prevents duplicate built-ins.
-Database guards reject protected-role edits/deletion while allowing deletion through
-organization cascade; custom roles cannot be promoted by changing builtin_key.
-Custom role names such as Owner do not acquire privilege. A downgrade refuses
-memberships that cannot be represented by exactly one direct protected built-in
-assignment, and refuses group membership rather than discarding authority. No
-migration execution is included in this work.
+Owner receives current organization-scoped operations. Admin receives organization
+management and custom-role/group management, excluding organization deletion and
+Owner delegation. Member receives model discovery, model metadata, and enabled-model
+invocation only. Personal account/session baseline is separate from organization
+roles. No default source permits foreign-organization resources or credential export.
+Default records cannot be edited or deleted except by deleting the organization.
 
-Membership hydration uses a scoped member/organization read and set-based queries
-for direct roles, groups, and all group role assignments. Every relation query
-includes organization_id; group count must not produce N+1 queries. Signin's
-existing owner/admin eligibility uses protected role keys from direct or inherited
-assignments. Account switching remains available to other active memberships.
+The new migration inserts defaults for existing organizations, backfills every
+legacy enum assignment into organization_member_roles, then drops the old role
+column/type. Collisions fail rather than overwrite data. Downgrade refuses custom,
+multiple, or group membership assignments that cannot be represented by the old
+single-role column. All indexes and queries retain organization scope.
 
-Use TryFrom for checked Cedar conversion: Role and Group become typed entities;
-OrganizationMember becomes the User/Member/Organization/Role/Group entity slice.
-Reject nonpositive/out-of-range identifiers, cross-organization relationships,
-conflicting role identities, and invalid revisions. Parse accepted Role source
-through Cedar's fallible APIs, never through SystemPolicy's static parser.
-SystemPolicy implementations for Role and Group live beside their structs;
-User retains references, without duplicate type declarations. These conversions do
-not establish a trusted actor or authorize a database mutation.
-
-The existing organizationRole token/API field remains a compatibility string
-selected from protected builtin keys (owner/admin/member), or custom when none is
-assigned. It never contains a role name or Cedar source. Existing JWTs carrying a
-builtin string remain readable. Role/group details are not placed in JWTs; the
-bounded permission snapshot and immediate freshness mechanism remain separate work.
-Do not use this compatibility field to authorize custom-role operations.
+Membership hydration uses set-based reads for direct roles, groups, and group role
+assignments, avoiding per-group N+1 queries. Signin preserves owner/admin eligibility
+using persisted default IDs; names do not matter. Existing organizationRole JWT/API
+values remain compatibility labels owner/admin/member/custom, selected from assigned
+default IDs. They contain neither editable names nor policy source and cannot
+authorize custom-role operations. Bounded snapshots/freshness remain separate work.
 
 ## Enforced role operations
 
-Core role listing/reading/creation/update load current membership and evaluate Cedar
-against actual resources before persistence. Complete role reads require metadata
-and policy-read authority. Policy creation/replacement additionally requires a
-protected Owner until delegation ceilings are defined; metadata-only delegation
-still follows explicit Cedar grants. Protected built-ins cannot be changed.
-Custom inputs cannot set builtin_key or use reserved IDs 1/2/3. Creation accepts a
-positive application-allocated role ID greater than 3 so exact source can reference
-that identity; collision fails. No source is silently rebound or reformatted.
+Core list/read/create/update authenticate a signed access credential and verify its
+current session, active user, and scoped membership before evaluating Cedar. Complete
+reads require metadata and policy-read authority. Custom source publication is
+restricted to default Owners/Admins until a general delegation contract is defined;
+Admin cannot publish actions beyond its explicit default action ceiling. Existing
+custom roles can delegate metadata operations through Cedar. Default rows cannot
+be changed. API field validation is not duplicated by a Role.validate method;
+checked persistence conversions and Cedar publication/security checks remain.
 
-Custom source must parse, validate strictly, scope every principal to its owning
-Role and every resource to its own Organization (optionally type-constrained), and
-use explicit registered organization operations. Unscoped or personal-account
-policies are rejected. This publication subset preserves conditions verbatim while
-preventing tenant/role widening; richer forms require a reviewed publication contract.
-Malformed source, evaluation errors, or revision conflict fail without side effects.
+Custom source must parse, validate strictly, scope principals to the owning Role,
+and scope resources to its Organization. Only explicit registered organization
+actions within the publisher's ceiling are accepted. Source is preserved verbatim;
+unscoped, personal-account, template, and over-limit source is rejected. Custom
+creation requires an application-allocated ID greater than 3 so exact source can
+reference the new identity without rewriting. Invalid source, denial, or revision
+conflict has no write side effects.
 
-Accepted source changes and affected direct/group members' session increments commit
-in one short transaction. At the u32 ceiling revoke the session instead of wrapping.
-Plan/validate outside the write transaction. Middleware freshness/revalidation remains
-separate and is not supplied merely by recording these increments.
+Conditional role updates and affected sessions' increments commit together in one
+short transaction. Session overflow revokes rather than wraps. Metadata-only edits
+also invalidate conservatively. All policy parsing/evaluation and state reads occur
+before dependent writes. This does not yet implement middleware freshness, token
+revalidation, or concurrent assignment administration.
