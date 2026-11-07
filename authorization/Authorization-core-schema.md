@@ -15,7 +15,7 @@ it is not a persisted credential record. Keep User identity/profile, private
 authentication state, and account deletion distinct.
 
 Static fragments are parsed once with LazyLock and cloned on return. Invalid
-application-owned declarations fail initialization. `authorization::schema()`
+application-owned declarations fail initialization. `authorization::all_policies()`
 assembles and caches the complete schema, rejecting duplicate/unresolved definitions.
 Untrusted role source remains separately fallible. Runtime startup integration,
 enforcement, source publication, and browser contract export remain separate work.
