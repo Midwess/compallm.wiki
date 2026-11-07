@@ -108,22 +108,23 @@ once. Disabled/removed identities cannot renew. Cookie mode uses a valid refresh
 cookie and existing Origin/same-origin protections inside the original request,
 then sets replacement cookies without browser refresh calls or interactive login.
 
-An unexpired stale bearer access token can receive changed claims only at its
-original expiry; lifetime extension requires valid refresh authority. Explicit
-Bearer never falls back to cookies. Forged, ambiguous, wrong-variant, wrong-scope,
-or expired access cannot initiate this bearer path. A stale refresh version is not
-revocation or replay evidence; reusable refresh and rotation remain separate rules.
-Bearer revalidation returns only replacement access claims: middleware sends
-X-Compallm-Access-Token and X-Compallm-Access-Token-Expires-At on the original
-response, with no refresh credential or cookies. Preserve original inner and signed
-envelope expiry. Clients replace their bearer value for later requests. Cookie
-renewal requires a refresh credential matching the stale access session and trusted
-Origin (or safe GET/HEAD with Sec-Fetch-Site same-origin). Missing/foreign/invalid
-refresh fails before the handler. Explicit handler cookie replacements take priority.
-Fresh cookie access does not require refresh authority. Forged/legacy/malformed
-access cannot trigger renewal; ordinary missing/expired cookie access follows the
-existing refresh path. One stale request performs one rebuild, without retries or
-replaying the handler; shared storm-coalescing remains future performance work.
+Stale or expired bearer access returns 401 with WWW-Authenticate: Bearer
+error="invalid_token" and an expiration message. Middleware does not rebuild bearer
+claims, issue replacements, or fall back to cookies. The original handler does not
+run. The client explicitly calls POST /api/auth/refresh using its valid refresh JWT
+in Authorization: Bearer, receives accessToken/refreshToken and lifetime metadata
+in JSON, then retries the original request. The endpoint accepts only the refresh
+variant and requires an explicit Authorization header; cookie-only calls fail.
+It uses the existing reusable-refresh lifecycle and returns no Set-Cookie headers.
+A stale refresh version can renew after current active session/member validation;
+forged, expired, revoked, foreign or removed credentials cannot renew.
+
+Cookie renewal still requires matching refresh authority and trusted Origin (or
+safe GET/HEAD with Sec-Fetch-Site same-origin). Handler cookie replacements take
+priority. Fresh cookie access needs no refresh token. Invalid/legacy/malformed
+access cannot trigger renewal; missing/expired cookie access uses the existing
+refresh path. One stale cookie request performs one rebuild with no retries or
+handler replay. Shared storm-coalescing remains future performance work.
 
 Shared rebuild coalescing remains planned; preserve session scope, version,
 lifetimes and delivery mode when introducing it. A change committed
@@ -138,5 +139,5 @@ latency/throughput targets remain to be agreed; library benchmarks are insuffici
 
 Verify one freshness read on matching requests, cross-instance invalidation,
 organization isolation, coherent version/grant pairing, revocation/disable/removal,
-bearer expiry preservation, automatic cookie renewal, and at-most-once effects.
+bearer expiration/manual refresh, automatic cookie renewal, and at-most-once effects.
 Do not execute migrations during ordinary verification.

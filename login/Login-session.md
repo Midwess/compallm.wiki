@@ -15,8 +15,8 @@ and [versioned-session contract](https://github.com/Midwess/compallm/wiki/Author
 require one authoritative session-version lookup on protected access requests and
 server-side permission revalidation on mismatch. Custom roles and groups are in
 scope. Middleware session freshness and stale-token renewal are implemented;
-Cedar permission enforcement remains planned. Access-only bearer
-revalidation cannot extend expiration. Cookie renewal stays inside the request.
+Cedar permission enforcement remains planned. Stale bearer access returns 401;
+clients refresh explicitly. Cookie renewal stays inside the request.
 
 ## What a session represents
 
@@ -67,9 +67,10 @@ An explicit Authorization header takes precedence over cookies. Require one sign
 User access is signature-verified and checked against the primary session version
 once per request. Matching versions reuse signed claims. Stale cookie access uses
 a valid matching refresh cookie to rebuild current claims with Origin protection.
-Stale bearer access rebuilds only access authority and returns
-X-Compallm-Access-Token plus X-Compallm-Access-Token-Expires-At response headers,
-preserving its original expiry and issuing no refresh credentials. If access is missing or expired, validate the refresh cookie through Core, use the new access claims for the current request, and set both replacement cookies on the response. The access cookie may contain a user or email-OTP access token; middleware inserts the actual verified type. An OTP access cookie needs no refresh token, never grants user access, and is not renewed. Invalid signatures, refresh tokens in the access-cookie slot, or ambiguous access cookies are rejected. With valid cookie access, a valid refresh cookie is also inserted as `RefreshToken` only when it matches that access token's session. Invalid or unrelated refresh cookies do not affect valid access, but cannot satisfy refresh extraction. After automatic renewal, both new token types are inserted. Bearer mode never adds cookie credentials. Refresh performs the existing database session/user/membership checks without a write. Cookie-mode authentication failures clear both cookies, except temporary
+Stale bearer access returns the expired-token response (401); clients call
+POST /api/auth/refresh with their refresh JWT in Authorization: Bearer, update
+both tokens from JSON and retry. This endpoint accepts no cookie-only credentials,
+returns lifetime metadata, and never sets cookies. If access is missing or expired, validate the refresh cookie through Core, use the new access claims for the current request, and set both replacement cookies on the response. The access cookie may contain a user or email-OTP access token; middleware inserts the actual verified type. An OTP access cookie needs no refresh token, never grants user access, and is not renewed. Invalid signatures, refresh tokens in the access-cookie slot, or ambiguous access cookies are rejected. With valid cookie access, a valid refresh cookie is also inserted as `RefreshToken` only when it matches that access token's session. Invalid or unrelated refresh cookies do not affect valid access, but cannot satisfy refresh extraction. After automatic renewal, both new token types are inserted. Bearer mode never adds cookie credentials. Refresh performs the existing database session/user/membership checks without a write. Cookie-mode authentication failures clear both cookies, except temporary
 session/authority storage failures: these return 503 and preserve credentials. Bearer-mode errors leave browser cookies untouched. Failed renewal does not revoke sessions.
 
 Cookie-authenticated mutations require an allowed Origin. Automatic renewal also requires an allowed Origin, or, for safe GET/HEAD requests without Origin, the browser's `Sec-Fetch-Site: same-origin`. This supports ordinary same-origin GET fetches without allowing cross-site requests to renew cookies. Bearer-only authentication does not use ambient cookies and does not require browser Origin validation. Protected responses use `Cache-Control: no-store`; 401 responses advertise Bearer authentication. Frontend assets and public routes never trigger automatic renewal.

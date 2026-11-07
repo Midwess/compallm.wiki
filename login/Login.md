@@ -84,7 +84,8 @@ Switching validates target membership, saves the organization, and issues both t
 
 Every user access request checks its scoped session version. Revoked sessions
 fail immediately; stale authority is rebuilt before the handler. Cookie renewal
-uses a matching refresh credential; bearer renewal preserves its original expiry.
+uses matching refresh authority; stale bearer access returns 401 and requires an
+explicit POST /api/auth/refresh with a valid refresh token.
 
 ## Responsibilities and compatibility
 

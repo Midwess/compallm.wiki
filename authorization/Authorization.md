@@ -75,11 +75,11 @@ original request. Missing, revoked, malformed, or foreign credentials never rene
 Expiry still requires normal refresh. Existing browser Origin protections apply.
 
 Cookie requests renew automatically using a valid refresh cookie, without a
-separate browser refresh request or interactive login. Token-only clients can
-revalidate an unexpired stale access token without extending its original expiry;
-extending lifetime requires a refresh credential. Bearer replacements use X-Compallm-Access-Token and
-X-Compallm-Access-Token-Expires-At response headers; cookie renewals set cookies. A stale permission version on a
-refresh token alone does not revoke its renewal authority.
+separate browser refresh request or interactive login. Stale bearer access returns
+401 as expired: clients explicitly call POST /api/auth/refresh with a valid refresh
+JWT, store returned credentials, and retry. No bearer replacement response headers
+or cookie fallback are used. A stale permission version on a refresh token alone
+does not revoke its renewal authority.
 
 ## Version and consistency
 
