@@ -47,7 +47,7 @@ and reordering; do not derive statement identity solely from its position.
 | `AuditEvent` | `audit` | Audit evidence resource/container. |
 
 Reserved subresource nouns are singular: `credential`, `route`, `pricing`, `source`,
-`limit`, `member`, `role`, and `model`. A subresource token does not require a new Cedar entity
+`limit`, `member`, `role`, `model`, and `settings`. A subresource token does not require a new Cedar entity
 type; its owning action contract specifies the actual resource and context types.
 Human roles remain memberships of `User`, not entity types such as `AdminUser`.
 

@@ -29,19 +29,21 @@ delegation contracts remain separate. A declared action is not a permission gran
 | Core entity | Cedar type | Actions and resource target |
 | --- | --- | --- |
 | `User` | `User` | `user.read`, `user.update`, `user.delete` target User |
-| `Organization` | `Organization` | `organization.read`, `organization.update`, `organization.delete` target Organization |
+| `Organization` | `Organization` | `organization.read`, `organization.settings.read`, `organization.update`, `organization.delete` target Organization |
 | `OrganizationMember` | `Member` | `member.list`, `member.invite` target Organization; `member.read`, `member.remove`, `member.role.assign`, `member.role.unassign` target Member |
 | `Provider` | `Provider` | `provider.list`, `provider.create`, `provider.test` target Organization; `provider.read`, `provider.update`, `provider.delete`, `provider.credential.replace` target Provider |
-| `ProviderModel` | `ProviderModel` | `provider.model.list`, `provider.model.create` target Provider; `provider.model.read`, `provider.model.update`, `provider.model.delete` target ProviderModel |
+| `ProviderModel` | `ProviderModel` | `provider.model.list`, `provider.model.create` target Provider; `provider.model.read`, `provider.model.update`, `provider.model.delete`, `provider.model.pricing.update` target ProviderModel |
 | `Model` | `Model` | `model.list`, `model.create` target Organization; `model.read`, `model.update`, `model.delete`, `model.use`, `model.route.add`, `model.route.update`, `model.route.remove`, `model.pricing.update` target Model |
-| `Session` | `Session` | `session.list` targets Organization; `session.read`, `session.revoke` target Session |
+| `Session` | `Session` | `session.list` targets User; `session.read`, `session.revoke` target Session |
 
 `provider.test` targets the organization because connection testing accepts unsaved
 configuration. Per-model route/pricing operations belong to the logical Model;
 configured upstream model operations use the provider.model subresource.
 Creation and listing target existing containers; they never authorize against a
 nonexistent record. Member role assignment includes a typed Role reference in context,
-identifying the role being attached or removed. No other request context is required.
+identifying the role being attached or removed. Model route actions require a typed
+`providerModel` reference identifying the configured upstream model being bound.
+Both relationships must remain inside the target organization.
 Authorization to delegate that role remains a separate runtime check.
 
 Organization-owned Core resource types expose an `organization` entity reference
@@ -53,6 +55,39 @@ Group expose organization references. This supports direct and group-derived rol
 without representing nested groups. Runtime construction must include only verified
 memberships in the active organization; schema validation alone cannot prove tenant
 isolation or authentic assignment.
+
+## Action semantics and baseline
+
+Every policy() method documents each action's use case, output/field boundary, and
+necessary additional checks. Definitions declare vocabulary; they do not enforce
+row ownership, field projection, tenant consistency, or grant rules by themselves.
+
+Self account read/update, listing/reading/revoking one's own sessions, and active
+organization identity visibility are baseline capabilities independent of assigned
+roles. Organization identity includes only safe name/identity data; organization
+configuration uses organization.settings.read. User account details are not a
+public profile or friend-directory response. Knowing an ID never grants access.
+Member list/read exposes only explicitly permitted directory data and is separately
+permissioned. No friendship/public-profile relationship is inferred.
+
+Baseline account operations must not be governed by customer-editable role policies,
+including broad forbids. Runtime enforcement must select the protected baseline
+path separately; combining another permit with a custom forbid cannot preserve
+baseline access. No production baseline authorizer or publication validator is
+introduced here. Approved scenarios are tested using explicit policy fixtures.
+
+User deletion and organization deletion still require their owning destructive-flow
+safeguards; they are not implied by read/update. Session listing targets the User,
+while reading/revoking a Session checks its user reference; session management never
+returns tokens. Active-organization scope still applies to organization requests.
+Provider reads omit credentials and secret header values. Provider updates exclude
+credential replacement; complete replacement requires every relevant permission.
+Configured-model updates exclude pricing changes, which require
+provider.model.pricing.update. Logical-model pricing uses model.pricing.update;
+provider-model costs and organization-facing prices remain distinct. Route changes
+must verify both ends, consistency, and the allowed upstream-model operation.
+Disabled models may be inspected/managed; model.use must enforce availability in
+addition to grants. First-release model access remains organization-wide.
 
 ## Boundaries and verification
 
