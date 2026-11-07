@@ -6,8 +6,10 @@
 
 Core depends directly on `cedar-policy`. Resource entities implement
 `SystemPolicy { fn policy() -> SchemaFragment }` in their struct definition file.
-Each method documents what every action does, protects, targets, and additionally
-requires. Schema fragments declare vocabulary, never permit/forbid grants.
+Default-role Cedar source literals live on Role in its definition file. Membership
+Cedar conversion lives with OrganizationMember; no separate organization cedar.rs
+or .cedar source files are used. Each policy() method documents what every action
+does, protects, targets, and additionally requires. Schema fragments declare vocabulary, never permit/forbid grants.
 
 The authentication concern has its own `UserAuth` schema-definition struct and
 implementation in `auth/policy.rs`. Its Cedar resource is `UserAuthentication`;
