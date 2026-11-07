@@ -22,6 +22,12 @@ A second login creates another session; refreshing credentials keeps the same se
 
 Device information is optional. A browser description or user-provided label may eventually help recognize a session, but neither proves which physical device or person is using it. Authentication does not require device fingerprinting.
 
+Both token types embed the same Session struct, including its required u32
+authorization_version (initially 1). Renewal copies the current database version
+without incrementing it; version mismatch is not part of identity matching.
+Credentials missing this required field require signin again. Request freshness
+enforcement remains planned.
+
 Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access JWTs additionally carry a compatibility role label derived from current
 direct/group default-role assignments (owner/admin/member/custom). The enum is
 replaced by persisted role records; custom names never establish a default label.

@@ -85,8 +85,8 @@ refresh token alone does not revoke its renewal authority.
 Use one `authorization_version: u32` per session, initially 1. Both JWT types keep
 embedding Session; do not duplicate its version elsewhere in the claims. Store
 PostgreSQL BIGINT constrained to `1..4294967295`, preserving the full Rust u32
-range. Increment atomically on authority changes; never decrement or wrap. At the
-ceiling, retire the session rather than reuse an earlier version. Refresh copies
+range. Increment atomically on authority changes; never decrement or wrap. No
+application overflow or automatic retirement workflow is added. Refresh copies
 the current version and never increments it.
 
 Commit role/grant changes, group membership changes, account disablement, and

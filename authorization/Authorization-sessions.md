@@ -5,7 +5,8 @@
 ## Contract and status
 
 This is the accepted target contract for session-version freshness and automatic
-permission revalidation. It remains unimplemented. The permission matrix, machine
+permission revalidation. Session version storage and Rust/JWT field wiring are
+implemented; invalidation and request freshness enforcement remain planned. The permission matrix, machine
 credential protocol, and audit-retention rules belong to their implementation tasks.
 
 ## Stored and signed state
@@ -16,6 +17,14 @@ independent token claim. PostgreSQL stores `user_sessions.authorization_version`
 as BIGINT with a non-null default of 1 and a check from 1 through 4,294,967,295;
 PostgreSQL signed INTEGER cannot represent all u32 values. Persistence uses checked
 `From`/`TryFrom` conversions. No generic timestamps are introduced.
+
+The required serialized version has no legacy default: credentials missing it must
+sign in again at this field rollout. A stale refresh version remains renewable:
+identity matching excludes the version, and renewal copies the current database
+value. Session creation persists its supplied version (new sessions start at 1);
+ordinary updates never write it back and cannot rewind a concurrent invalidation.
+PostgreSQL-to-Rust mapping checks representability and rejects zero to match storage.
+No version increment or per-request freshness query is implemented in this step.
 
 Session ID, user ID, and organization ID establish identity. Revocation remains
 separate from version mismatch. The access token also carries a signed, bounded
@@ -28,10 +37,9 @@ defines compact Cedar scripts and principal relationships. Size budgets and
 publication/resource restrictions remain required before implementing issuance. Never silently truncate grants. Refresh
 tokens convey renewal authority, not an application permission snapshot.
 
-Increment with a checked atomic update. Normal refresh never increments, resets,
-or rewinds the version. A session at `u32::MAX` cannot be incremented: retire it
-and require a newly authenticated session identity, preserving monotonicity for
-the old identity. An access version ahead of the authoritative row is invalid;
+Increment atomically on authority changes. Normal refresh never increments, resets,
+or rewinds the version. No application overflow check or automatic session-retirement
+workflow is added; the existing database range constraint remains. An access version ahead of the authoritative row is invalid;
 do not renew against an older replica or reset the stored value.
 
 ## Fast path
@@ -148,7 +156,7 @@ benchmark acceptance; no library benchmark proves application performance.
 Acceptance includes matching-version requests with exactly one freshness read;
 role/group revocation affecting the next lookup after commit across application
 instances; missing/revoked/disabled/foreign identities denied; no stale-snapshot
-stamping under concurrent changes; version overflow; bearer expiry preserved;
+stamping under concurrent changes; bearer expiry preserved;
 cookie renewal without a separate browser refresh; and no duplicate business side
 effects. Authorization checked before a later commit does not cancel work already
 in progress. Recheck authority immediately before sensitive deferred external work.
