@@ -47,6 +47,27 @@ checked persistence conversions stay in that crate. Reads return source only to
 actors allowed to inspect the policy. Permission snapshots contain accepted
 server-validated authority; the server never signs unvalidated browser source.
 
+## Role persistence
+
+Store each organization role in `organization_roles` with composite primary key
+`(organization_id, id)`, a required name, description, `cedar_source TEXT`, and a
+positive BIGINT `revision` starting at 1. Role IDs are positive application-generated
+BIGINTs. Names are nonblank and unique within the organization, with case preserved;
+descriptions default to an empty string. Organization deletion cascades to its roles.
+No generic timestamps or duplicated visual projection are stored.
+
+One source string may contain multiple Cedar statements; an empty policy set is
+valid storage for a role granting nothing. PostgreSQL does not parse Cedar. The
+future publication service validates source, organization scope, and writer authority
+before a conditional revision update and affected-session invalidation. The source
+is preserved verbatim. Revision exhaustion rejects the edit rather than wrapping.
+Role revision is separate from the session's u32 authorization version.
+
+The role-table migration is schema-only and must not be executed as part of
+ordinary verification. Assignment/group tables, built-in-role representation,
+replacement of the membership role enum, and runtime publication remain separate
+work. This addition does not enable custom grants or approve unresolved policy rules.
+
 ## Bidirectional editing and draft integrity
 
 Keep source text canonical. Switching editing modes alone never regenerates,
