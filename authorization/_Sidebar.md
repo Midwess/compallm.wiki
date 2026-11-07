@@ -3,6 +3,7 @@
 **Permissions and authorization**
 
 - [Architecture and implementation scope](https://github.com/Midwess/compallm/wiki/Authorization)
+- [Cedar RBAC guide](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide)
 - [Cedar policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring)
 - [Proposed capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
 - [Role and group storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage)

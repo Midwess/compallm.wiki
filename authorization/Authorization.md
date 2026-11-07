@@ -10,6 +10,9 @@ foundation end to end before expanding other features. Implementation is planned
 existing role guards do not yet provide this behavior. The permission matrix and
 remaining policy gates below must be settled in the first relevant subtask.
 
+[Cedar RBAC guidance](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide)
+explains language semantics and official modeling conventions separately from application decisions.
+
 ## Responsibilities
 
 Core owns typed actions, organization/resource scope, Cedar evaluation, and trusted
