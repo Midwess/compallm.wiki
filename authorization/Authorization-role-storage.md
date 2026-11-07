@@ -5,9 +5,10 @@
 ## Contract and scope
 
 Organization-scoped role/group storage and direct/group assignments are accepted.
-Migration definitions are supplied without execution. Core role list/read/create/update, scoped persistence, and role-edit session invalidation
-are implemented. General request-path Cedar enforcement, group mutation APIs,
-permission snapshots, and token revalidation remain planned. Membership assignments use the join tables exclusively; the single
+Migration definitions are supplied without execution. This foundation defines roles,
+groups, memberships, Cedar schema/conversions, and default-role creation during
+organization creation. Role management services, publication checks, mutation APIs,
+session invalidation, permission snapshots, and request revalidation remain planned. Membership assignments use the join tables exclusively; the single
 organization_members.role column and its enum are removed by a new migration.
 
 Roles retain canonical Cedar source and edit revision as defined in
@@ -95,30 +96,11 @@ values remain compatibility labels owner/admin/member/custom, selected from assi
 default IDs. They contain neither editable names nor policy source and cannot
 authorize custom-role operations. Bounded snapshots/freshness remain separate work.
 
-## Enforced role operations
+## Implementation boundary
 
-Core list/read/create/update authenticate a signed access credential and verify its
-current session, active user, and scoped membership before evaluating Cedar. Complete
-reads require metadata and policy-read authority. Custom source publication is
-restricted to default Owners/Admins until a general delegation contract is defined;
-Admin cannot publish actions beyond its explicit default action ceiling; publishing
-role-delegation or group-membership actions remains Owner-only until a general
-delegation proof is available. Admin group membership changes also exclude groups
-carrying Owner authority. Existing
-custom roles can delegate metadata operations through Cedar. Default rows cannot
-be changed. API field validation is not duplicated by a Role.validate method;
-checked persistence conversions and Cedar publication/security checks remain.
-
-Custom source must parse, validate strictly, scope principals to the owning Role,
-and scope resources to its Organization. Only explicit registered organization
-actions within the publisher's ceiling are accepted. Source is preserved verbatim;
-unscoped, personal-account, template, and over-limit source is rejected (64 KiB source and 128 statements for these operations). Custom
-creation requires an application-allocated ID greater than 3 so exact source can
-reference the new identity without rewriting. Invalid source, denial, or revision
-conflict has no write side effects.
-
-Conditional role updates and affected sessions' increments commit together in one
-short transaction. Session overflow revokes rather than wraps. Metadata-only edits
-also invalidate conservatively. All policy parsing/evaluation and state reads occur
-before dependent writes. This does not yet implement middleware freshness, token
-revalidation, or concurrent assignment administration.
+Role/group CRUD services, token-dependent role authorization, publication limits,
+delegation ceilings, and role-edit session invalidation are outside this foundation.
+Future management workflows must define and implement those contracts before writes
+are exposed. The default policy action declarations do not expose management APIs
+or enforce permissions by themselves. Session-version storage supplies a schema
+for later invalidation; no role-edit invalidation path is implemented here.

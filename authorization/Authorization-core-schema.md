@@ -17,8 +17,9 @@ authentication state, and account deletion distinct.
 Static fragments are parsed once with LazyLock and cloned on return. Invalid
 application-owned declarations fail initialization. `authorization::all_policies()`
 assembles and caches the complete schema, rejecting duplicate/unresolved definitions.
-Untrusted role source remains separately fallible. Role management enforces these declarations through current authenticated membership.
-General request-path enforcement, browser export, and token revalidation remain separate work.
+Untrusted role source remains separately fallible. Role management services, runtime
+authorization/publication checks, browser export, and token revalidation remain
+separate work. This increment defines the schema and entity conversions only.
 
 ## Protected actions
 
@@ -90,7 +91,7 @@ Schema validation does not establish tenant isolation or authentic relationships
 
 Configuration/value objects and tokens are not resources. Domains without Core
 entities remain excluded. Existing preview source is not silently renamed or
-aliased. Default Owner/Admin/Member grants and initial publication ceilings follow
+aliased. Default Owner/Admin/Member policy definitions follow
 [record-backed roles](https://github.com/Midwess/compallm/wiki/Authorization-role-storage#role-and-group-integration).
 Ownership recovery remains separate. Tests validate action targets, absent profile-read actions, sensitive
 field boundaries, contexts, baseline ownership, inheritance, conflicts, and disabled
