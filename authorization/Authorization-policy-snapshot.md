@@ -15,16 +15,14 @@ and group roles in one PostgreSQL statement on the primary. Its single MVCC
 transaction commits during loading. Missing/revoked/disabled/foreign state fails.
 An input version ahead of storage fails; an older input version can rebuild.
 Construction, strict validation, and size preflight run after the read, without
-opening a transaction or locking rows. The method rejects an enclosing transaction:
-prepared authority must not escape uncommitted changes or an old transaction view.
+opening a transaction or locking rows. The standalone preparation method rejects an enclosing transaction; token-issuing
+workflows may join a caller transaction and must deliver only after commit.
 Future authority writes must commit together with session invalidation. A change
 after the read can make the whole returned pair stale; it must never be stamped
 with a later version. Request freshness enforcement remains separate work.
 
-Canonical source remains unchanged on Role. Snapshot source is an evaluation copy,
-not an editor draft or replacement for stored comments/formatting. Building a bundle
-from a supplied membership does not authenticate it or authorize publication; future
-issuance must supply current verified membership and independently accepted source.
+Canonical Role source remains unchanged. Snapshot construction does not authenticate
+membership or authorize policy publication.
 
 ## Payload
 
@@ -46,11 +44,9 @@ consistent with existing internal token structs. Empty relationship collections 
 be omitted; unknown snapshot fields are rejected on deserialization. No persisted
 role/group revisions or extra snapshot version counter are introduced.
 
-The numeric IDs are organization-local. Future consumers must reconstruct principal
-entities using the matching verified Session scope; they cannot use this snapshot
-with an arbitrary organization or principal. This step provides the relationship
-data, not an authorization entry point. Current resource ownership, availability,
-and request context still need to be supplied when evaluating an actual action.
+IDs are organization-local. Consumers must reconstruct principal entities using
+verified Session scope and supply current resource ownership/availability/context.
+This payload alone is not an authorization entry point.
 
 Construction uses `PolicySnapshot::new(&OrganizationMember)`; `TryFrom` delegates to
 that constructor. It automatically validates and compacts each distinct effective
@@ -76,23 +72,9 @@ replace membership tests, broaden resource scopes, or remove policies because th
 appear redundant under current assignments. Policy order has no precedence, but
 expression/condition order is retained.
 
-Reconstructing a PolicySet parses the single complete script directly. Cedar uses
-default deny and matching forbid overrides matching permit; keep both effects,
-because applicability depends on runtime resource and context. Construction never
-pre-resolves conditional conflicts or removes overlapping grants. The compact
-string is ready to parse; reuse the parsed PolicySet in memory when integrating
-evaluation rather than reparsing it on each request. It is a
-fallible conversion and may be cached later by the complete content and compatible
-schema. No parser/evaluator cache or per-request freshness behavior is added here.
-
-## Verification and transport boundary
-
-Tests compare original and compact policy structures and allow/deny/error outcomes,
-including conflicts, own/foreign organizations, disabled models, context conditions,
-annotations, quoted comment markers, escaped whitespace, empty authority, duplicate
-assignment paths, and invalid source. Verify deterministic serialization and measure
-source plus serialized-payload sizes for the current defaults. The tokenizer and
-parser use compatible versions pinned by Cargo.lock.
+Reconstructing a PolicySet parses the complete script. Cedar defaults to deny;
+matching forbid overrides permit. Preserve conditional conflicts and overlapping
+grants. Reusing parsed sets by full content/schema remains future evaluation work.
 
 ## Size budget
 
@@ -134,8 +116,10 @@ policy union is not that restriction mechanism.
 
 ## Issuance
 
-Signin/signup construct a snapshot from the selected membership before session
-insertion and fail without creating a login session when the token is oversized.
+Signin/signup build the snapshot before session insertion; oversize creates no
+login. Signup owns the transaction grouping account, organization and first-session
+writes, joining an outer transaction when present. Local snapshot/signing failures
+roll back all signup writes; email/HTTP never run inside it.
 Refresh loads current session and membership coherently in one primary statement,
 rebuilds the snapshot, and copies the current version into both tokens. Missing,
 revoked, disabled, removed or foreign state fails; an old refresh version may renew.

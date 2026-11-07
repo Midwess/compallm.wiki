@@ -52,7 +52,9 @@ unimplemented; the helper alone does not guarantee system-wide invalidation.
 Plan affected sets and validate outside write transactions. Group dependent writes
 in the shortest transaction preserving correctness, with scoped constraints and
 conditional operations guarding concurrent changes. Never hold it across HTTP,
-email, Cedar processing, or signing. Prevent uncoordinated database grant writes.
+email, Cedar processing, or signing for authority updates. Signup is a dependent
+creation flow: local snapshot/signing failure rolls back its account and session
+writes together. Prevent uncoordinated database grant writes.
 
 For an existing session, one primary PostgreSQL statement reads the active session,
 user, organization, membership, and all role/group assignments from a single MVCC
