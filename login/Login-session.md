@@ -30,10 +30,7 @@ without incrementing it; version mismatch is not part of identity matching.
 Credentials missing this required field require signin again. Middleware checks session freshness and renews stale claims. Cedar enforcement
 remains planned.
 
-Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access JWTs additionally carry a compatibility role label derived from current
-direct/group default-role assignments (owner/admin/member/custom). The enum is
-replaced by persisted role records; custom names never establish a default label.
-Access JWTs require a signed policy_snapshot containing merged compact plain Cedar
+Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access JWTs require a signed policy_snapshot containing merged compact plain Cedar
 and role/group relationships. Refresh JWTs contain no snapshot. Legacy access
 without this field fails; valid refresh can rebuild current authority. A signed snapshot does not replace the database record: refresh and organization switching load the current session to enforce revocation and organization changes. The complete JWT is not stored. Every lookup, renewal, and revocation uses the organization and user together, supported by a compound organization/user index.
 
@@ -51,7 +48,7 @@ Older refresh JWTs remain usable until their own expiry. Each valid renewal star
 
 ## Protected API requests
 
-Public signup/signin code-request routes require no credentials. Their confirmation routes require an email-OTP access token from cookie or Bearer. Middleware verifies the selected credential and inserts its concrete type as a request extension: `UserAccessToken`, `RefreshToken`, or decrypted `EmailOtpAccessToken`. Handlers declare `RequireToken<T>` to require exactly that type; an absent type returns 401. Raw request access uses `extensions().get::<T>()`. User-token extraction exposes organization/role guards returning 403. A route on the authenticated router must explicitly require the token type appropriate for its operation. `GET /api/auth/me` returns session ID, user ID, organization ID, `organizationName`, and the cached role without returning credentials. It returns the organization name snapshot from verified claims after middleware
+Public signup/signin code-request routes require no credentials. Their confirmation routes require an email-OTP access token from cookie or Bearer. Middleware verifies the selected credential and inserts its concrete type as a request extension: `UserAccessToken`, `RefreshToken`, or decrypted `EmailOtpAccessToken`. Handlers declare `RequireToken<T>` to require exactly that type; an absent type returns 401. Raw request access uses `extensions().get::<T>()`. User-token extraction exposes organization/role guards returning 403. A route on the authenticated router must explicitly require the token type appropriate for its operation. `GET /api/auth/me` returns session ID, user ID, organization ID, `organizationName`, without a legacy role label or credentials. It returns the organization name snapshot from verified claims after middleware
 performs one scoped session-version lookup. Organization renames and membership changes become visible on renewal or a new login; organization switching issues the target organization name.
 
 ```rust
@@ -77,7 +74,7 @@ Cookie-authenticated mutations require an allowed Origin. Automatic renewal also
 
 ## Organization switching
 
-Switching is a separate operation. Verify the current refresh credential and target membership, change the session organization, save conditionally, and return both replacement tokens after commit. Signin starts in an owner/admin organization; switching may select a member organization. Refresh tokens for a different organization are rejected; already-issued access JWTs retain the short-expiry limitation described below.
+Switching is a separate operation. Verify the current refresh credential and target membership, change the session organization, save conditionally, and return both replacement tokens after commit. Signin selects the lowest-ID active organization membership, independent of roles. Refresh tokens for a different organization are rejected; already-issued access JWTs retain the short-expiry limitation described below.
 
 Old-organization credentials no longer resolve the moved session. Switching to the same organization preserves existing tokens. Switching A → B → A allows unexpired tokens for A again. Conditional saves reject a switch when the stored organization or revocation state no longer matches the loaded state; a losing request is rejected without revoking the winner.
 
@@ -98,7 +95,7 @@ input before decoding. Cookie delivery also rejects a serialized Set-Cookie valu
 over 4,096 bytes, counting name/value/attributes. Limits apply to OTP and refresh
 credentials too. Nothing is truncated or split. Snapshot transport and its preflight
 are defined in [policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot);
-access issuance now includes the snapshot as well as the compatibility role label.
+access issuance includes the snapshot, with no compatibility role label.
 The current full Owner/Admin policies exceed the plain-token budget and their
 issuance is rejected until the size problem is resolved.
 

@@ -28,7 +28,7 @@ Token-issuing responses include expiry and `throttleSeconds`: 30 for OTP and 0
 for access/refresh tokens. The portal uses this throttle for resend independently
 of SMTP admission. See [token lifetime responses](https://github.com/Midwess/compallm/wiki/Login-session#token-lifetime-responses).
 
-Each session belongs to an organization and user. Both JWT types embed Session directly: its ID, organization ID and name, user ID, and revocation state. Access JWTs also carry the compatibility membership role and required compact
+Each session belongs to an organization and user. Both JWT types embed Session directly: its ID, organization ID and name, user ID, and revocation state. Access JWTs also carry the required compact
 policy_snapshot; refresh JWTs never carry Cedar source. Oversized credentials fail
 explicitly, including current full Owner/Admin defaults under the plain-token budget. Lookups and validation use Session directly. Every session operation checks organization and user together. Store the session, not the complete JWT; no separate refresh credential identifier is needed. Device information is optional.
 
@@ -61,7 +61,8 @@ flowchart TD
     Record --> Issue["Commit and set both cookies"]
 ```
 
-Signin checks canonical email before sending a code and rejects unknown accounts with a signup link; confirmation rechecks the active user. Signup checks canonical email before sending a code: existing accounts receive 409 with a signin suggestion, with no email or new token. Confirmation still enforces uniqueness to handle concurrent signup. Signin starts in an active owner/admin organization; later switching may select an organization where the user is a member.
+Signin checks canonical email before sending a code and rejects unknown accounts with a signup link; confirmation rechecks the active user. Signup checks canonical email before sending a code: existing accounts receive 409 with a signin suggestion, with no email or new token. Confirmation still enforces uniqueness to handle concurrent signup. Signin selects the lowest-ID active membership; later switching may select another
+active membership, independent of its roles.
 
 ## Renewal and logout
 
@@ -90,7 +91,7 @@ explicit POST /api/auth/refresh with a valid refresh token.
 ## Responsibilities and compatibility
 
 Axum owns cookies and browser request protections; Core owns authentication and membership rules and uses the shared Utils email validator; PostgreSQL owns session persistence and conditional updates. Protected API middleware selects explicit Bearer credentials before cookies, verifies token claims, and inserts verified token structs as separate typed request extensions. Invalid Bearer credentials never fall back to cookies. Cookie renewal handles missing, expired or stale access; handlers retain existing
-resource/compatibility-role guards. Cedar enforcement is separate.
+organization-scope guards. Cedar enforcement is separate.
 
 The session owns validation, renewal, organization switching, and revocation behavior. Its organization name is a display snapshot, excluded from identity and concurrency comparisons. Current-user responses read verified access claims without querying organizations. Login, renewal, and switching load the organization name through membership queries; renames become visible in newly issued tokens. Persistence provides create, find, and conditional update; saving stale state cannot undo revocation or overwrite a concurrent organization change.
 

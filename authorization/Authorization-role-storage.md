@@ -69,20 +69,21 @@ remain inherited. Checked TryFrom conversions produce Cedar entities/entity slic
 and parse Role source fallibly. Cross-organization relationships and conflicting
 role identities fail. Schema validation does not establish a trusted actor.
 
-Default roles are persisted rows with organization-local reserved IDs: 1 Owner,
-2 Admin, 3 Member. There is no role enum or builtin_key column. Database name
-uniqueness prevents duplicate names; editable names never establish authority.
-Default identities remain protected by ID, and custom creation cannot use IDs 1–3.
-Owner/Admin/Member records and their Cedar sources are inserted during organization
-creation; the creator receives Owner in the same transaction. Initial source is a
-fixed application-owned snapshot, not an automatically expanding action wildcard.
+Default Owner/Admin/Member roles are ordinary persisted records with application-
+generated IDs. No IDs are reserved, no runtime role enum/builtin key or fixed-ID
+recognition exists, and names never establish authority. Core generates the IDs
+before organization creation writes, renders default Cedar using those actual IDs,
+and assigns the returned Owner record to the creator in the same transaction.
+Initial source remains explicit rather than an expanding wildcard.
 
 Owner receives current organization-scoped operations. Admin receives organization
 management and custom-role/group management, excluding organization deletion and
 Owner delegation. Member receives model discovery, model metadata, and enabled-model
 invocation only. Personal account/session baseline is separate from organization
 roles. No default source permits foreign-organization resources or credential export.
-Default records cannot be edited or deleted except by deleting the organization.
+Management operations remain unimplemented; lifecycle/delegation/last-owner
+safeguards must be defined before exposing mutation APIs. No fixed-ID database
+protection establishes built-in identity.
 
 The new migration inserts defaults for existing organizations, backfills every
 legacy enum assignment into organization_member_roles, then drops the old role
@@ -90,12 +91,16 @@ column/type. Collisions fail rather than overwrite data. Downgrade refuses custo
 multiple, or group membership assignments that cannot be represented by the old
 single-role column. All indexes and queries retain organization scope.
 
-Membership hydration uses set-based reads for direct roles, groups, and group role
-assignments, avoiding per-group N+1 queries. Signin preserves owner/admin eligibility
-using persisted default IDs; names do not matter. Existing organizationRole JWT/API
-values remain compatibility labels owner/admin/member/custom, selected from assigned
-default IDs. They contain neither editable names nor policy source and cannot
-authorize custom-role operations. Bounded snapshots/freshness remain separate work.
+Membership hydration uses set-based scoped reads, avoiding per-group N+1 queries.
+Signin selects the lowest-ID active organization membership, regardless of assigned
+roles. JWTs, current-user APIs and Portal identity no longer carry organizationRole;
+access authority is represented by PolicySnapshot. There is no compatibility role
+mapping or HTTP role-label guard. Core Cedar enforcement remains separate work.
+
+Existing backfill migration history is preserved. A cleanup migration drops the
+fixed-ID protection trigger/function without changing existing role IDs, source or
+assignments. Existing records are ordinary dynamic roles; no reseeding or renaming
+is performed. Migration definitions are supplied without executing them.
 
 ## Implementation boundary
 

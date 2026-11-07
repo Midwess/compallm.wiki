@@ -5,9 +5,9 @@
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Organization](https://github.com/Midwess/compallm/wiki/Organization) → Membership administration
 
 Membership records associate users with an organization, direct roles, and groups.
-Role/group assignment relations and protected built-in identities follow
+Role/group assignment relations and generated role identities follow
 [role storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage).
-Owner assignments identify ownership; custom role names do not. Administration operations are planned; their authorization and persistence contracts remain unresolved.
+Default labels confer no authority; policies and assignments do. Administration operations are planned; their authorization and persistence contracts remain unresolved.
 
 Member queries operate within the current organization. Membership creation times and presence activity are not recorded; do not infer joined dates or last-seen activity from IDs.
 
@@ -17,7 +17,8 @@ Decision: active, left and removed membership states, voluntary leave, and reinv
 
 Retain the `(organization_id, user_id)` key and introduce a dedicated membership-status enum rather than reusing UserStatus. There is no suspension/restoration operation. Leave and administrative removal retain membership and accounting records, clear direct role/group assignments, and revoke affected organization sessions and API keys atomically. Other organizations remain unaffected. Rejoining requires an invitation and explicit new grants; old privileges and revoked credentials are not restored.
 
-Protect the last active owner from leave/removal and authority changes, including concurrent role/group operations. Owner identity follows the persisted built-in role, not a role name. Core update services enforce lifecycle and delegation rules. Session renewal, organization switching, machine authorization and sensitive background work must reject inactive memberships. Preserve usage attribution; do not implement removal as a cascading hard delete.
+Protect the last active owner from leave/removal and authority changes, including concurrent role/group operations. The exact ownership-authority contract must be defined before these writes ship;
+never infer ownership from a reserved ID or display name. Core update services enforce lifecycle and delegation rules. Session renewal, organization switching, machine authorization and sensitive background work must reject inactive memberships. Preserve usage attribution; do not implement removal as a cascading hard delete.
 
 ## Invitations
 

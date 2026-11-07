@@ -84,15 +84,13 @@ Check counts/source before Cedar parsing and JSON size after compaction.
 
 The final signed token limit is 3,800 bytes for cookie and bearer modes alike.
 Encode/decode reject larger credentials with a typed size error; API delivery
-returns 422 without credential material. Access tokens require policy_snapshot alongside the embedded Session and
-compatibility role label. Token constructors require the snapshot explicitly, with
+returns 422 without credential material. Access tokens contain policy_snapshot alongside the embedded Session, with no
+legacy role label. Token constructors require the snapshot explicitly, with
 no empty/default legacy fallback. Preflight uses the actual access-token serializer
 and signer, measuring JSON escaping, base64url, envelope and signature. The actual serialized
 Set-Cookie value must also fit 4,096 bytes. This leaves room for current cookie names
 and attributes; it does not promise compatibility with every proxy or other cookies.
 
-For the test session (organization 84, one default role, Unicode/quoted name),
-assembled JWT sizes are Owner 4,323, Admin 4,597, and Member 1,160 bytes.
 The plain Owner/Admin snapshots exceed the token budget. Reject them
 explicitly; never remove a forbid/grant or silently fall back. Default Owner/Admin
 signin, signup and renewal are consequently unavailable under the plain-token

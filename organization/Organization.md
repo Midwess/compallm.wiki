@@ -23,9 +23,12 @@ The following solution is planned; unresolved requirements are listed below.
 
 Support multiple organizations. First-deployment bootstrap provisions an initial organization from environment configuration; the configuration fields remain unresolved. Signup creates a personal organization and owner membership atomically.
 
-Organizations and memberships omit generic creation/update timestamps. Default membership selection uses the lowest organization ID among eligible active organizations. Signin requires owner/admin membership.
+Organizations and memberships omit generic creation/update timestamps. Default membership selection uses the lowest organization ID among eligible active organizations. Signin accepts any active membership.
 
-Membership assignments to the persisted default Owner role (organization-local ID 1) identify ownership; role names do not establish authority. Organizations have no separate creator field or creator history. Membership foreign keys cascade on user or organization deletion.
+Organization creation generates ordinary role IDs, inserts the default Cedar
+roles, and assigns the generated Owner record to the creator. IDs and display
+names do not establish authority; policies and assignments do. Ownership-transfer
+and last-owner safeguards remain decisions for management workflows. Organizations have no separate creator field or creator history. Membership foreign keys cascade on user or organization deletion.
 
 ## Permission design
 
