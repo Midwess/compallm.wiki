@@ -105,6 +105,8 @@ The caller owns socket acquisition, TLS termination, admission limits, timeouts,
 
 Model and route persistence exist. Inference, protocol translation, and fallback remain unimplemented; no OpenAI endpoint, provider set, or capability coverage is selected. Further stage names in the diagram are illustrative.
 
+The workspace reserves `libs/adapter` as a separate library crate named `adapter`. This change adds only an empty scaffold; the existing root `router` crate remains unchanged. Adapter APIs, dependencies, protocol mappings, neutral schemas, and streaming behavior are not selected or implemented.
+
 ## Standalone HTTP experiment
 
 The independent `.dev/ai-api` workspace has a minimal Axum entry point planned: cargo run binds 127.0.0.1:3000 and GET / returns plain-text OK. Bind/serve errors propagate. It has no Router, provider, database, or migration integration and establishes no public inference contract.
