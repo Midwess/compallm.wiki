@@ -105,7 +105,7 @@ The caller owns socket acquisition, TLS termination, admission limits, timeouts,
 
 Model and route persistence exist. Inference, protocol translation, and fallback remain unimplemented; no OpenAI endpoint, provider set, or capability coverage is selected. Further stage names in the diagram are illustrative.
 
-The workspace reserves `libs/adapter` as a separate library crate named `adapter`. This change adds only an empty scaffold; the existing root `router` crate remains unchanged. Adapter APIs, dependencies, protocol mappings, neutral schemas, and streaming behavior are not selected or implemented.
+The separate `adapter` library at `libs/adapter` groups adapters by service. Its `t2t` module introduces a `Text2TextStreamTranslator` configuration scaffold holding an input `Stream<Item = Result<Bytes, E>>` and source/target Core `Protocol` values; it takes no service-kind parameter. Construction does not poll or collect the input and requires neither `Send`, `Unpin`, nor `'static` on the stream. The existing root `router` crate remains unchanged. Protocol validation, translation, output-stream implementation, neutral events, and buffering/spooling policy remain unimplemented; the scaffold does not promise compatibility for any protocol pair.
 
 ## Standalone HTTP experiment
 
