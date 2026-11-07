@@ -18,12 +18,12 @@ issuance must supply current verified membership and independently accepted sour
 
 | Field | Meaning |
 | --- | --- |
-| cedar_sources | Sorted map of organization-local role ID to compact Cedar script, once per effective role. |
+| cedar_source | One compact Cedar script merging all effective roles, with structurally identical statements deduplicated globally. |
 | role_ids | Sorted distinct direct-role IDs. |
 | group_roles | Sorted map of group ID to sorted distinct assigned role IDs; map keys establish group membership. |
 
 Effective roles include direct and group-assigned roles. Duplicate assignment paths
-reuse one script; conflicting role definitions, group definitions, or foreign
+reuse the merged script; conflicting role definitions, group definitions, or foreign
 organization relationships fail rather than choose arbitrary authority. Empty
 roles/groups remain represented: membership can affect conditions even without a
 permit statement. Role/group metadata and display names are omitted.
@@ -58,14 +58,18 @@ expressions. Quoted strings, escapes, Unicode, annotations, namespace delimiters
 conditions, and permit/forbid effects remain intact.
 
 Reparse each compact statement and compare its Cedar JSON structure with the
-original; mismatch rejects construction. Sort and deduplicate identical statements
-within a role. Do not merge action lists, flatten conditions, remove forbids,
+original; mismatch rejects construction. Sort and deduplicate structurally identical statements
+across all effective roles. Parse and strictly schema-validate the complete merged script. Do not merge action lists, flatten conditions, remove forbids,
 replace membership tests, broaden resource scopes, or remove policies because they
 appear redundant under current assignments. Policy order has no precedence, but
 expression/condition order is retained.
 
-Reconstructing a PolicySet combines every role's script and assigns deterministic
-role/content-derived policy IDs, preventing default policy0 collisions. It is a
+Reconstructing a PolicySet parses the single complete script directly. Cedar uses
+default deny and matching forbid overrides matching permit; keep both effects,
+because applicability depends on runtime resource and context. Construction never
+pre-resolves conditional conflicts or removes overlapping grants. The compact
+string is ready to parse; reuse the parsed PolicySet in memory when integrating
+evaluation rather than reparsing it on each request. It is a
 fallible conversion and may be cached later by the complete content and compatible
 schema. No parser/evaluator cache or per-request freshness behavior is added here.
 
