@@ -49,10 +49,10 @@ Authorization to delegate that role remains a separate runtime check.
 Organization-owned Core resource types expose an `organization` entity reference
 and Organization ancestry. Member and Session also reference `user`; ProviderModel
 references `provider` and has Provider ancestry. Existing Model and ProviderModel
-availability is represented by `enabled: Bool`. User has Role and Group parents;
+availability is represented by `enabled: Bool`. User has Role, Group, and Organization parents;
 Group has Role parents; neither Group nor Role can parent another Group. Role and
 Group expose organization references. This supports direct and group-derived roles
-without representing nested groups. Runtime construction must include only verified
+without representing nested groups. Runtime construction must include only verified-active
 memberships in the active organization; schema validation alone cannot prove tenant
 isolation or authentic assignment.
 

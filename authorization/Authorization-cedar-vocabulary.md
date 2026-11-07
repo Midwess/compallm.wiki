@@ -85,6 +85,7 @@ operations and aggregate presentation separately. Do not infer permission implic
 | `organization` | Reference to the owning/active `Organization` entity. |
 | `owner` | Reference to the owning principal, where ownership is defined. |
 | `visibility` | Declared visibility value; allowed values belong to the resource schema. |
+| `providerModel` | Typed ProviderModel reference identifying the upstream endpoint of a route change. |
 | `currentTime` | Trusted request time with the schema's declared time type. |
 | `sourceIp` | Trusted caller address, represented as Cedar `ipaddr`. |
 | `mfaVerified` | Boolean derived from authenticated evidence. |
