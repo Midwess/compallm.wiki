@@ -6,7 +6,7 @@
 
 The portal is a React application built with Vite. Axum serves it and the API from one origin, proxying Vite in development and serving built assets in production. API calls use relative URLs.
 
-The Rust build profile selects frontend serving. Debug builds (`cargo run -p compallm-api -- start`) generate shared contracts and start Vite with hot reload behind Axum on internal port `41868`. Release builds (`cargo run -r -p compallm-api -- start`) serve prebuilt files from `portal/dist` without starting Vite; build those assets before release startup. No application Cargo feature is needed to enable development mode. This selection is independent of the server runtime environment. The profile-based selection is planned for implementation.
+The Rust build profile selects frontend serving. Debug builds (`cargo run -p compallm-api -- start`) generate shared contracts and start Vite with hot reload behind Axum on internal port `41868`. Release builds (`cargo run -r -p compallm-api -- start`) serve prebuilt files from `portal/dist` without starting Vite; build those assets before release startup. No application Cargo feature is needed to enable development mode. This selection is independent of the server runtime environment.
 
 ## UI library boundary
 
