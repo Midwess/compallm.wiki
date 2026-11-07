@@ -31,7 +31,7 @@ access. Provider entities remain business input, with actor context separate.
 The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
 proposes the enterprise action vocabulary across current business areas. It is
 review input for task #55, not an accepted built-in-role grant matrix.
-First-release model.read and model.use grants cover all models in the active
+First-release model.metadata.read and model.use grants cover all models in the active
 organization; individual-model grants are deferred.
 
 Cedar runs inside Rust without a separate server. The frontend builds editable

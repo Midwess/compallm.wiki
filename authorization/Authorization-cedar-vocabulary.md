@@ -30,7 +30,8 @@ and reordering; do not derive statement identity solely from its position.
 
 | Entity type | Action resource token | Meaning |
 | --- | --- | --- |
-| `User` | `user` | Global authenticated human identity. |
+| `User` | `user` | Global human identity; public profile reads are outside RBAC. |
+| `UserAuthentication` | `user.authentication` | Private authentication-method metadata and management, owned by UserAuth. |
 | `Organization` | `organization` | Tenant/resource container. |
 | `Member` | `member` | A user's membership within one organization. |
 | `Role` | `role` | Named set of Cedar policies. |
@@ -47,7 +48,8 @@ and reordering; do not derive statement identity solely from its position.
 | `AuditEvent` | `audit` | Audit evidence resource/container. |
 
 Reserved subresource nouns are singular: `credential`, `route`, `pricing`, `source`,
-`limit`, `member`, `role`, `model`, and `settings`. A subresource token does not require a new Cedar entity
+`limit`, `member`, `role`, `model`, `settings`, `profile`, `account`,
+`authentication`, `configuration`, `connection`, and `metadata`. A subresource token does not require a new Cedar entity
 type; its owning action contract specifies the actual resource and context types.
 Human roles remain memberships of `User`, not entity types such as `AdminUser`.
 
@@ -77,6 +79,22 @@ Use `read`, not `view` or `get`; `update`, not `edit`, `modify`, or `configure`.
 `revoke` describe distinct effects. Avoid a generic `manage`: define its individual
 operations and aggregate presentation separately. Do not infer permission implications:
 `update` does not automatically include `read`, nor `read` include `list`.
+
+## Names must state what they protect
+
+Use the narrowest meaningful object plus operation. A reviewer reading an action
+aloud must understand both its effect and protected data without opening code.
+Use provider.configuration.read for connection configuration, session.metadata.read
+for session metadata, and user.authentication.read for authentication-method
+metadata. A method doc explains edge cases; it must not rescue an ambiguous name.
+Separate configuration, pricing, credentials, public profiles, and private accounts.
+
+Public user/organization profile reads have no RBAC action. Do not invent user.read,
+user.profile.read, organization.read, or organization.profile.read to gate them.
+Their public projections do not expose private settings or authentication data.
+Review every new action for a real restriction; do not create permissions merely
+because an entity supports CRUD. Existing schema declarations are not deployed
+policy migrations; preview/persisted source must never be silently rewritten.
 
 ## Relationships and request facts
 

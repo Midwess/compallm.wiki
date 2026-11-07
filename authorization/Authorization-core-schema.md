@@ -4,107 +4,92 @@
 
 ## Contract and scope
 
-Core depends directly on `cedar-policy` and owns the application schema. Existing
-resource entities implement `SystemPolicy` with `fn policy() -> SchemaFragment`.
-The method describes types and actions, despite its name; it never returns permit
-or forbid grants. Each SystemPolicy implementation lives in the same Rust source file as its entity
-struct definition. Do not introduce a separate policy module for that implementation.
-No parallel Action or CedarResource schema-definition framework is introduced.
+Core depends directly on `cedar-policy`. Resource entities implement
+`SystemPolicy { fn policy() -> SchemaFragment }` in their struct definition file.
+Each method documents what every action does, protects, targets, and additionally
+requires. Schema fragments declare vocabulary, never permit/forbid grants.
 
-Each implementation parses its application-owned static Cedar schema once through
-`LazyLock` and returns a cloned fragment. Invalid static definitions fail initialization
-with a descriptive programmer error, rather than a recoverable per-request result.
-Core's `authorization::schema()` assembles and caches the complete schema once;
-duplicate definitions and unresolved references fail initialization. Runtime startup
-integration is separate: callers must initialize this schema before accepting policy
-publication. Untrusted role source remains fallible and is never passed through an
-infallible definition parser.
+The authentication concern has its own `UserAuth` schema-definition struct and
+implementation in `auth/policy.rs`. Its Cedar resource is `UserAuthentication`;
+it is not a persisted credential record. Keep User identity/profile, private
+authentication state, and account deletion distinct.
 
-## Resource and action catalog
+Static fragments are parsed once with LazyLock and cloned on return. Invalid
+application-owned declarations fail initialization. `authorization::schema()`
+assembles and caches the complete schema, rejecting duplicate/unresolved definitions.
+Untrusted role source remains separately fallible. Runtime startup integration,
+enforcement, source publication, and browser contract export remain separate work.
 
-All names use the [controlled vocabulary](https://github.com/Midwess/compallm/wiki/Authorization-cedar-vocabulary)
-and namespace `Compallm`. Actions have principal type `User`; machine-principal and
-delegation contracts remain separate. A declared action is not a permission grant.
+## Protected actions
 
-| Core entity | Cedar type | Actions and resource target |
-| --- | --- | --- |
-| `User` | `User` | `user.read`, `user.update`, `user.delete` target User |
-| `Organization` | `Organization` | `organization.read`, `organization.settings.read`, `organization.update`, `organization.delete` target Organization |
-| `OrganizationMember` | `Member` | `member.list`, `member.invite` target Organization; `member.read`, `member.remove`, `member.role.assign`, `member.role.unassign` target Member |
-| `Provider` | `Provider` | `provider.list`, `provider.create`, `provider.test` target Organization; `provider.read`, `provider.update`, `provider.delete`, `provider.credential.replace` target Provider |
-| `ProviderModel` | `ProviderModel` | `provider.model.list`, `provider.model.create` target Provider; `provider.model.read`, `provider.model.update`, `provider.model.delete`, `provider.model.pricing.update` target ProviderModel |
-| `Model` | `Model` | `model.list`, `model.create` target Organization; `model.read`, `model.update`, `model.delete`, `model.use`, `model.route.add`, `model.route.update`, `model.route.remove`, `model.pricing.update` target Model |
-| `Session` | `Session` | `session.list` targets User; `session.read`, `session.revoke` target Session |
+All actions use namespace `Compallm` and principal type `User`. A declaration is
+not a grant. The [controlled vocabulary](https://github.com/Midwess/compallm/wiki/Authorization-cedar-vocabulary)
+owns the names. Creation/listing target existing containers.
 
-`provider.test` targets the organization because connection testing accepts unsaved
-configuration. Per-model route/pricing operations belong to the logical Model;
-configured upstream model operations use the provider.model subresource.
-Creation and listing target existing containers; they never authorize against a
-nonexistent record. Member role assignment includes a typed Role reference in context,
-identifying the role being attached or removed. Model route actions require a typed
-`providerModel` reference identifying the configured upstream model being bound.
-Both relationships must remain inside the target organization.
-Authorization to delegate that role remains a separate runtime check.
+| Definition | Actions and target |
+| --- | --- |
+| User | `user.profile.update`, `user.account.delete` target User |
+| UserAuth | `user.authentication.read`, `user.authentication.update` target UserAuthentication |
+| Organization | `organization.settings.read`, `organization.settings.update`, `organization.delete` target Organization |
+| OrganizationMember | `member.list`, `member.invite` target Organization; `member.read`, `member.remove`, `member.role.assign`, `member.role.unassign` target Member |
+| Provider | `provider.list`, `provider.create`, `provider.connection.test` target Organization; `provider.configuration.read`, `provider.configuration.update`, `provider.delete`, `provider.credential.replace` target Provider |
+| ProviderModel | `provider.model.list`, `provider.model.create` target Provider; `provider.model.configuration.read`, `provider.model.configuration.update`, `provider.model.delete`, `provider.model.pricing.update` target ProviderModel |
+| Model | `model.list`, `model.create` target Organization; `model.metadata.read`, `model.configuration.update`, `model.delete`, `model.use`, `model.route.add`, `model.route.update`, `model.route.remove`, `model.pricing.update` target Model |
+| Session | `session.list` targets User; `session.metadata.read`, `session.revoke` target Session |
 
-Organization-owned Core resource types expose an `organization` entity reference
-and Organization ancestry. Member and Session also reference `user`; ProviderModel
-references `provider` and has Provider ancestry. Existing Model and ProviderModel
-availability is represented by `enabled: Bool`. User has Role, Group, and Organization parents;
-Group has Role parents; neither Group nor Role can parent another Group. Role and
-Group expose organization references. This supports direct and group-derived roles
-without representing nested groups. Runtime construction must include only verified-active
-memberships in the active organization; schema validation alone cannot prove tenant
-isolation or authentic assignment.
+Role assignment requires typed `context.role`; route changes require typed
+`context.providerModel`. References identify the other endpoint, not proof of
+existence, organization consistency, or delegation authority. Services verify both
+ends. Unsaved connection testing targets Organization and performs no persistence.
 
-## Action semantics and baseline
+## Public profiles and private operations
 
-Every policy() method documents each action's use case, output/field boundary, and
-necessary additional checks. Definitions declare vocabulary; they do not enforce
-row ownership, field projection, tenant consistency, or grant rules by themselves.
+User profiles and organization profiles are readable by everyone without an RBAC
+permission. Do not declare user.read, user.profile.read, organization.read, or
+organization.profile.read, and do not add broad permit policies for them. Public
+response projections must exclude authentication state, secrets, membership
+administration, and organization settings. An ID lookup supplies no access to
+those private operations. Public profile visibility does not grant enumeration,
+profile updates, account deletion, or authentication changes.
 
-Self account read/update, listing/reading/revoking one's own sessions, and active
-organization identity visibility are baseline capabilities independent of assigned
-roles. Organization identity includes only safe name/identity data; organization
-configuration uses organization.settings.read. User account details are not a
-public profile or friend-directory response. Knowing an ID never grants access.
-Member list/read exposes only explicitly permitted directory data and is separately
-permissioned. No friendship/public-profile relationship is inferred.
+Member list/read protects membership enumeration and administration details such
+as assignments and state, not the public user profile. No friend-only profile rule
+is introduced. Application endpoint integration and precise public/private output
+contracts remain owning-feature work.
 
-Baseline account operations must not be governed by customer-editable role policies,
-including broad forbids. Runtime enforcement must select the protected baseline
-path separately; combining another permit with a custom forbid cannot preserve
-baseline access. No production baseline authorizer or publication validator is
-introduced here. Approved scenarios are tested using explicit policy fixtures.
+Own profile updates, authentication-method metadata, and own-session management
+remain baseline account capabilities independent of organization roles. Authentication
+updates are separate sensitive operations requiring verified ownership and the
+relevant reauthentication/recovery flow. The authentication resource exposes a
+`user` reference; reading it means method/status metadata, never secret material.
+Profile updates cannot change authentication settings, account status, or roles.
+User/account and organization deletion keep their destructive-flow safeguards.
 
-User deletion and organization deletion still require their owning destructive-flow
-safeguards; they are not implied by read/update. Session listing targets the User,
-while reading/revoking a Session checks its user reference; session management never
-returns tokens. Active-organization scope still applies to organization requests.
-Provider reads omit credentials and secret header values. Provider updates exclude
-credential replacement; complete replacement requires every relevant permission.
-Configured-model updates exclude pricing changes, which require
-provider.model.pricing.update. Logical-model pricing uses model.pricing.update;
-provider-model costs and organization-facing prices remain distinct. Route changes
-must verify both ends, consistency, and the allowed upstream-model operation.
-Disabled models may be inspected/managed; model.use must enforce availability in
-addition to grants. First-release model access remains organization-wide.
+Customer-editable policies must not govern protected account baseline decisions.
+Choose that path separately at runtime: another permit cannot override a custom
+forbid. Fixtures verify the intended boundary; no production baseline authorizer
+is introduced here.
 
-## Boundaries and verification
+Provider configuration reads exclude credentials and secret-header values; updates
+exclude key replacement. Upstream model costs and organization-facing model prices
+use separate pricing actions. Complete replacements require every relevant action.
+Model metadata reads exclude internal routes/provider costs. Disabled models can
+be inspected/managed; invocation still checks availability, limits, and routing.
+First-release model grants cover all models in the active organization.
 
-Role/Group schema types are supporting references, not new business entities,
-management actions, or seeded built-in grants. Credential objects, tokens, service
-objects, connection configuration, and pricing value objects are not independent
-Cedar resources. Conversation, notebook, plugin, API-key, usage, and audit domains
-remain outside this increment because no corresponding Core entity exists yet.
+## Entity data and verification
 
-The proposed preview catalog remains separate: legacy names are not silently aliased
-or rewritten. This increment does not export new browser contracts, change authentication,
-implement runtime evaluation, or decide built-in grants, ownership recovery, private
-content rules, or delegation ceilings. First-release model grants remain all-model
-within the active organization; declarations do not enable a per-model grant feature.
+Organization-owned Core resources expose organization references and ancestry.
+Member/Session reference user; ProviderModel references provider and enabled state;
+Model exposes enabled state. User has Role, Group, and Organization parents; Group
+has Role parents. Neither Role nor Group can parent another Group. Role/Group
+are reference types only; runtime entity builders supply verified-active memberships.
+Schema validation does not establish tenant isolation or authentic relationships.
 
-Tests validate exact action targets and contexts, complete fragment composition,
-resource relationships, forbidden vocabulary/secrets, unknown actions, and business
-examples for role inheritance and permit/forbid conflicts. These fixtures exercise
-the schema; they do not establish the production role matrix. Run formatting,
-Core/workspace Clippy, and focused offline tests without database startup or migration execution.
+Configuration/value objects and tokens are not resources. Domains without Core
+entities remain excluded. Existing preview source is not silently renamed or
+aliased. No built-in grant matrix, delegation ceiling, or ownership recovery policy
+is inferred. Tests validate action targets, absent profile-read actions, sensitive
+field boundaries, contexts, baseline ownership, inheritance, conflicts, and disabled
+model behavior. Verify formatting, Clippy, Rustdoc, and focused tests without
+starting the application or applying migrations.

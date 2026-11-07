@@ -22,7 +22,7 @@ The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-
 is proposed server-schema input. Filters preserve source; batch edits change only
 matched editable statements and retain hidden grants and advanced constructs.
 
-First-release grants for model.read and model.use apply to all models in the
+First-release grants for model.metadata.read and model.use apply to all models in the
 active organization. Per-model grant selection is deferred. Generated source must
 retain the organization boundary. Imported or advanced source still retains its
 exact semantics; projection and formatting cannot discard resource conditions
