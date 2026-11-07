@@ -39,7 +39,8 @@ Cedar source; policy-write APIs accept a Cedar rules string. Rust parses and
 schema-validates it, enforces scope and delegation, and persists accepted source.
 Cache parsed policy sets by role identity, accepted source content hash, and schema compatibility; load assignments when building a snapshot.
 [Cedar policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring)
-defines bidirectional source editing and validation. Keep the signed snapshot bounded and typed. Session restrictions can narrow grants;
+defines bidirectional source editing and validation. [Policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot)
+define a typed compact Cedar bundle; issuance remains separate. Keep it bounded. Session restrictions can narrow grants;
 merging additional Cedar permits must not expand authority. Deny missing grants,
 foreign-organization resources, invalid policies, and unavailable authorization
 state. Management permissions do not expose provider credentials.
