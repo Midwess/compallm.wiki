@@ -6,7 +6,8 @@
 
 This is the accepted target contract for session-version freshness and automatic
 permission revalidation. Session version storage and Rust/JWT field wiring are
-implemented; invalidation and request freshness enforcement remain planned. The permission matrix, machine
+implemented; explicit invalidation and coherent snapshot preparation are available.
+Automatic invalidation triggers and request freshness enforcement remain planned. The permission matrix, machine
 credential protocol, and audit-retention rules belong to their implementation tasks.
 
 ## Stored and signed state
@@ -121,14 +122,13 @@ writes, constraints, and dependency ordering. Group dependent writes in the shor
 transaction preserving correctness. Never hold it across HTTP, email, Cedar work,
 or token signing. Database permissions must prevent uncoordinated grant mutations.
 
-Build a coherent authority snapshot outside the write transaction. One option is
-read version, read grants, then read version again, accepting only equal versions
-and active state, under a database read model that preserves committed ordering.
-A new version forces a bounded rebuild/retry. Do not combine grants from different
-commits or issue old permissions stamped with a new version. Policy publication
-must similarly prevent an old application instance from issuing current-version
-snapshots using an obsolete policy set. The first policy/persistence tasks specify
-and verify the activation protocol.
+Build coherent existing-session authority using the single primary PostgreSQL
+statement defined in [policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot).
+It reads session version, active identity/membership, and all assignments from one
+MVCC snapshot. Do Cedar work and token-size preflight after the read. Reject caller
+transactions for preparation; do not issue from uncommitted or older transaction
+views. Later commits can stale the complete bundle; never replace only its version.
+New-session issuance and deployment-wide policy activation remain separate work.
 
 ```mermaid
 sequenceDiagram

@@ -4,20 +4,23 @@
 
 ## Scope and status
 
-Core defines PolicySnapshot as a serializable derived authorization bundle containing
-Cedar source and principal relationships. This step defines construction, compaction,
-and Cedar policy-set reconstruction only. AuthService exposes `create_policy_snapshot(organization_id, user_id)` for internal
-callers: require an existing active user and active-organization membership from
-the scoped repository, verify returned identities, then call PolicySnapshot::new.
-Missing membership, disabled users, repository failures, and invalid Cedar fail
-without returning authority. This read-only method does not authenticate its caller,
-start a transaction, write sessions, or sign credentials. Its caller must establish
-trusted identity; it is not a public arbitrary-user permission endpoint. It does not
-guarantee a coherent session-version read and must not be used for signed issuance
-until the versioned rebuild contract is integrated.
+Core defines a serializable compact Cedar bundle. AuthService now prepares it for
+an existing persisted session through `create_policy_snapshot(&Session)`, returning
+`(Session, PolicySnapshot)`. The caller must authenticate the supplied identity;
+this method does not authenticate arbitrary IDs or sign/deliver credentials.
 
-It does not modify tokens, sessions,
-middleware, policy publication, migrations, or role-management services.
+The repository reads active session, user, organization, membership, direct roles,
+and group roles in one PostgreSQL statement on the primary. Its single MVCC
+statement snapshot binds grants to the returned session version, even when another
+transaction commits during loading. Missing/revoked/disabled/foreign state fails.
+An input version ahead of storage fails; an older input version can rebuild.
+Construction, strict validation, and size preflight run after the read, without
+opening a transaction or locking rows. The method rejects an enclosing transaction:
+prepared authority must not escape uncommitted changes or an old transaction view.
+Future authority writes must commit together with session invalidation. A change
+after the read can make the whole returned pair stale; it must never be stamped
+with a later version. Request freshness enforcement and new-session issuance remain
+separate work.
 
 Canonical source remains unchanged on Role. Snapshot source is an evaluation copy,
 not an editor draft or replacement for stored comments/formatting. Building a bundle
@@ -92,9 +95,35 @@ assignment paths, and invalid source. Verify deterministic serialization and mea
 source plus serialized-payload sizes for the current defaults. The tokenizer and
 parser use compatible versions pinned by Cargo.lock.
 
-Compaction does not guarantee a JWT fits browser cookie/header limits. Numeric input,
-statement, snapshot, and encoded-token budgets remain required before issuance;
-never truncate grants or forbids. Compression/encryption, transport choice, version
-lookup, coherent rebuild, refresh authority, and replacement delivery belong to
-[versioned sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions).
-This bundle must not be placed into refresh claims merely because Session is shared.
+## Size budget
+
+Keep plain Cedar; no compression, cookie splitting, reference-token fallback, or
+truncation. Application construction ceilings are 256 effective roles, 256 groups,
+1,024 assignment edges, 256 KiB total distinct source, 1,024 merged statements, and
+16 KiB serialized snapshot JSON. These are application work bounds, not AWS quotas.
+Check counts/source before Cedar parsing and JSON size after compaction.
+
+The final signed token limit is 3,800 bytes for cookie and bearer modes alike.
+Encode/decode reject larger credentials. Preflight signs the exact proposed access
+claim shape (existing user claims plus policy_snapshot) and measures the assembled
+JWT, including JSON escaping, base64url, JWT envelope and signature. It discards the
+candidate token; current issuance does not yet embed snapshots. The actual serialized
+Set-Cookie value must also fit 4,096 bytes. This leaves room for current cookie names
+and attributes; it does not promise compatibility with every proxy or other cookies.
+
+The current plain Owner/Admin snapshots may exceed the token budget. Reject them
+explicitly; never remove a forbid/grant, silently fall back, or claim issuance is ready.
+Tests measure defaults and boundary cases. Infrastructure deployment must verify its
+smallest request/response header limit, including both authentication cookies.
+Refresh claims never carry the snapshot.
+
+[AWS STS guidance](https://aws.amazon.com/blogs/security/aws-sts-simplifies-session-token-size-limits-and-adds-session-token-size-monitoring/)
+uses an assembled-token budget and reports size/utilization; its current 4,096-byte
+limit does not define a browser cookie budget or this application's token format.
+[AWS ALB quotas](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-limits.html)
+separately limit a single header to 16 K, request headers to 64 K, and response headers
+to 32 K. [RFC 6265 §6.1](https://www.rfc-editor.org/rfc/rfc6265#section-6.1)
+recommends at least 4,096 bytes per cookie counting name, value, and attributes.
+These justify checking actual wire sizes rather than copying the STS input-policy
+limit. AWS AssumeRole session restrictions intersect role authority; our merged role
+policy union is not that restriction mechanism.

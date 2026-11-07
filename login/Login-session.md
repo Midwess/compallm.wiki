@@ -77,6 +77,15 @@ POST `/api/auth/signout` requires a user access token, revokes its organization/
 
 A copied access JWT can remain usable until its short expiry, including its cached role. Immediate access-token invalidation requires an additional server-side check. Failed renewal or switching does not automatically revoke a session, and invalid signatures or expired JWTs never authorize changes.
 
+## Credential size
+
+Core caps assembled JWTs at 3,800 bytes for both delivery modes and rejects larger
+input before decoding. Cookie delivery also rejects a serialized Set-Cookie value
+over 4,096 bytes, counting name/value/attributes. Limits apply to OTP and refresh
+credentials too. Nothing is truncated or split. Snapshot transport and its preflight
+are defined in [policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot);
+current access issuance still carries only the compatibility role label.
+
 ## Credential delivery
 
 Signup/signin code requests and confirmation each accept optional `delivery` in JSON, defaulting to `cookie`. Confirmation requires the OTP access cookie or Bearer challenge. Code requests deliver the OTP access token only after email admission succeeds. Confirmation delivers user credentials only after Core authentication succeeds and the session commits. The mode is never stored in Session or JWT claims.
