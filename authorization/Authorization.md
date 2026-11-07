@@ -107,7 +107,8 @@ application code or migrations are executed by this documentation change.
 
 ## Policy gates
 
-Custom roles and groups are required. Exact grants, group nesting, private-content
+Custom roles and groups are required. [Scoped storage and assignment indexes](https://github.com/Midwess/compallm/wiki/Authorization-role-storage)
+define direct roles, group roles, and member-only groups without nesting. Exact grants, private-content
 access, delegation ceilings, last-owner safeguards, Gateway key scopes, audit
 retention, and numeric performance budgets remain decisions to settle in the
 owning tasks. Their implementation cannot silently choose these business rules.

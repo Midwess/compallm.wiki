@@ -8,6 +8,7 @@
 
 - [Login](https://github.com/Midwess/compallm/wiki/Login)
 - [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization)
+  - [Role and group storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage)
   - [Proposed capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
 - [Organization](https://github.com/Midwess/compallm/wiki/Organization)
 - [Mailing](https://github.com/Midwess/compallm/wiki/Mailing)

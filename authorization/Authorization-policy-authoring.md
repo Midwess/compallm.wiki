@@ -58,9 +58,9 @@ is preserved verbatim. Revision exhaustion rejects the edit rather than wrapping
 Role revision is separate from the session's u32 authorization version.
 
 The role-table migration is schema-only and must not be executed as part of
-ordinary verification. Assignment/group tables, built-in-role representation,
-replacement of the membership role enum, and runtime publication remain separate
-work. This addition does not enable custom grants or approve unresolved policy rules.
+ordinary verification. [Assignment/group tables](https://github.com/Midwess/compallm/wiki/Authorization-role-storage)
+are defined separately. Built-in-role representation, membership enum replacement,
+and runtime publication remain separate work. This addition does not enable custom grants or approve unresolved policy rules.
 
 ## Bidirectional editing and draft integrity
 
