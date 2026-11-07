@@ -58,12 +58,12 @@ writes together. Prevent uncoordinated database grant writes.
 
 For an existing session, one primary PostgreSQL statement reads the active session,
 user, organization, membership, and all role/group assignments from a single MVCC
-snapshot. Return current Session and PolicySnapshot together. Reject enclosing
-transactions so preparation cannot expose uncommitted or older transaction views.
-Cedar construction and size preflight follow the read without a transaction or lock.
-A later commit can stale the complete pair; never replace only its version.
-Refresh reads use the same coherent repository operation within an existing caller
-transaction when needed; delivery must await commit. New-session/switch coordination
+snapshot. The refresh workflow retains current Session and passes the loaded
+membership to synchronous AuthService snapshot construction, which returns only
+PolicySnapshot. Token issuance enforces encoded size. No transaction or lock is
+started for renewal. A later commit can stale the complete pair; never replace only
+its version. Refresh may join an existing caller transaction; delivery must await
+commit. New-session/switch coordination
 with future invalidation writers and compatible policy activation remain separate work.
 
 ```mermaid

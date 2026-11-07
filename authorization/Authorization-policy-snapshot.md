@@ -4,22 +4,20 @@
 
 ## Scope and status
 
-Core defines a serializable compact Cedar bundle. AuthService now prepares it for
-an existing persisted session through `create_policy_snapshot(&Session)`, returning
-`(Session, PolicySnapshot)`. The caller must authenticate the supplied identity;
-this method does not authenticate arbitrary IDs or deliver credentials.
+Core defines a serializable compact Cedar bundle. AuthService::create_policy_snapshot
+accepts an already-loaded OrganizationMember and returns only PolicySnapshot. It is
+synchronous: no session lookup/creation/return, database access, signing or JWT-size
+preflight. It validates/compacts membership authority through PolicySnapshot::new.
+The caller establishes trusted identity and coherent data before calling it.
 
-The repository reads active session, user, organization, membership, direct roles,
-and group roles in one PostgreSQL statement on the primary. Its single MVCC
-[statement snapshot](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED) binds grants to the returned session version, even when another
-transaction commits during loading. Missing/revoked/disabled/foreign state fails.
-An input version ahead of storage fails; an older input version can rebuild.
-Construction, strict validation, and size preflight run after the read, without
-opening a transaction or locking rows. The standalone preparation method rejects an enclosing transaction; token-issuing
-workflows may join a caller transaction and must deliver only after commit.
-Future authority writes must commit together with session invalidation. A change
-after the read can make the whole returned pair stale; it must never be stamped
-with a later version. Request freshness enforcement remains separate work.
+Refresh owns the primary single-statement read of active session, user, organization,
+membership, direct roles and group roles. PostgreSQL's statement snapshot binds the
+returned session version and authority; missing/revoked/disabled/foreign state or an
+input version ahead of storage fails. An older refresh version can rebuild. Refresh
+passes membership to snapshot construction and Session to token issuance separately.
+JWT encoding enforces final wire size. A later commit can stale the complete pair;
+never stamp old grants with a newer version. Delivery from caller-owned transactions
+must await commit. Request freshness enforcement remains separate work.
 
 Canonical Role source remains unchanged. Snapshot construction does not authenticate
 membership or authorize policy publication.
