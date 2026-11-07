@@ -6,7 +6,17 @@
 
 Core defines PolicySnapshot as a serializable derived authorization bundle containing
 Cedar source and principal relationships. This step defines construction, compaction,
-and Cedar policy-set reconstruction only. It does not modify tokens, sessions,
+and Cedar policy-set reconstruction only. AuthService exposes `create_policy_snapshot(organization_id, user_id)` for internal
+callers: require an existing active user and active-organization membership from
+the scoped repository, verify returned identities, then call PolicySnapshot::new.
+Missing membership, disabled users, repository failures, and invalid Cedar fail
+without returning authority. This read-only method does not authenticate its caller,
+start a transaction, write sessions, or sign credentials. Its caller must establish
+trusted identity; it is not a public arbitrary-user permission endpoint. It does not
+guarantee a coherent session-version read and must not be used for signed issuance
+until the versioned rebuild contract is integrated.
+
+It does not modify tokens, sessions,
 middleware, policy publication, migrations, or role-management services.
 
 Canonical source remains unchanged on Role. Snapshot source is an evaluation copy,
