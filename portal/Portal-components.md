@@ -67,6 +67,13 @@ on hover or keyboard focus; Escape dismisses it without changing form values.
 
 Shared styles and assets are packaged with the library. Import only required Phosphor SVG components; avoid a runtime registry that bundles the entire icon catalog. Decorative icons are hidden from assistive technology; icon-only actions have accessible names.
 
+The shared stylesheet imports one global native-scrollbar stylesheet. It covers
+page content, tables, menus, dialogs, and other scroll containers in the consumer
+application. Standards-based properties provide the fallback; WebKit
+pseudo-elements handle Safari and Blink, with platform-property precedence
+handled explicitly. Forced-colors mode retains system contrast. This shared
+browser integration uses concrete CSS rather than per-component utilities.
+
 See [authentication page callbacks](https://github.com/Midwess/compallm/wiki/Login-interface).
 
 ## Notifications
