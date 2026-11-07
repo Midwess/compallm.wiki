@@ -43,8 +43,8 @@ nonexistent record. Member role assignment includes a typed Role reference in co
 identifying the role being attached or removed. No other request context is required.
 Authorization to delegate that role remains a separate runtime check.
 
-Organization-owned resource types expose an `organization` entity reference and
-Organization ancestry. Member and Session also reference `user`; ProviderModel
+Organization-owned Core resource types expose an `organization` entity reference
+and Organization ancestry. Member and Session also reference `user`; ProviderModel
 references `provider` and has Provider ancestry. Existing Model and ProviderModel
 availability is represented by `enabled: Bool`. User has Role and Group parents;
 Group has Role parents; neither Group nor Role can parent another Group. Role and
