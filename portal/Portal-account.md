@@ -44,6 +44,20 @@ Rust/OpenAPI exports the reusable preference schemas and input constraints into 
 
 Implementation must specify concrete schema members and allowed values, field defaults, omission/null/reset semantics, update-conflict behavior, and whether particular sidebar entries require organization scope before exposing the corresponding operations. The accepted architecture does not choose these remaining field-level policies. Acceptance requires contract parity between Rust and Portal, validated ownership-scoped writes, preserved unrelated fields, persisted readback, and denial or validation failures without side effects.
 
+## Profile and direct avatar uploads
+
+Decision: accepted. Implementation: planned.
+
+Profile data stays in `users`, edited through `PATCH /api/users/me`. Store the avatar as a nullable absolute delivery-URL string in that table. The stored URL is stable and contains no expiring upload signature; avatar metadata does not require a JSONB object.
+
+The browser uploads image bytes directly to S3-compatible storage. Compallm authenticates the user and issues a short-lived presigned POST authorization containing the upload URL and signed form fields. The signed policy constrains the destination key and includes `content-length-range` so storage enforces the configured size bounds. Declared content type does not prove image validity. Only an authorized upload belonging to the current user may be attached to their profile; the server verifies completion before persisting its delivery URL. Image bytes do not pass through the profile API, and storage calls occur outside database transactions.
+
+Use the concrete `hero::s3::S3Client` from the owned Midwess Hero repository. Extend Hero with reusable presigned POST-policy support returning the destination URL and signed form fields; Compallm supplies avatar-specific limits, keys, and expiration. Hero 1.0.1 currently exposes presigned PUT and multipart helpers, but no POST-policy helper. Its existing `head_object` wrapper only reports existence; metadata verification requires its underlying client or a metadata-returning extension. Publish and consume the needed Hero capability before integrating direct uploads.
+
+Acceptance covers direct browser-to-storage upload, storage rejection outside signed size bounds, expired-policy rejection, ownership and completion checks, stable absolute URL persistence/readback, and failed replacement preserving the current avatar. Rust owns request/response schemas and validation, exported through OpenAPI to Portal.
+
+The exact size/type limits, expiration, profile-field editability and email-change verification, image-processing/publication strategy, avatar removal and abandoned/replaced-object cleanup remain to be specified before implementing those operations. The earlier upload-limit and processing suggestions are not accepted product rules.
+
 ## Security and access
 
 Planned account capabilities include reviewing and revoking sessions, managing passkeys, and reviewing and revoking authorized application grants. Passkeys are authentication credentials; authorized applications represent consented application access and remain distinct from personal API keys and organization roles. These capabilities are not implemented.
