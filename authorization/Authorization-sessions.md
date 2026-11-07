@@ -24,7 +24,17 @@ identity matching excludes the version, and renewal copies the current database
 value. Session creation persists its supplied version (new sessions start at 1);
 ordinary updates never write it back and cannot rewind a concurrent invalidation.
 PostgreSQL-to-Rust mapping checks representability and rejects zero to match storage.
-No version increment or per-request freshness query is implemented in this step.
+AuthService::invalidate_permissions(organization_id, user_ids) increments the
+versions of all non-revoked sessions for the supplied users in that organization.
+One set-based UPDATE adds 1 to the stored value and returns the affected-session
+count; duplicate user IDs do not increment a session twice. Empty input returns 0.
+It uses the current scoped connection and joins a caller-owned transaction without
+starting one. The future role/group service resolves affected users and calls this
+method alongside its authority writes. No role service or automatic invalidation
+trigger is implemented. It does not revoke sessions, rebuild snapshots, or issue
+tokens. Storage errors propagate. No application overflow check or retirement
+workflow is added; PostgreSQL retains the existing range constraint. Request
+freshness enforcement remains planned.
 
 Session ID, user ID, and organization ID establish identity. Revocation remains
 separate from version mismatch. The access token also carries a signed, bounded
