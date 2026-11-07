@@ -5,8 +5,9 @@
 ## Contract and scope
 
 Organization-scoped role/group storage and direct/group assignments are accepted.
-Migration definitions are supplied without execution. Runtime Cedar enforcement, publication, session invalidation, and token revalidation
-remain planned. Membership assignments use the join tables exclusively; the single
+Migration definitions are supplied without execution. Core role list/read/create/update, scoped persistence, and role-edit session invalidation
+are implemented. General request-path Cedar enforcement, group mutation APIs,
+permission snapshots, and token revalidation remain planned. Membership assignments use the join tables exclusively; the single
 organization_members.role column and its enum are removed by a new migration.
 
 Roles retain canonical Cedar source and edit revision as defined in
