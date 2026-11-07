@@ -11,11 +11,12 @@ organization creation. Role management services, publication checks, mutation AP
 session invalidation, permission snapshots, and request revalidation remain planned. Membership assignments use the join tables exclusively; the single
 organization_members.role column and its enum are removed by a new migration.
 
-Roles retain canonical Cedar source and edit revision as defined in
+Roles retain canonical Cedar source as defined in
 [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring#role-persistence).
 Groups contain a positive application-generated ID, organization ID, nonblank
 case-preserved name unique within that organization, description defaulting to an
-empty string, and positive BIGINT edit revision initially 1. No generic timestamps
+empty string. Roles and groups have no edit revision; only sessions carry the
+authorization version. No generic timestamps
 or persisted visual projections are added.
 
 Members can receive multiple distinct roles directly and through groups.
@@ -61,8 +62,8 @@ ordering using mock connections. Real migration execution requires explicit auth
 
 ## Role and group integration
 
-Core Role stores organization/id, name, description, canonical Cedar source, and
-revision. Group stores organization/id, name/description/revision and assigned
+Core Role stores organization/id, name, description, canonical Cedar source.
+Group stores organization/id, name/description and assigned
 roles. OrganizationMember exposes direct roles and groups separately; group roles
 remain inherited. Checked TryFrom conversions produce Cedar entities/entity slices
 and parse Role source fallibly. Cross-organization relationships and conflicting

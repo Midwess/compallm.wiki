@@ -13,9 +13,9 @@ is planned; the Penpot task demonstrates the interactions before application wor
 ## Source contract and responsibilities
 
 The request's policy content is a Cedar source string. Role names, descriptions,
-assignment identity, expected persisted revision, and other operation metadata can
+assignment identity and other operation metadata can
 remain separate fields; a UI-only grants DTO is not the policy-content contract.
-Responses return accepted Cedar source and its revision so either editing mode
+Responses return accepted Cedar source so either editing mode
 can reopen it without reverse-engineering a server-generated policy.
 
 The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
@@ -36,7 +36,7 @@ the writer, organization/resource scope, and delegation ceiling. Merely parsing 
 well-formed `permit` cannot grant the caller authority to publish it. System-owned
 rules and organization isolation cannot be replaced through a role-policy write.
 
-PostgreSQL persists accepted source, policy identity/revision, and assignments;
+PostgreSQL persists accepted source, policy identity, and assignments;
 checked persistence conversions stay in that crate. Reads return source only to
 actors allowed to inspect the policy. Permission snapshots contain accepted
 server-validated authority; the server never signs unvalidated browser source.
@@ -44,8 +44,7 @@ server-validated authority; the server never signs unvalidated browser source.
 ## Role persistence
 
 Store each organization role in `organization_roles` with composite primary key
-`(organization_id, id)`, a required name, description, `cedar_source TEXT`, and a
-positive BIGINT `revision` starting at 1. Role IDs are positive application-generated
+`(organization_id, id)`, a required name, description, and `cedar_source TEXT`. Role IDs are positive application-generated
 BIGINTs. Names are nonblank and unique within the organization, with case preserved;
 descriptions default to an empty string. Organization deletion cascades to its roles.
 No generic timestamps or duplicated visual projection are stored.
@@ -53,9 +52,10 @@ No generic timestamps or duplicated visual projection are stored.
 One source string may contain multiple Cedar statements; an empty policy set is
 valid storage for a role granting nothing. PostgreSQL does not parse Cedar. The
 future publication service validates source, organization scope, and writer authority
-before a conditional revision update and affected-session invalidation. The source
-is preserved verbatim. Revision exhaustion rejects the edit rather than wrapping.
-Role revision is separate from the session's u32 authorization version.
+before persistence and affected-session invalidation. Preserve source verbatim.
+Roles and groups have no edit revisions or optimistic-lock counters; the only
+persisted authorization version belongs to user sessions. Cache parsed policy
+sets by accepted source content hash, role identity, and compatible schema.
 
 The role-table migration is schema-only and must not be executed as part of
 ordinary verification. [Assignment/group tables](https://github.com/Midwess/compallm/wiki/Authorization-role-storage)
@@ -98,16 +98,15 @@ flowchart LR
     Projection -->|Next visual edit| Visual
     Draft -->|Save valid draft| API[API receives Cedar rules string]
     API --> Rust[Rust parse, schema, scope, and delegation checks]
-    Rust -->|Accepted| Commit[Commit source revision and affected session invalidation]
+    Rust -->|Accepted| Commit[Commit source and affected session invalidation]
     Rust -->|Rejected| Repair
 ```
 
-Explicit save sends the exact reviewed draft. Success updates source/revision and
-clears dirty state; failed validation or a concurrent-edit conflict preserves the
-draft and changes no grants or session versions. Apply the accepted source revision
+Explicit save sends the exact reviewed draft. Success updates source and
+clears dirty state; failed validation or persistence preserves the
+draft and changes no grants or session versions. Apply the accepted source
 and affected session increments in the same short commit. Reopening reads persisted
-source, not a lossy reconstructed permission list. Policy-source revision and
-session authorization version have distinct responsibilities.
+source, not a lossy reconstructed permission list. There is no role/group edit-revision contract.
 
 ## Browser implementation
 
@@ -123,7 +122,7 @@ Rust owns the application schema and exports it to the shared browser contract.
 Pin compatible Rust/WASM language versions and verify parity with shared fixtures
 covering conditions, annotations, Unicode, multiple statements, and rejected constructs.
 Lazy-load editor/parser modules, reuse instances, debounce bounded drafts, and
-associate results with draft revisions. Slow validation must not replace newer edits.
+associate results with the exact draft being validated. Slow validation must not replace newer edits.
 Source/snapshot size limits and performance budgets remain owning-task gates;
 editing and compilation stay outside the matching-version request fast path.
 
@@ -133,6 +132,6 @@ Visual edits appear in Cedar, direct valid edits appear in the visual projection
 and switching modes cannot widen or lose rules. Unmapped constructs remain intact
 advanced blocks. Invalid edits block save and remain repairable. The API accepts
 source without a frontend grants DTO, independently rejects invalid or unauthorized
-policy publication, and returns reopenable source. Conflicts preserve drafts.
+policy publication, and returns reopenable source. Failed saves preserve drafts.
 Accepted writes atomically invalidate affected sessions; rejected writes do not.
 No implementation or migration execution is authorized by publishing this contract.

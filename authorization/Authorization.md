@@ -37,7 +37,7 @@ organization; individual-model grants are deferred.
 Cedar runs inside Rust without a separate server. The frontend builds editable
 Cedar source; policy-write APIs accept a Cedar rules string. Rust parses and
 schema-validates it, enforces scope and delegation, and persists accepted source.
-Cache parsed policy sets by accepted revision; load assignments when building a snapshot.
+Cache parsed policy sets by role identity, accepted source content hash, and schema compatibility; load assignments when building a snapshot.
 [Cedar policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring)
 defines bidirectional source editing and validation. Keep the signed snapshot bounded and typed. Session restrictions can narrow grants;
 merging additional Cedar permits must not expand authority. Deny missing grants,
