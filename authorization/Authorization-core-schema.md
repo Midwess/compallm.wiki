@@ -29,6 +29,8 @@ owns the names. Creation/listing target existing containers.
 | Definition | Actions and target |
 | --- | --- |
 | User | `user.profile.update`, `user.account.delete` target User |
+| Role | `role.list`, `role.create` target Organization; `role.metadata.read`, `role.policy.read/update`, `role.metadata.update`, `role.delete`, `role.assign/unassign` target Role |
+| Group | `group.list`, `group.create` target Organization; `group.metadata.read/update`, `group.member.add/remove`, `group.role.assign/unassign`, `group.delete` target Group |
 | UserAuth | `user.authentication.read`, `user.authentication.update` target UserAuthentication |
 | Organization | `organization.settings.read`, `organization.settings.update`, `organization.delete` target Organization |
 | OrganizationMember | `member.list`, `member.invite` target Organization; `member.metadata.read`, `member.remove`, `member.role.assign`, `member.role.unassign` target Member |
@@ -83,7 +85,7 @@ Organization-owned Core resources expose organization references and ancestry.
 Member/Session reference user; ProviderModel references provider and enabled state;
 Model exposes enabled state. User has Role, Group, and Organization parents; Group
 has Role parents. Neither Role nor Group can parent another Group. Role/Group
-are reference types only; runtime entity builders supply verified-active memberships.
+are domain entities owning their schema fragments; runtime entity builders supply verified-active memberships.
 Schema validation does not establish tenant isolation or authentic relationships.
 
 Configuration/value objects and tokens are not resources. Domains without Core

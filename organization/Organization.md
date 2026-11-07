@@ -25,7 +25,7 @@ Support multiple organizations. First-deployment bootstrap provisions an initial
 
 Organizations and memberships omit generic creation/update timestamps. Default membership selection uses the lowest organization ID among eligible active organizations. Signin requires owner/admin membership.
 
-`organization_members` entries with role `owner` are the sole ownership record. Organizations have no separate creator field or creator history. Membership foreign keys cascade on user or organization deletion.
+Membership assignments to the protected Owner role record identify ownership; role names do not establish authority. Organizations have no separate creator field or creator history. Membership foreign keys cascade on user or organization deletion.
 
 ## Permission design
 

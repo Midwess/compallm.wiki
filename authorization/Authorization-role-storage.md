@@ -5,10 +5,9 @@
 ## Contract and scope
 
 Organization-scoped role/group storage and direct/group assignments are accepted.
-Migration definitions are supplied without execution. Runtime grants, publication,
-session invalidation, and token revalidation remain planned. Built-in-role
-representation and replacement of `organization_members.role` remain separate work;
-new assignment rows do not bypass the existing authorization path.
+Migration definitions are supplied without execution. Runtime Cedar enforcement, publication, session invalidation, and token revalidation
+remain planned. Membership assignments use the join tables exclusively; the single
+organization_members.role column and its enum are removed by a new migration.
 
 Roles retain canonical Cedar source and edit revision as defined in
 [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring#role-persistence).
@@ -57,3 +56,51 @@ reverse indexes, then group members and their sessions within the same organizat
 
 Schema checks verify constraints, index order, migration registration, and reverse
 ordering using mock connections. Real migration execution requires explicit authorization.
+
+## Role and group integration
+
+Core `Role` owns organization/id, name, description, canonical Cedar source,
+positive revision, and optional builtin_key. `Group` owns organization/id,
+name/description/revision and assigned `Vec<Role>`. `OrganizationMember` exposes
+`roles: Vec<Role>` for direct assignments and `groups: Vec<Group>` for inherited
+roles. Never flatten inherited roles into the direct collection. Effective-role
+iteration combines both for snapshot building and compatibility display.
+
+Owner/Admin/Member are protected rows identified by immutable builtin_key values
+owner/admin/member, not an enum or editable display name. Reserve role IDs 1/2/3
+within each organization for those default rows. New organizations insert those
+rows with the organization; signup assigns the stored Owner record. The migration
+creates defaults for existing organizations and copies every legacy enum assignment
+into organization_member_roles before dropping the old column/type. Key/ID/name
+collisions fail instead of overwriting data. Full built-in Cedar grants remain
+undecided; initial source is an empty policy set and confers no Cedar authority.
+
+A unique index on (organization_id, builtin_key) prevents duplicate built-ins.
+Database guards reject protected-role edits/deletion while allowing deletion through
+organization cascade; custom roles cannot be promoted by changing builtin_key.
+Custom role names such as Owner do not acquire privilege. A downgrade refuses
+memberships that cannot be represented by exactly one direct protected built-in
+assignment, and refuses group membership rather than discarding authority. No
+migration execution is included in this work.
+
+Membership hydration uses a scoped member/organization read and set-based queries
+for direct roles, groups, and all group role assignments. Every relation query
+includes organization_id; group count must not produce N+1 queries. Signin's
+existing owner/admin eligibility uses protected role keys from direct or inherited
+assignments. Account switching remains available to other active memberships.
+
+Use TryFrom for checked Cedar conversion: Role and Group become typed entities;
+OrganizationMember becomes the User/Member/Organization/Role/Group entity slice.
+Reject nonpositive/out-of-range identifiers, cross-organization relationships,
+conflicting role identities, and invalid revisions. Parse accepted Role source
+through Cedar's fallible APIs, never through SystemPolicy's static parser.
+SystemPolicy implementations for Role and Group live beside their structs;
+User retains references, without duplicate type declarations. These conversions do
+not establish a trusted actor or authorize a database mutation.
+
+The existing organizationRole token/API field remains a compatibility string
+selected from protected builtin keys (owner/admin/member), or custom when none is
+assigned. It never contains a role name or Cedar source. Existing JWTs carrying a
+builtin string remain readable. Role/group details are not placed in JWTs; the
+bounded permission snapshot and immediate freshness mechanism remain separate work.
+Do not use this compatibility field to authorize custom-role operations.

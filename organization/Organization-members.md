@@ -4,7 +4,10 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Organization](https://github.com/Midwess/compallm/wiki/Organization) → Membership administration
 
-Membership records associate users with an organization and a role. Owner membership is the ownership record. Administration operations are planned; their authorization and persistence contracts remain unresolved.
+Membership records associate users with an organization, direct roles, and groups.
+Role/group assignment relations and protected built-in identities follow
+[role storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage).
+Owner assignments identify ownership; custom role names do not. Administration operations are planned; their authorization and persistence contracts remain unresolved.
 
 Member queries operate within the current organization. Membership creation times and presence activity are not recorded; do not infer joined dates or last-seen activity from IDs.
 
