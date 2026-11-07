@@ -72,8 +72,10 @@ within each organization for those default rows. New organizations insert those
 rows with the organization; signup assigns the stored Owner record. The migration
 creates defaults for existing organizations and copies every legacy enum assignment
 into organization_member_roles before dropping the old column/type. Key/ID/name
-collisions fail instead of overwriting data. Full built-in Cedar grants remain
-undecided; initial source is an empty policy set and confers no Cedar authority.
+collisions fail instead of overwriting data. Owner source grants the explicit current organization-scoped action catalog,
+including role/group administration, bounded to its organization. Personal-account
+and session operations are excluded. Admin/Member retain empty Cedar source until
+their grant matrix is accepted; existing signin compatibility is preserved.
 
 A unique index on (organization_id, builtin_key) prevents duplicate built-ins.
 Database guards reject protected-role edits/deletion while allowing deletion through
@@ -104,3 +106,26 @@ assigned. It never contains a role name or Cedar source. Existing JWTs carrying 
 builtin string remain readable. Role/group details are not placed in JWTs; the
 bounded permission snapshot and immediate freshness mechanism remain separate work.
 Do not use this compatibility field to authorize custom-role operations.
+
+## Enforced role operations
+
+Core role listing/reading/creation/update load current membership and evaluate Cedar
+against actual resources before persistence. Complete role reads require metadata
+and policy-read authority. Policy creation/replacement additionally requires a
+protected Owner until delegation ceilings are defined; metadata-only delegation
+still follows explicit Cedar grants. Protected built-ins cannot be changed.
+Custom inputs cannot set builtin_key or use reserved IDs 1/2/3. Creation accepts a
+positive application-allocated role ID greater than 3 so exact source can reference
+that identity; collision fails. No source is silently rebound or reformatted.
+
+Custom source must parse, validate strictly, scope every principal to its owning
+Role and every resource to its own Organization (optionally type-constrained), and
+use explicit registered organization operations. Unscoped or personal-account
+policies are rejected. This publication subset preserves conditions verbatim while
+preventing tenant/role widening; richer forms require a reviewed publication contract.
+Malformed source, evaluation errors, or revision conflict fail without side effects.
+
+Accepted source changes and affected direct/group members' session increments commit
+in one short transaction. At the u32 ceiling revoke the session instead of wrapping.
+Plan/validate outside the write transaction. Middleware freshness/revalidation remains
+separate and is not supplied merely by recording these increments.
