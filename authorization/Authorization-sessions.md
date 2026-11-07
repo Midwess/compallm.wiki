@@ -23,8 +23,9 @@ permission snapshot derived from accepted Cedar policy source and current direct
 and group-assigned roles. Policy-write APIs accept source built and edited in the
 frontend; [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring)
 defines independent server validation before persistence or snapshot issuance. The
-snapshot format, size budget, custom-role matrix, and resource restrictions must
-be published before implementing issuance. Never silently truncate grants. Refresh
+[snapshot format](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot)
+defines compact Cedar scripts and principal relationships. Size budgets and
+publication/resource restrictions remain required before implementing issuance. Never silently truncate grants. Refresh
 tokens convey renewal authority, not an application permission snapshot.
 
 Increment with a checked atomic update. Normal refresh never increments, resets,
