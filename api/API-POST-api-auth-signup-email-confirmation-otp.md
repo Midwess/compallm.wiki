@@ -26,9 +26,9 @@ Encrypted email OTP challenge returned by the code request. Requires the email-O
 
 ```json
 {
-  "description": "Encrypted email OTP challenge returned by the code request. Requires the email-OTP token variant; user access and refresh tokens are rejected. Supply it as Authorization: Bearer <challenge>.",
+  "type": "http",
   "scheme": "bearer",
-  "type": "http"
+  "description": "Encrypted email OTP challenge returned by the code request. Requires the email-OTP token variant; user access and refresh tokens are rejected. Supply it as Authorization: Bearer <challenge>."
 }
 ```
 - `{"emailOtpCookie":[]}`
@@ -37,10 +37,10 @@ HttpOnly OTP access cookie from the email code request. Nonsecure local developm
 
 ```json
 {
-  "description": "HttpOnly OTP access cookie from the email code request. Nonsecure local development uses compallm-access. This token can confirm OTP but cannot authorize normal user APIs.",
+  "type": "apiKey",
   "in": "cookie",
   "name": "__Host-access",
-  "type": "apiKey"
+  "description": "HttpOnly OTP access cookie from the email code request. Nonsecure local development uses compallm-access. This token can confirm OTP but cannot authorize normal user APIs."
 }
 ```
 
@@ -54,9 +54,9 @@ HttpOnly OTP access cookie from the email code request. Nonsecure local developm
 
 ```json
 {
-  "description": "Required for cookie delivery; must match the configured browser origin",
-  "in": "header",
   "name": "Origin",
+  "in": "header",
+  "description": "Required for cookie delivery; must match the configured browser origin",
   "required": false,
   "schema": {
     "type": [
@@ -85,30 +85,32 @@ Email challenge and code used to confirm signup.
 
 ```json
 {
-  "additionalProperties": false,
+  "type": "object",
   "description": "Email challenge and code used to confirm signup.",
+  "required": [
+    "code"
+  ],
   "properties": {
     "code": {
+      "type": "string",
       "description": "Six ASCII digits received by email; surrounding whitespace is trimmed. Submit before expiry.",
       "example": "123456",
       "maxLength": 6,
       "minLength": 6,
-      "pattern": "^[0-9]{6}$",
-      "type": "string"
+      "pattern": "^[0-9]*$",
+      "x-compallm-trim": true
     },
     "delivery": {
+      "type": "string",
       "description": "How each signup/signin step delivers access credentials. Never stored in JWT claims.",
       "enum": [
         "cookie",
         "token"
-      ],
-      "type": "string"
+      ]
     }
   },
-  "required": [
-    "code"
-  ],
-  "type": "object"
+  "additionalProperties": false,
+  "x-compallm-input": true
 }
 ```
 
@@ -159,102 +161,102 @@ Both delivery modes return validity metadata; only token delivery includes crede
 
 ```json
 {
+  "type": "object",
   "description": "Both delivery modes return validity metadata; only token delivery includes credentials.",
-  "properties": {
-    "accessLifetime": {
-      "description": "Public timing metadata; contains no token claims or credentials.",
-      "properties": {
-        "expiresAt": {
-          "description": "Token expiry time, Unix seconds.",
-          "format": "int64",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "expiresInSeconds": {
-          "description": "Remaining whole seconds when the response is prepared. Zero means expired.",
-          "format": "int64",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "issuedAt": {
-          "description": "Token issuance time, Unix seconds.",
-          "format": "int64",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "throttleSeconds": {
-          "default": 0,
-          "description": "Minimum client wait before requesting another token, in seconds.\nOTP responses return 30; access and refresh tokens return 0. Independent of expiry.",
-          "format": "int64",
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "issuedAt",
-        "expiresAt",
-        "expiresInSeconds",
-        "throttleSeconds"
-      ],
-      "type": "object"
-    },
-    "accessToken": {
-      "description": "Access JWT, present only when delivery is token.",
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "refreshLifetime": {
-      "description": "Public timing metadata; contains no token claims or credentials.",
-      "properties": {
-        "expiresAt": {
-          "description": "Token expiry time, Unix seconds.",
-          "format": "int64",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "expiresInSeconds": {
-          "description": "Remaining whole seconds when the response is prepared. Zero means expired.",
-          "format": "int64",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "issuedAt": {
-          "description": "Token issuance time, Unix seconds.",
-          "format": "int64",
-          "minimum": 0,
-          "type": "integer"
-        },
-        "throttleSeconds": {
-          "default": 0,
-          "description": "Minimum client wait before requesting another token, in seconds.\nOTP responses return 30; access and refresh tokens return 0. Independent of expiry.",
-          "format": "int64",
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "issuedAt",
-        "expiresAt",
-        "expiresInSeconds",
-        "throttleSeconds"
-      ],
-      "type": "object"
-    },
-    "refreshToken": {
-      "description": "Refresh JWT, present only when delivery is token.",
-      "type": [
-        "string",
-        "null"
-      ]
-    }
-  },
   "required": [
     "accessLifetime",
     "refreshLifetime"
   ],
-  "type": "object"
+  "properties": {
+    "accessLifetime": {
+      "type": "object",
+      "description": "Public timing metadata; contains no token claims or credentials.",
+      "required": [
+        "issuedAt",
+        "expiresAt",
+        "expiresInSeconds",
+        "throttleSeconds"
+      ],
+      "properties": {
+        "expiresAt": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Token expiry time, Unix seconds.",
+          "minimum": 0
+        },
+        "expiresInSeconds": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Remaining whole seconds when the response is prepared. Zero means expired.",
+          "minimum": 0
+        },
+        "issuedAt": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Token issuance time, Unix seconds.",
+          "minimum": 0
+        },
+        "throttleSeconds": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Minimum client wait before requesting another token, in seconds.\nOTP responses return 30; access and refresh tokens return 0. Independent of expiry.",
+          "default": 0,
+          "minimum": 0
+        }
+      }
+    },
+    "accessToken": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Access JWT, present only when delivery is token."
+    },
+    "refreshLifetime": {
+      "type": "object",
+      "description": "Public timing metadata; contains no token claims or credentials.",
+      "required": [
+        "issuedAt",
+        "expiresAt",
+        "expiresInSeconds",
+        "throttleSeconds"
+      ],
+      "properties": {
+        "expiresAt": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Token expiry time, Unix seconds.",
+          "minimum": 0
+        },
+        "expiresInSeconds": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Remaining whole seconds when the response is prepared. Zero means expired.",
+          "minimum": 0
+        },
+        "issuedAt": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Token issuance time, Unix seconds.",
+          "minimum": 0
+        },
+        "throttleSeconds": {
+          "type": "integer",
+          "format": "int64",
+          "description": "Minimum client wait before requesting another token, in seconds.\nOTP responses return 30; access and refresh tokens return 0. Independent of expiry.",
+          "default": 0,
+          "minimum": 0
+        }
+      }
+    },
+    "refreshToken": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Refresh JWT, present only when delivery is token."
+    }
+  }
 }
 ```
 
@@ -275,16 +277,16 @@ Content type: `application/json`.
 
 ```json
 {
-  "properties": {
-    "message": {
-      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering.",
-      "type": "string"
-    }
-  },
+  "type": "object",
   "required": [
     "message"
   ],
-  "type": "object"
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
 }
 ```
 
@@ -313,16 +315,16 @@ Content type: `application/json`.
 
 ```json
 {
-  "properties": {
-    "message": {
-      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering.",
-      "type": "string"
-    }
-  },
+  "type": "object",
   "required": [
     "message"
   ],
-  "type": "object"
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
 }
 ```
 
@@ -351,16 +353,16 @@ Content type: `application/json`.
 
 ```json
 {
-  "properties": {
-    "message": {
-      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering.",
-      "type": "string"
-    }
-  },
+  "type": "object",
   "required": [
     "message"
   ],
-  "type": "object"
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
 }
 ```
 
@@ -389,16 +391,16 @@ Content type: `application/json`.
 
 ```json
 {
-  "properties": {
-    "message": {
-      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering.",
-      "type": "string"
-    }
-  },
+  "type": "object",
   "required": [
     "message"
   ],
-  "type": "object"
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
 }
 ```
 
@@ -411,6 +413,36 @@ Example (synthetic values):
   "message": "Email is already registered. <a href=\"/login\">Sign in instead.</a>"
 }
 ```
+
+### 422
+
+Encoded authentication credential exceeds the supported size limit
+
+Content type: `application/json`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| message | string | true | Human-readable explanation; may include safe inline HTML and links. Clients preserve message wording and sanitize markup before rendering. |
+
+<details>
+<summary>JSON schema</summary>
+
+```json
+{
+  "type": "object",
+  "required": [
+    "message"
+  ],
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
+}
+```
+
+</details>
 
 ### 500
 
@@ -427,16 +459,16 @@ Content type: `application/json`.
 
 ```json
 {
-  "properties": {
-    "message": {
-      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering.",
-      "type": "string"
-    }
-  },
+  "type": "object",
   "required": [
     "message"
   ],
-  "type": "object"
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
 }
 ```
 

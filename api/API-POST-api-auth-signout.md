@@ -22,8 +22,8 @@ Satisfy one of these alternatives (schemes within one alternative are all requir
 
 ```json
 {
-  "scheme": "bearer",
-  "type": "http"
+  "type": "http",
+  "scheme": "bearer"
 }
 ```
 - `{"accessCookie":[]}`
@@ -32,10 +32,10 @@ HttpOnly access cookie; nonsecure local development uses compallm-access. Automa
 
 ```json
 {
-  "description": "HttpOnly access cookie; nonsecure local development uses compallm-access. Automatic renewal additionally requires the configured refresh cookie.",
+  "type": "apiKey",
   "in": "cookie",
   "name": "__Host-access",
-  "type": "apiKey"
+  "description": "HttpOnly access cookie; nonsecure local development uses compallm-access. Automatic renewal additionally requires the configured refresh cookie."
 }
 ```
 
@@ -68,16 +68,16 @@ Content type: `application/json`.
 
 ```json
 {
-  "properties": {
-    "message": {
-      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering.",
-      "type": "string"
-    }
-  },
+  "type": "object",
   "required": [
     "message"
   ],
-  "type": "object"
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
 }
 ```
 
@@ -98,16 +98,46 @@ Content type: `application/json`.
 
 ```json
 {
-  "properties": {
-    "message": {
-      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering.",
-      "type": "string"
-    }
-  },
+  "type": "object",
   "required": [
     "message"
   ],
-  "type": "object"
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
+}
+```
+
+</details>
+
+### 422
+
+Encoded authentication credential exceeds the supported size limit
+
+Content type: `application/json`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| message | string | true | Human-readable explanation; may include safe inline HTML and links. Clients preserve message wording and sanitize markup before rendering. |
+
+<details>
+<summary>JSON schema</summary>
+
+```json
+{
+  "type": "object",
+  "required": [
+    "message"
+  ],
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
 }
 ```
 
@@ -128,16 +158,16 @@ Content type: `application/json`.
 
 ```json
 {
-  "properties": {
-    "message": {
-      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering.",
-      "type": "string"
-    }
-  },
+  "type": "object",
   "required": [
     "message"
   ],
-  "type": "object"
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
 }
 ```
 

@@ -1,134 +1,67 @@
 # Versioned authorization sessions
 
-[Home](https://github.com/Midwess/compallm/wiki/Home) → [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization) → Versioned sessions
+[Home](https://github.com/Midwess/compallm/wiki/Home) → [Authorization](https://github.com/Midwess/compallm/wiki/Authorization) → Versioned sessions
 
-## Contract and status
+## Contract and implementation
 
-This is the accepted target contract for session-version freshness and automatic
-permission revalidation. Session version storage and Rust/JWT field wiring are
-implemented; explicit invalidation and coherent snapshot preparation are available.
-Automatic invalidation triggers and request freshness enforcement remain planned. The permission matrix, machine
-credential protocol, and audit-retention rules belong to their implementation tasks.
+Accepted architecture: one authoritative session-version lookup per protected
+request and automatic revalidation when permissions change. Version storage,
+explicit AuthService invalidation, and coherent snapshot preparation are implemented.
+Automatic invalidation callers, snapshot-bearing issuance, and request freshness
+enforcement remain planned. Current runtime behavior is documented in
+[browser sessions](https://github.com/Midwess/compallm/wiki/Login-session).
 
 ## Stored and signed state
 
-`Session.authorization_version` is Rust `u32`, starts at 1, and appears within the
-Session already embedded by access and refresh JWTs. It is not duplicated as an
-independent token claim. PostgreSQL stores `user_sessions.authorization_version`
-as BIGINT with a non-null default of 1 and a check from 1 through 4,294,967,295;
-PostgreSQL signed INTEGER cannot represent all u32 values. Persistence uses checked
-`From`/`TryFrom` conversions. No generic timestamps are introduced.
+Session owns session/user/organization IDs, revocation, and authorization_version:
+Rust u32, initially 1. Both JWT types embed Session; never duplicate its version as
+a separate claim. PostgreSQL uses BIGINT constrained to 1..4294967295, preserving
+the full u32 range. Checked persistence conversions reject invalid storage values.
+No generic timestamps or role/group revision counters are added.
 
-The required serialized version has no legacy default: credentials missing it must
-sign in again at this field rollout. A stale refresh version remains renewable:
-identity matching excludes the version, and renewal copies the current database
-value. Session creation persists its supplied version (new sessions start at 1);
-ordinary updates never write it back and cannot rewind a concurrent invalidation.
-PostgreSQL-to-Rust mapping checks representability and rejects zero to match storage.
-AuthService::invalidate_permissions(organization_id, user_ids) increments the
-versions of all non-revoked sessions for the supplied users in that organization.
-One set-based UPDATE adds 1 to the stored value and returns the affected-session
-count; duplicate user IDs do not increment a session twice. Empty input returns 0.
-It uses the current scoped connection and joins a caller-owned transaction without
-starting one. The future role/group service resolves affected users and calls this
-method alongside its authority writes. No role service or automatic invalidation
-trigger is implemented. It does not revoke sessions, rebuild snapshots, or issue
-tokens. Storage errors propagate. No application overflow check or retirement
-workflow is added; PostgreSQL retains the existing range constraint. Request
-freshness enforcement remains planned.
+Identity matching excludes version and display name. Refresh with an older version
+can renew against current active storage; renewal copies the stored version without
+incrementing or resetting it. Ordinary session updates never write a loaded version
+back over concurrent invalidation. An access version ahead of storage is invalid.
+Credentials missing the required version currently require signin again; do not
+silently default legacy claims to 1. A future compatible rollout needs its own contract.
 
-Session ID, user ID, and organization ID establish identity. Revocation remains
-separate from version mismatch. The access token also carries a signed, bounded
-permission snapshot derived from accepted Cedar policy source and current direct
-and group-assigned roles. Policy-write APIs accept source built and edited in the
-frontend; [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring)
-defines independent server validation before persistence or snapshot issuance. The
-[snapshot format](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot)
-defines compact Cedar scripts and principal relationships. Size budgets and
-publication/resource restrictions remain required before implementing issuance. Never silently truncate grants. Refresh
-tokens convey renewal authority, not an application permission snapshot.
+Access claims will contain a bounded snapshot derived from accepted Cedar and
+current assignments. Refresh claims carry renewal authority only. Plain source,
+construction bounds, and exact wire-size preflight are defined in
+[policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot).
+Never truncate authority or stamp old grants with a newer version.
 
-Increment atomically on authority changes. Normal refresh never increments, resets,
-or rewinds the version. No application overflow check or automatic session-retirement
-workflow is added; the existing database range constraint remains. An access version ahead of the authoritative row is invalid;
-do not renew against an older replica or reset the stored value.
+## Explicit invalidation and coherent construction
 
-## Fast path
+AuthService::invalidate_permissions(organization_id, user_ids) atomically increments
+all matching non-revoked session versions with one set-based UPDATE. Return the
+affected count; duplicate users increment once and empty input returns 0. It joins
+the current scoped connection/transaction without starting one. Errors propagate.
+No application overflow check or automatic retirement workflow is added; the
+existing database range constraint remains.
 
-After signature/type verification, match session ID, user ID, and organization ID
-in one indexed primary-database read. Project only version and revocation/active
-state. No display-name join, role traversal, write, lock, or explicit transaction
-belongs in this successful read path. Missing or revoked sessions fail closed.
-A database failure returns a retriable server error and never proceeds using a
-JWT alone. Credential-clearing behavior for temporary failures must be reconciled
-with the existing cookie contract before integration.
+Future role/group services resolve affected users and commit authority changes and
+invalidation together. Individual assignments affect every active session of that
+member; shared roles/groups affect every directly or indirectly assigned member.
+Account/organization disablement and membership removal revoke or invalidate their
+sessions atomically. New sessions must not escape a concurrent disable/removal.
+Organization switching must invalidate the previous scope. These callers remain
+unimplemented; the helper alone does not guarantee system-wide invalidation.
 
-Matching unexpired access claims proceed to local Cedar checks using the signed
-snapshot and the real resource organization. Resource data needed for the business
-operation is not eliminated by this lookup. Reuse the trusted context within the
-request so nested services do not repeat freshness queries. Internal and worker
-entry points establish an equivalent server-verified context; accepting an
-arbitrary actor struct must not bypass checks.
+Plan affected sets and validate outside write transactions. Group dependent writes
+in the shortest transaction preserving correctness, with scoped constraints and
+conditional operations guarding concurrent changes. Never hold it across HTTP,
+email, Cedar processing, or signing. Prevent uncoordinated database grant writes.
 
-## Revalidation and token transport
-
-On permission-version mismatch, rebuild current user, organization, membership,
-custom-role, group, and grant authority. Reject disabled or removed principals;
-never just replace the version field on old claims. The original business action
-runs at most once and only after evaluating the rebuilt snapshot.
-
-Cookie mode uses the valid refresh cookie and existing Origin/same-origin checks
-to renew within the server request, set permitted replacement cookies, and return
-the original endpoint response. The user does not request a new login/session or
-make a separate browser refresh call. Concurrent request handling must prevent
-unbounded rebuild storms; any shared/coalesced result must be keyed to the full
-session scope and checked version, respect token lifetimes, and avoid sharing
-credentials across delivery modes. Do not cache a freshness result across requests.
-
-A valid unexpired bearer access token may receive updated permission claims at its
-original expiry, without extending lifetime or minting refresh credentials. New
-lifetimes require valid refresh authority through the token-delivery contract.
-Explicit Bearer credentials never fall back to browser cookies. Specify replacement
-token transport and lifetime metadata in Rust/OpenAPI before implementing this
-path; clients consume the shared contract. Expired access tokens cannot authorize
-normal operations. Forged, ambiguous, wrong-variant, or wrong-scope credentials
-cannot trigger renewal.
-
-A refresh token with an older embedded permission version may renew after current
-session validation. Its mismatch is not evidence of replay or session revocation.
-The existing reusable-refresh lifecycle remains distinct from this permission
-version. Refresh-token rotation or sender-constraining requires its own accepted
-contract; it must not be inferred from the version mechanism.
-
-Legacy access tokens lacking a permission version or snapshot must not be treated
-as matching version 1. Define a rollout that renews eligible legacy cookie sessions
-with valid refresh authority and denies unsupported legacy access. Changing the
-session schema does not authorize migration execution during documentation or
-ordinary verification.
-
-## Atomic invalidation and coherent snapshots
-
-Changes to an individual assignment invalidate every active session for that
-membership. Changes to a custom role or group invalidate sessions for all directly
-or transitively affected members according to the accepted group model. Account
-or organization disablement and membership removal must update/revoke the affected
-sessions atomically with the authority change. Restrict creation of new sessions
-concurrently with disable/removal so they cannot escape invalidation. Organization
-switching changes scope and increments that session's version together.
-
-Plan the affected set and validation outside write transactions; PostgreSQL must
-still guard concurrent membership/assignment changes through set-based conditional
-writes, constraints, and dependency ordering. Group dependent writes in the shortest
-transaction preserving correctness. Never hold it across HTTP, email, Cedar work,
-or token signing. Database permissions must prevent uncoordinated grant mutations.
-
-Build coherent existing-session authority using the single primary PostgreSQL
-statement defined in [policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot).
-It reads session version, active identity/membership, and all assignments from one
-MVCC snapshot. Do Cedar work and token-size preflight after the read. Reject caller
-transactions for preparation; do not issue from uncommitted or older transaction
-views. Later commits can stale the complete bundle; never replace only its version.
-New-session issuance and deployment-wide policy activation remain separate work.
+For an existing session, one primary PostgreSQL statement reads the active session,
+user, organization, membership, and all role/group assignments from a single MVCC
+snapshot. Return current Session and PolicySnapshot together. Reject enclosing
+transactions so preparation cannot expose uncommitted or older transaction views.
+Cedar construction and size preflight follow the read without a transaction or lock.
+A later commit can stale the complete pair; never replace only its version.
+New-session issuance and compatible policy activation across instances remain
+separate work.
 
 ```mermaid
 sequenceDiagram
@@ -149,24 +82,44 @@ sequenceDiagram
     Note over Core,Request: No old grants are stamped with a newer version
 ```
 
-## Performance and acceptance
+## Protected requests and renewal
 
-Use pooled connections and a primary-key lookup; add indexes only for demonstrated
-invalidation/query patterns. No distributed Cedar server, shared freshness cache,
-or read-replica staleness is required. Keep compiled policies reusable, bound
-snapshot size, and aggregate checks for lists rather than making a remote call
-per result. If resource relationships are read from current storage, preserve
-organization scope and account for their read cost.
+After signature/type verification, one primary lookup matches session, user, and
+organization, projecting only version and active/revocation state. No display-name
+join, role traversal, lock, write, transaction, read replica, or cross-request
+freshness cache belongs in this fast path. Missing/revoked/foreign state fails
+closed; database failure is retriable and never permits JWT-only fallback.
+Temporary-failure cookie clearing must be reconciled with current behavior before
+middleware integration.
 
-Measure p50/p95/p99 authentication-plus-authorization overhead, throughput, query
-count, token bytes, cold/hot policy evaluation, permission-change fan-out, concurrent
-revalidation bursts, and error behavior. Agree on numeric budgets before final
-benchmark acceptance; no library benchmark proves application performance.
+Matching unexpired access uses its signed snapshot and real resource scope for
+local Cedar evaluation. Reuse trusted context within the request and parsed policies
+by complete content/schema. Internal workers need equivalent verified identity.
 
-Acceptance includes matching-version requests with exactly one freshness read;
-role/group revocation affecting the next lookup after commit across application
-instances; missing/revoked/disabled/foreign identities denied; no stale-snapshot
-stamping under concurrent changes; bearer expiry preserved;
-cookie renewal without a separate browser refresh; and no duplicate business side
-effects. Authorization checked before a later commit does not cancel work already
-in progress. Recheck authority immediately before sensitive deferred external work.
+Mismatch rebuilds current authority before executing the original mutation at most
+once. Disabled/removed identities cannot renew. Cookie mode uses a valid refresh
+cookie and existing Origin/same-origin protections inside the original request,
+then sets replacement cookies without browser refresh calls or interactive login.
+
+An unexpired stale bearer access token can receive changed claims only at its
+original expiry; lifetime extension requires valid refresh authority. Explicit
+Bearer never falls back to cookies. Forged, ambiguous, wrong-variant, wrong-scope,
+or expired access cannot initiate this bearer path. A stale refresh version is not
+revocation or replay evidence; reusable refresh and rotation remain separate rules.
+Define generated replacement/lifetime contracts before integrating transport.
+
+Bound concurrent rebuilds/retries by complete session scope and version, preserve
+lifetimes and delivery mode, and never replay a business mutation. A change committed
+before freshness lookup must affect that request. Already-authorized work can
+finish; sensitive deferred external effects reauthorize before dispatch.
+
+## Verification
+
+Measure p50/p95/p99 overhead, throughput, query count, actual token bytes, cold/hot
+Cedar checks, invalidation fan-out, rebuild bursts, and error behavior. Numeric
+latency/throughput targets remain to be agreed; library benchmarks are insufficient.
+
+Verify one freshness read on matching requests, cross-instance invalidation,
+organization isolation, coherent version/grant pairing, revocation/disable/removal,
+bearer expiry preservation, automatic cookie renewal, and at-most-once effects.
+Do not execute migrations during ordinary verification.

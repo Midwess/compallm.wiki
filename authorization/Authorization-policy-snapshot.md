@@ -11,7 +11,7 @@ this method does not authenticate arbitrary IDs or sign/deliver credentials.
 
 The repository reads active session, user, organization, membership, direct roles,
 and group roles in one PostgreSQL statement on the primary. Its single MVCC
-statement snapshot binds grants to the returned session version, even when another
+[statement snapshot](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED) binds grants to the returned session version, even when another
 transaction commits during loading. Missing/revoked/disabled/foreign state fails.
 An input version ahead of storage fails; an older input version can rebuild.
 Construction, strict validation, and size preflight run after the read, without
@@ -104,14 +104,17 @@ truncation. Application construction ceilings are 256 effective roles, 256 group
 Check counts/source before Cedar parsing and JSON size after compaction.
 
 The final signed token limit is 3,800 bytes for cookie and bearer modes alike.
-Encode/decode reject larger credentials. Preflight signs the exact proposed access
+Encode/decode reject larger credentials with a typed size error; API delivery
+returns 422 without credential material. Preflight signs the exact proposed access
 claim shape (existing user claims plus policy_snapshot) and measures the assembled
 JWT, including JSON escaping, base64url, JWT envelope and signature. It discards the
 candidate token; current issuance does not yet embed snapshots. The actual serialized
 Set-Cookie value must also fit 4,096 bytes. This leaves room for current cookie names
 and attributes; it does not promise compatibility with every proxy or other cookies.
 
-The current plain Owner/Admin snapshots may exceed the token budget. Reject them
+For the test session (organization 84, one default role, Unicode/quoted name),
+assembled JWT sizes are Owner 4,323, Admin 4,597, and Member 1,160 bytes.
+The plain Owner/Admin snapshots exceed the token budget. Reject them
 explicitly; never remove a forbid/grant, silently fall back, or claim issuance is ready.
 Tests measure defaults and boundary cases. Infrastructure deployment must verify its
 smallest request/response header limit, including both authentication cookies.
