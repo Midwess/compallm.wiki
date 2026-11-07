@@ -8,7 +8,8 @@ Accepted architecture: one authoritative session-version lookup per protected
 request and automatic revalidation when permissions change. Version storage,
 explicit AuthService invalidation, and coherent snapshot preparation are implemented.
 Snapshot-bearing access issuance is implemented. Automatic invalidation callers
-and request freshness enforcement remain planned. Current runtime behavior is documented in
+remain planned; middleware session validation and automatic stale-token renewal
+are implemented. Cedar action/resource enforcement remains separate. Current runtime behavior is documented in
 [browser sessions](https://github.com/Midwess/compallm/wiki/Login-session).
 
 ## Stored and signed state
@@ -92,8 +93,11 @@ organization, projecting only version and active/revocation state. No display-na
 join, role traversal, lock, write, transaction, read replica, or cross-request
 freshness cache belongs in this fast path. Missing/revoked/foreign state fails
 closed; database failure is retriable and never permits JWT-only fallback.
-Temporary-failure cookie clearing must be reconciled with current behavior before
-middleware integration.
+AuthService::validate_access checks expiry and the current non-revoked session
+version with one scoped primary query. Equal means reuse the signed snapshot;
+ahead-of-storage, missing or revoked means reject. Middleware runs this only for
+UserAccessToken, never to elevate refresh/OTP variants. No cross-request cache.
+Session/authority database failures return 503 and preserve browser cookies.
 
 Matching unexpired access uses its signed snapshot and real resource scope for
 local Cedar evaluation. Reuse trusted context within the request and parsed policies
@@ -109,7 +113,17 @@ original expiry; lifetime extension requires valid refresh authority. Explicit
 Bearer never falls back to cookies. Forged, ambiguous, wrong-variant, wrong-scope,
 or expired access cannot initiate this bearer path. A stale refresh version is not
 revocation or replay evidence; reusable refresh and rotation remain separate rules.
-Define generated replacement/lifetime contracts before integrating transport.
+Bearer revalidation returns only replacement access claims: middleware sends
+X-Compallm-Access-Token and X-Compallm-Access-Token-Expires-At on the original
+response, with no refresh credential or cookies. Preserve original inner and signed
+envelope expiry. Clients replace their bearer value for later requests. Cookie
+renewal requires a refresh credential matching the stale access session and trusted
+Origin (or safe GET/HEAD with Sec-Fetch-Site same-origin). Missing/foreign/invalid
+refresh fails before the handler. Explicit handler cookie replacements take priority.
+Fresh cookie access does not require refresh authority. Forged/legacy/malformed
+access cannot trigger renewal; ordinary missing/expired cookie access follows the
+existing refresh path. One stale request performs one rebuild, without retries or
+replaying the handler; shared storm-coalescing remains future performance work.
 
 Bound concurrent rebuilds/retries by complete session scope and version, preserve
 lifetimes and delivery mode, and never replay a business mutation. A change committed

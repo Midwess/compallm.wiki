@@ -6,7 +6,8 @@
 
 Accepted architecture: embedded Cedar, custom roles and groups, signed access-token
 permission snapshots, and an authoritative session-version check. Implement this
-foundation end to end before expanding other features. Implementation is planned;
+foundation end to end before expanding other features. Session validation and
+automatic stale-claim renewal are implemented; Cedar enforcement remains planned;
 existing role guards do not yet provide this behavior. The permission matrix and
 remaining policy gates below must be settled in the first relevant subtask.
 
@@ -40,7 +41,7 @@ schema-validates it, enforces scope and delegation, and persists accepted source
 Cache parsed policy sets by role identity, accepted source content hash, and schema compatibility; load assignments when building a snapshot.
 [Cedar policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring)
 defines bidirectional source editing and validation. [Policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot)
-define a typed compact Cedar bundle; issuance remains separate. Keep it bounded. Session restrictions can narrow grants;
+define the signed compact Cedar bundle. Keep it bounded. Session restrictions can narrow grants;
 merging additional Cedar permits must not expand authority. Deny missing grants,
 foreign-organization resources, invalid policies, and unavailable authorization
 state. Management permissions do not expose provider credentials.
@@ -76,8 +77,8 @@ Expiry still requires normal refresh. Existing browser Origin protections apply.
 Cookie requests renew automatically using a valid refresh cookie, without a
 separate browser refresh request or interactive login. Token-only clients can
 revalidate an unexpired stale access token without extending its original expiry;
-extending lifetime requires a refresh credential. Replacement delivery and legacy
-JWT handling are specified before implementation. A stale permission version on a
+extending lifetime requires a refresh credential. Bearer replacements use X-Compallm-Access-Token and
+X-Compallm-Access-Token-Expires-At response headers; cookie renewals set cookies. A stale permission version on a
 refresh token alone does not revoke its renewal authority.
 
 ## Version and consistency
