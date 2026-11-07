@@ -12,7 +12,7 @@ The pull-driven driver drains encoder work before reading more input. It limits 
 
 Driver limits do not bound all memory: the input can supply a large backing allocation, and codecs must independently bound retained fragments, nesting, metadata, and deferred fields. Arbitrary JSON ordering may require deferral; overflow rejection versus codec-level spooling remains unresolved. Whole conversations, event collections, and large tool arguments must not be accumulated in RAM.
 
-The driver and minimal events are foundation work. OpenAI/Anthropic JSON and SSE codecs, semantic hook composition, concrete replay backends, background workers, and HTTP fallback are not implemented by this scaffold. No protocol-pair compatibility is promised.
+The driver and minimal events are foundation work. Production OpenAI/Anthropic JSON and SSE codecs, semantic hook composition, concrete replay backends, background workers, and HTTP fallback are not implemented by this scaffold. No general protocol-pair compatibility is promised.
 
 ## Processing and replay ownership
 
@@ -27,3 +27,11 @@ Client protocol stays fixed; request encoder and response decoder follow the sel
 The supervisor owns response commitment, status, headers, pooled HTTP clients, credentials, deadlines, retry eligibility, and attempt-local ECS executions. Never silently restart after committing a response. Canceled SEC executions are discarded. Replay does not guarantee exactly-once provider processing or billing.
 
 Required ECS processing completes before forwarding; background effects need bounded workers and completion barriers rather than blocking writes in `poll_next`. Raw-byte hooks cannot assume semantic JSON boundaries. ECS guards must not cross asynchronous waits. Concrete backends, exact capacity limits, eligible failures, attempt limits, and durability remain consumer requirements. The root `router` crate is unchanged.
+
+## Axum forwarding example
+
+`cargo run -p adapter --example axum_forward` runs an isolated loopback server on port 3000. Configure `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`; optional `ANTHROPIC_URL` selects a complete Messages endpoint (HTTPS, or HTTP on loopback for local verification). No application startup or migrations are involved. `POST /translate` accepts JSON with `model` and a nonempty `messages` array; each message has only `role` (`user` or `assistant`) and string `content`. Optional `stream` must be false. Typed target properties supply the target model and 256-token limit. Unknown/duplicate fields, system messages, tools, multimodal content, and streaming model responses are rejected rather than silently dropped.
+
+The handler uses typed target properties, `Body::into_data_stream`, `Text2TextRequestTranslator`, and `reqwest::Body::wrap_stream`. A temporary-file replay implementation caps uploads at 8 MiB. The demonstration decoder buffers at most one 64 KiB JSON value/message, never the complete conversation; larger individual messages are rejected. This is intentionally a bounded-object example, not the fragment-level production codec planned above. A validation pass over the replay file runs before provider dispatch so unsupported input returns a client error without sending a partial provider request. A fresh pass then produces the translated request on demand. Temporary files use private, unique handles with drop cleanup; request/upload and provider timeouts bound work. Admission is capped to eight concurrent handlers.
+
+The server returns the provider's status and response byte stream unchanged, forwarding only content type. It is not an OpenAI-compatible response endpoint and has no fallback, authentication, or production admission policy. Redirects and automatic retries are disabled. Credentials come only from configured server state; errors do not expose provider bodies or secrets. Example support code and tests do not change the library's protocol guarantees.
