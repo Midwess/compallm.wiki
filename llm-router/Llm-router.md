@@ -107,6 +107,8 @@ Model and route persistence exist. Inference, protocol translation, and fallback
 
 The independent `adapter` library exposes request/response translators above its per-attempt streams. `Text2TextRequestTranslator::new(source, decoder_factory, replay_store)` owns source input, a source decoder factory, and replay storage; `forward(target_encoder).await` retains the body and returns a fresh translated byte stream from byte zero. The caller supplies that stream as an HTTP request body; forward does not accept a destination or send HTTP itself. `Text2TextResponseTranslator` creates a fresh client encoder for each provider response. The incremental driver uses pinned input, distinct event contracts, bounded output slices, and a per-poll work budget. No protocol flags, Compallm, ECS, or HTTP dependencies are required. Production codecs and storage backends remain unimplemented. See [stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation) for contracts and fallback ownership. The existing root `router` crate remains unchanged.
 
+The request translator is the sole request entry point; its `RequestAttemptStream` holds the shared driver directly and preserves the one-active-body lease. There is no separate non-retaining request-stream API.
+
 ## Standalone HTTP experiment
 
 The independent `.dev/ai-api` workspace has a minimal Axum entry point planned: cargo run binds 127.0.0.1:3000 and GET / returns plain-text OK. Bind/serve errors propagate. It has no Router, provider, database, or migration integration and establishes no public inference contract.
