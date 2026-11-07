@@ -68,7 +68,6 @@ Identity and organization scope from the current signed access credential.
 | --- | --- | --- | --- |
 | organizationId | integer | true | Organization selected for this session. |
 | organizationName | string | true | Organization name snapshot from the signed session; refreshed when tokens renew. |
-| organizationRole | string | true | Cached membership role from the access JWT, refreshed on renewal. |
 | sessionId | integer | true | Current login session identifier. |
 | userId | integer | true | Authenticated user identifier. |
 
@@ -83,8 +82,7 @@ Identity and organization scope from the current signed access credential.
     "sessionId",
     "userId",
     "organizationId",
-    "organizationName",
-    "organizationRole"
+    "organizationName"
   ],
   "properties": {
     "organizationId": {
@@ -96,11 +94,6 @@ Identity and organization scope from the current signed access credential.
     "organizationName": {
       "type": "string",
       "description": "Organization name snapshot from the signed session; refreshed when tokens renew."
-    },
-    "organizationRole": {
-      "type": "string",
-      "description": "Cached membership role from the access JWT, refreshed on renewal.",
-      "example": "owner"
     },
     "sessionId": {
       "type": "integer",
