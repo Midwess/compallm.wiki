@@ -15,6 +15,7 @@
   - [Provider templates](https://github.com/Midwess/compallm/wiki/Provider-templates)
 - [Models](https://github.com/Midwess/compallm/wiki/Model)
 - [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router)
+  - [Stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation)
 - [LLM Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway)
 - [LLM Chat](https://github.com/Midwess/compallm/wiki/Llm-chat)
 - [Interactive UI](https://github.com/Midwess/compallm/wiki/Interactive-ui)
