@@ -11,7 +11,7 @@ An explicit Authorization header takes precedence and never falls back to cookie
 Cookie mode renews missing or expired access through the refresh cookie and returns
 replacement HttpOnly cookies when Origin is trusted, or a safe request has
 Sec-Fetch-Site: same-origin. No credentials are returned in JSON.
-Access claims contain a cached role; session revocation and membership changes are
+Access claims contain a cached compatibility role and signed policy snapshot; session revocation and membership changes are
 checked on renewal rather than on every access-token request.
 The organization name is a snapshot in the signed session. With valid access claims,
 this endpoint performs no database queries. Renames appear when tokens renew.

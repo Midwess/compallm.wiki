@@ -12,6 +12,8 @@ Requires an existing active user and an active owner/admin organization membersh
 Records a new session. Cookie delivery (default) requires an allowed Origin, sets both
 HttpOnly cookies and returns lifetime metadata. Explicit delivery token returns
 accessToken and refreshToken in JSON without setting cookies. Delivery is not a JWT claim.
+User access JWTs require a current compact Cedar policy snapshot; refresh JWTs do not.
+Oversized authority returns 422 without recording a login session.
 
 ## Authentication
 

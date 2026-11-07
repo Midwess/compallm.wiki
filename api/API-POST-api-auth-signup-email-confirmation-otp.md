@@ -14,6 +14,8 @@ Delivery defaults to cookie: sets both HttpOnly cookies and returns lifetime met
 Send Origin matching AUTH_PUBLIC_ORIGIN (or the local loopback Host in development).
 Explicit delivery token returns accessToken and refreshToken in JSON and sets no cookies.
 The delivery choice is controller-only and is never stored in the signed JWTs.
+User access JWTs include the current compact Cedar policy snapshot; refresh JWTs do not.
+Issuance exceeding 3,800 encoded bytes is rejected without returning credentials.
 An existing email is rejected rather than signed in. Request a new code if the challenge expired.
 
 ## Authentication
