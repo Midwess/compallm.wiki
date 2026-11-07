@@ -115,40 +115,23 @@ and affected session increments in the same short commit. Reopening reads persis
 source, not a lossy reconstructed permission list. Policy-source revision and
 session authorization version have distinct responsibilities.
 
-## Browser implementation reference
+## Browser implementation
 
-The supplied [Cedar playground](https://cedarpolicy.com/en/playground) has public
-[website source](https://github.com/cedar-policy/cedar-website). Its current
-[policy editor component](https://github.com/cedar-policy/cedar-website/blob/main/src/routes/policy-playground/SchemaAndPolicies.tsx)
-imports `CedarPolicyEditor` from `@cedar-policy/cedar-monaco-editor` and
-`checkParsePolicySet`/`validate` from `@cedar-policy/cedar-wasm`. Its package manifest
-also includes `monaco-editor` and `@monaco-editor/react`. These source imports are
-the reference; historical README editor descriptions are not authoritative.
+The [Cedar playground source](https://github.com/cedar-policy/cedar-website/blob/main/src/routes/policy-playground/SchemaAndPolicies.tsx)
+uses `@cedar-policy/cedar-monaco-editor` and `@cedar-policy/cedar-wasm`.
+Use official WASM parsing, schema validation, formatting, and JSON conversions;
+Compallm owns the visual projection. The current React 19 Storybook preview uses
+a native editor with Shiki and the official Cedar grammar because the Monaco
+wrapper declares React 18 peers. Portal integration requires compatibility verification.
+Highlighting never establishes policy validity or authority.
 
-Use the official [Cedar WASM bindings](https://github.com/cedar-policy/cedar/tree/main/cedar-wasm)
-for browser parsing, schema validation, formatting, and policy JSON/text conversions.
-Use `@cedar-policy/cedar-monaco-editor` for the React source editor, subject to
-verifying compatible React/Monaco/WASM versions in Portal. The wrapper does not
-provide a complete visual-policy builder or inverse projection; Compallm owns that
-adapter over Cedar's parsed representation, not an independent regex parser.
-
-The current React 19 Storybook preview uses a shared native source editor with
-Shiki highlighting and the official Cedar TextMate grammar. The Monaco wrapper
-currently declares React 18 peers; do not force that dependency into the preview.
-Portal editor integration remains planned pending compatibility verification.
-Coloring is separate from official WASM parsing and server schema validation.
-
-The application schema remains Rust-owned and is exported through the shared
-contract; the browser does not invent an independent authorization schema. Pin
-compatible Rust and WASM language features and verify acceptance parity with shared
-fixtures, including conditions, annotations, Unicode, multiple statements, and
-rejected schema constructs.
-
-Load Monaco and WASM only when the editor is needed; reuse workers/module instances
-and debounce parsing for a bounded draft size. Keep results associated with their
-draft revision so slow validation cannot overwrite newer edits. Editing and policy
-compilation are not part of the matching-version protected-request fast path.
-Numeric source/snapshot limits and performance budgets remain owning-task gates.
+Rust owns the application schema and exports it to the shared browser contract.
+Pin compatible Rust/WASM language versions and verify parity with shared fixtures
+covering conditions, annotations, Unicode, multiple statements, and rejected constructs.
+Lazy-load editor/parser modules, reuse instances, debounce bounded drafts, and
+associate results with draft revisions. Slow validation must not replace newer edits.
+Source/snapshot size limits and performance budgets remain owning-task gates;
+editing and compilation stay outside the matching-version request fast path.
 
 ## Acceptance
 
