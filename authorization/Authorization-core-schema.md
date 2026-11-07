@@ -31,7 +31,7 @@ owns the names. Creation/listing target existing containers.
 | User | `user.profile.update`, `user.account.delete` target User |
 | UserAuth | `user.authentication.read`, `user.authentication.update` target UserAuthentication |
 | Organization | `organization.settings.read`, `organization.settings.update`, `organization.delete` target Organization |
-| OrganizationMember | `member.list`, `member.invite` target Organization; `member.read`, `member.remove`, `member.role.assign`, `member.role.unassign` target Member |
+| OrganizationMember | `member.list`, `member.invite` target Organization; `member.metadata.read`, `member.remove`, `member.role.assign`, `member.role.unassign` target Member |
 | Provider | `provider.list`, `provider.create`, `provider.connection.test` target Organization; `provider.configuration.read`, `provider.configuration.update`, `provider.delete`, `provider.credential.replace` target Provider |
 | ProviderModel | `provider.model.list`, `provider.model.create` target Provider; `provider.model.configuration.read`, `provider.model.configuration.update`, `provider.model.delete`, `provider.model.pricing.update` target ProviderModel |
 | Model | `model.list`, `model.create` target Organization; `model.metadata.read`, `model.configuration.update`, `model.delete`, `model.use`, `model.route.add`, `model.route.update`, `model.route.remove`, `model.pricing.update` target Model |
@@ -52,7 +52,7 @@ administration, and organization settings. An ID lookup supplies no access to
 those private operations. Public profile visibility does not grant enumeration,
 profile updates, account deletion, or authentication changes.
 
-Member list/read protects membership enumeration and administration details such
+Member listing and member.metadata.read protect membership enumeration and administration details such
 as assignments and state, not the public user profile. No friend-only profile rule
 is introduced. Application endpoint integration and precise public/private output
 contracts remain owning-feature work.

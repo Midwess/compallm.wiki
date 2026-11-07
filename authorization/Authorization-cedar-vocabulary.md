@@ -15,7 +15,7 @@ Reserving a name does not implement a capability or assign it to a built-in role
 | Entity type | Singular PascalCase. | `Organization`, `Provider`, `ApiKey` |
 | Entity ID | Immutable, normalized, non-recycled ID encoded as a string. | `Compallm::User::"123"` |
 | Scoped entity ID | Organization ID, colon, record ID when database identity is organization-scoped. | `Compallm::Role::"42:7"` |
-| Action ID | Lowercase singular resource plus operation, separated by a dot. | `provider.update`, `role.assign` |
+| Action ID | Lowercase singular resource plus operation, separated by a dot. | `provider.configuration.update`, `role.assign` |
 | Subresource action | Optional singular subresource before the final operation. | `provider.credential.replace`, `group.member.add` |
 | Attributes/context | camelCase; stable meaning and type per schema. | `visibility`, `currentTime` |
 | Entity references | Relationship name without an Id suffix. | `resource.organization`, `resource.owner` |
@@ -58,7 +58,7 @@ Human roles remain memberships of `User`, not entity types such as `AdminUser`.
 | Operation | Exact meaning |
 | --- | --- |
 | `list` | Enumerate resource summaries in a defined container. |
-| `read` | Inspect one resource's permitted details. |
+| `read` | Inspect the explicitly named protected data, such as configuration or authentication metadata. |
 | `create` | Create a resource within a destination container. |
 | `update` | Modify an existing resource's permitted configuration. |
 | `delete` | Delete the target resource. |
