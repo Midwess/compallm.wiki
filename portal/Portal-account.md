@@ -16,6 +16,34 @@ The Portal connects the shared settings page at `/:organizationName/settings/:pa
 
 This integration is UI-only. The controller supplies empty collections and library defaults without sample records, API calls, persistence, or simulated success. Persisted settings remain read-only; unsupported actions report that settings changes are unavailable. Code appearance uses static syntax samples, and its theme, font, size, and language controls update only the in-memory preview. Reload resets these preview choices. Navigation search remains local. Existing signout delegates to the root authentication controller. Account, organization, permissions, and usage business rules remain unresolved where documented in their feature pages.
 
+## Preference storage and contracts
+
+Decision: accepted. Implementation: planned.
+
+Profile fields remain in `users`; `PATCH /api/users/me` edits the approved user profile fields. Portal preferences belong in a separate `user_preferences` table, with one row identified by `user_id` referencing `users`. Preference updates use a separate resource under `/api/users/me`; the planned read/update methods are `GET` and `PATCH /api/users/me/preferences`.
+
+Use focused JSONB columns rather than a general settings document:
+
+| Column | Responsibility |
+| --- | --- |
+| `navigation` | Default destination |
+| `sidebar` | Item visibility, ordering, and collapsed sections |
+| `member_display` | Display-name preference |
+| `calendar` | First day of the week |
+| `theme` | Appearance mode and palette selection |
+| `typography` | Interface font configuration |
+| `accessibility` | Link underlining and reduced motion |
+| `message_composition` | Send shortcut and emoticon conversion |
+| `code_appearance` | Code theme and font configuration |
+
+These columns compose reusable Rust schemas such as `Visual`, `ColorPalette`, and `Font`, with shared defaults, validation rules, and invariants. Reuse concrete schemas where their meaning matches; each preference field does not require a separate dedicated type. JSONB is a persistence format, not permission to accept arbitrary unvalidated objects. The code-preview language remains transient preview state.
+
+Core owns the schemas and preference update service. Writes pass through that service to enforce ownership, validation, and applicable business rules. Authorized reads may return directly from the repository without an otherwise empty read service. PostgreSQL owns JSONB serialization, persistence conversions, queries, and atomic partial updates that preserve unrelated preference fields. Profile and preference storage remain separate.
+
+Rust/OpenAPI exports the reusable preference schemas and input constraints into the shared API/TypeScript contract. Portal consumes those generated entities and validation rules rather than redefining them. Descriptions remain in generated JSDoc. Stateful checks remain authoritative on the server, following [shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation).
+
+Implementation must specify concrete schema members and allowed values, field defaults, omission/null/reset semantics, update-conflict behavior, and whether particular sidebar entries require organization scope before exposing the corresponding operations. The accepted architecture does not choose these remaining field-level policies. Acceptance requires contract parity between Rust and Portal, validated ownership-scoped writes, preserved unrelated fields, persisted readback, and denial or validation failures without side effects.
+
 ## Security and access
 
 Planned account capabilities include reviewing and revoking sessions, managing passkeys, and reviewing and revoking authorized application grants. Passkeys are authentication credentials; authorized applications represent consented application access and remain distinct from personal API keys and organization roles. These capabilities are not implemented.
