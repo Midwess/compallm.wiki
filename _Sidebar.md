@@ -35,5 +35,6 @@
 
 - [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema)
 - [API reference](https://github.com/Midwess/compallm/wiki/API-reference)
+  - [Refresh bearer credentials](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-refresh)
 
 [Project board](https://github.com/orgs/Midwess/projects/7) · [Source code](https://github.com/Midwess/compallm)

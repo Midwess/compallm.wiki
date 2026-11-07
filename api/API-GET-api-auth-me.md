@@ -14,8 +14,8 @@ Sec-Fetch-Site: same-origin. No credentials are returned in JSON.
 Middleware performs one scoped session-version lookup for valid user access.
 Matching versions reuse signed claims; stale claims rebuild before this handler runs.
 Cookie renewal requires a matching valid refresh cookie and trusted Origin.
-Bearer rebuilding preserves expiry and returns X-Compallm-Access-Token and
-X-Compallm-Access-Token-Expires-At headers; no refresh token or cookies are issued.
+Stale bearer access returns 401 as expired. Present a valid refresh JWT to
+POST /api/auth/refresh, update both credentials, then retry the original request.
 Temporary session-storage errors return 503 and preserve browser credentials.
 
 ## Authentication
@@ -24,13 +24,13 @@ Satisfy one of these alternatives (schemes within one alternative are all requir
 
 - `{"bearerAuth":[]}`
 
-User access JWT. Each request checks the scoped session version. Stale bearer authority is rebuilt without extending expiry; read replacement X-Compallm-Access-Token and X-Compallm-Access-Token-Expires-At response headers. No cookie fallback or refresh credential is issued.
+User access JWT. Requests check the scoped session version. Stale or expired bearer access returns 401; call POST /api/auth/refresh with a valid refresh JWT, then retry. No automatic bearer replacement or cookie fallback.
 
 ```json
 {
   "type": "http",
   "scheme": "bearer",
-  "description": "User access JWT. Each request checks the scoped session version. Stale bearer authority is rebuilt without extending expiry; read replacement X-Compallm-Access-Token and X-Compallm-Access-Token-Expires-At response headers. No cookie fallback or refresh credential is issued."
+  "description": "User access JWT. Requests check the scoped session version. Stale or expired bearer access returns 401; call POST /api/auth/refresh with a valid refresh JWT, then retry. No automatic bearer replacement or cookie fallback."
 }
 ```
 - `{"accessCookie":[]}`
@@ -58,7 +58,7 @@ Replace URL parameters and supply any required query values and authentication d
 
 ### 200
 
-Current identity; stale authority is rebuilt before handling
+Current identity; stale cookie authority renews automatically, stale bearer access returns 401
 
 Content type: `application/json`.
 
@@ -119,27 +119,6 @@ Identity and organization scope from the current signed access credential.
 ```
 
 </details>
-
-#### Response headers
-
-```json
-{
-  "X-Compallm-Access-Token": {
-    "schema": {
-      "type": "string"
-    },
-    "description": "Replacement bearer access JWT, only when stale bearer authority was rebuilt; expiry is not extended"
-  },
-  "X-Compallm-Access-Token-Expires-At": {
-    "schema": {
-      "type": "integer",
-      "format": "int64",
-      "minimum": 0
-    },
-    "description": "Original access expiry as Unix seconds, when a replacement bearer is returned"
-  }
-}
-```
 
 ### 401
 

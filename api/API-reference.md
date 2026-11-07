@@ -20,6 +20,7 @@ Provider registry and management operations below are schema-only and do not hav
 
 ## Operations
 
+- [POST /api/auth/refresh](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-refresh) — Explicitly refresh bearer credentials.
 - [GET /api/auth/me](https://github.com/Midwess/compallm/wiki/API-GET-api-auth-me) — Read the current authenticated identity and organization scope.
 - [POST /api/auth/signin/email](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signin-email) — Request an email signin code.
 - [POST /api/auth/signin/email/confirmation/otp](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signin-email-confirmation-otp) — Confirm email signin with a verification code.

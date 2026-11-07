@@ -18,13 +18,13 @@ Satisfy one of these alternatives (schemes within one alternative are all requir
 
 - `{"bearerAuth":[]}`
 
-User access JWT. Each request checks the scoped session version. Stale bearer authority is rebuilt without extending expiry; read replacement X-Compallm-Access-Token and X-Compallm-Access-Token-Expires-At response headers. No cookie fallback or refresh credential is issued.
+User access JWT. Requests check the scoped session version. Stale or expired bearer access returns 401; call POST /api/auth/refresh with a valid refresh JWT, then retry. No automatic bearer replacement or cookie fallback.
 
 ```json
 {
   "type": "http",
   "scheme": "bearer",
-  "description": "User access JWT. Each request checks the scoped session version. Stale bearer authority is rebuilt without extending expiry; read replacement X-Compallm-Access-Token and X-Compallm-Access-Token-Expires-At response headers. No cookie fallback or refresh credential is issued."
+  "description": "User access JWT. Requests check the scoped session version. Stale or expired bearer access returns 401; call POST /api/auth/refresh with a valid refresh JWT, then retry. No automatic bearer replacement or cookie fallback."
 }
 ```
 - `{"accessCookie":[]}`

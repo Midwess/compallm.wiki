@@ -3,6 +3,7 @@
 **API reference**
 
 - [Overview](https://github.com/Midwess/compallm/wiki/API-reference)
+- [POST /api/auth/refresh](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-refresh)
 - [GET /api/auth/me](https://github.com/Midwess/compallm/wiki/API-GET-api-auth-me)
 - [POST /api/auth/signin/email](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signin-email)
 - [POST /api/auth/signin/email/confirmation/otp](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signin-email-confirmation-otp)
