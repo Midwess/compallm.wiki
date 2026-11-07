@@ -59,8 +59,8 @@ sets by accepted source content hash, role identity, and compatible schema.
 
 The role-table migration is schema-only and must not be executed as part of
 ordinary verification. [Assignment/group tables](https://github.com/Midwess/compallm/wiki/Authorization-role-storage)
-are defined separately. Built-in-role representation, membership enum replacement,
-and runtime publication remain separate work. This addition does not enable custom grants or approve unresolved policy rules.
+define the role/group records, default-role bootstrap, and membership enum
+replacement. Runtime policy publication and enforcement remain separate work.
 
 ## Bidirectional editing and draft integrity
 
