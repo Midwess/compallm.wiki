@@ -10,10 +10,6 @@ string, which Core parses and validates. Visual and source editing share one
 canonical unsaved source draft and synchronize in both directions. Implementation
 is planned; the Penpot task demonstrates the interactions before application work.
 
-This changes policy authoring and its input contract. It does not change the
-accepted u32 session-version check, automatic permission revalidation, custom-role
-and group scope, or server ownership of authorization decisions.
-
 ## Source contract and responsibilities
 
 The request's policy content is a Cedar source string. Role names, descriptions,
@@ -23,10 +19,8 @@ Responses return accepted Cedar source and its revision so either editing mode
 can reopen it without reverse-engineering a server-generated policy.
 
 The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
-is proposed input to the server-owned action/schema contract. Filtering capabilities
-never changes source or grants. A batch edit changes only the explicitly matched,
-editable action statements and preserves hidden selections and advanced source;
-it does not synthesize a wildcard grant for an entire resource type.
+is proposed server-schema input. Filters preserve source; batch edits change only
+matched editable statements and retain hidden grants and advanced constructs.
 
 First-release grants for model.read and model.use apply to all models in the
 active organization. Per-model grant selection is deferred. Generated source must
