@@ -7,7 +7,7 @@
 Core defines a serializable compact Cedar bundle. AuthService now prepares it for
 an existing persisted session through `create_policy_snapshot(&Session)`, returning
 `(Session, PolicySnapshot)`. The caller must authenticate the supplied identity;
-this method does not authenticate arbitrary IDs or sign/deliver credentials.
+this method does not authenticate arbitrary IDs or deliver credentials.
 
 The repository reads active session, user, organization, membership, direct roles,
 and group roles in one PostgreSQL statement on the primary. Its single MVCC
@@ -19,8 +19,7 @@ opening a transaction or locking rows. The method rejects an enclosing transacti
 prepared authority must not escape uncommitted changes or an old transaction view.
 Future authority writes must commit together with session invalidation. A change
 after the read can make the whole returned pair stale; it must never be stamped
-with a later version. Request freshness enforcement and new-session issuance remain
-separate work.
+with a later version. Request freshness enforcement remains separate work.
 
 Canonical source remains unchanged on Role. Snapshot source is an evaluation copy,
 not an editor draft or replacement for stored comments/formatting. Building a bundle
@@ -105,17 +104,19 @@ Check counts/source before Cedar parsing and JSON size after compaction.
 
 The final signed token limit is 3,800 bytes for cookie and bearer modes alike.
 Encode/decode reject larger credentials with a typed size error; API delivery
-returns 422 without credential material. Preflight signs the exact proposed access
-claim shape (existing user claims plus policy_snapshot) and measures the assembled
-JWT, including JSON escaping, base64url, JWT envelope and signature. It discards the
-candidate token; current issuance does not yet embed snapshots. The actual serialized
+returns 422 without credential material. Access tokens require policy_snapshot alongside the embedded Session and
+compatibility role label. Token constructors require the snapshot explicitly, with
+no empty/default legacy fallback. Preflight uses the actual access-token serializer
+and signer, measuring JSON escaping, base64url, envelope and signature. The actual serialized
 Set-Cookie value must also fit 4,096 bytes. This leaves room for current cookie names
 and attributes; it does not promise compatibility with every proxy or other cookies.
 
 For the test session (organization 84, one default role, Unicode/quoted name),
 assembled JWT sizes are Owner 4,323, Admin 4,597, and Member 1,160 bytes.
 The plain Owner/Admin snapshots exceed the token budget. Reject them
-explicitly; never remove a forbid/grant, silently fall back, or claim issuance is ready.
+explicitly; never remove a forbid/grant or silently fall back. Default Owner/Admin
+signin, signup and renewal are consequently unavailable under the plain-token
+budget until a separate representation/budget decision resolves their size.
 Tests measure defaults and boundary cases. Infrastructure deployment must verify its
 smallest request/response header limit, including both authentication cookies.
 Refresh claims never carry the snapshot.
@@ -130,3 +131,26 @@ recommends at least 4,096 bytes per cookie counting name, value, and attributes.
 These justify checking actual wire sizes rather than copying the STS input-policy
 limit. AWS AssumeRole session restrictions intersect role authority; our merged role
 policy union is not that restriction mechanism.
+
+## Issuance
+
+Signin/signup construct a snapshot from the selected membership before session
+insertion and fail without creating a login session when the token is oversized.
+Refresh loads current session and membership coherently in one primary statement,
+rebuilds the snapshot, and copies the current version into both tokens. Missing,
+revoked, disabled, removed or foreign state fails; an old refresh version may renew.
+Refresh starts no transaction or session write. It may join a caller's existing
+transaction; returned credentials must be delivered only after that caller commits.
+
+Organization switching validates target membership, builds and size-checks its
+snapshot before conditional persistence, and signs both tokens for the target scope.
+Unchanged fields cannot overwrite a concurrent version increment. Full coordination
+of newly created/switched sessions with future role/group invalidation writers still
+requires concurrency guards before complete end-to-end permission enforcement.
+
+Legacy access JWTs missing the required snapshot fail deserialization. A valid
+refresh JWT remains snapshot-free and can rebuild access authority without signing
+in again when its session and permissions fit. Renewal/issuance do not yet add
+per-request Cedar enforcement or permission-version freshness checks. The snapshot
+is signed plaintext and is not secret. Current-user responses keep their existing
+projection and do not expose the script separately.

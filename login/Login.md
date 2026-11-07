@@ -28,7 +28,9 @@ Token-issuing responses include expiry and `throttleSeconds`: 30 for OTP and 0
 for access/refresh tokens. The portal uses this throttle for resend independently
 of SMTP admission. See [token lifetime responses](https://github.com/Midwess/compallm/wiki/Login-session#token-lifetime-responses).
 
-Each session belongs to an organization and user. Both JWT types embed Session directly: its ID, organization ID and name, user ID, and revocation state. Access JWTs also carry the membership role. Lookups and validation use Session directly. Every session operation checks organization and user together. Store the session, not the complete JWT; no separate refresh credential identifier is needed. Device information is optional.
+Each session belongs to an organization and user. Both JWT types embed Session directly: its ID, organization ID and name, user ID, and revocation state. Access JWTs also carry the compatibility membership role and required compact
+policy_snapshot; refresh JWTs never carry Cedar source. Oversized credentials fail
+explicitly, including current full Owner/Admin defaults under the plain-token budget. Lookups and validation use Session directly. Every session operation checks organization and user together. Store the session, not the complete JWT; no separate refresh credential identifier is needed. Device information is optional.
 
 HttpOnly cookies keep credential values out of frontend JavaScript. Database-backed sessions support refresh revocation and organization switching.
 

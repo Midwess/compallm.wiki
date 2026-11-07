@@ -31,7 +31,9 @@ enforcement remains planned.
 Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access JWTs additionally carry a compatibility role label derived from current
 direct/group default-role assignments (owner/admin/member/custom). The enum is
 replaced by persisted role records; custom names never establish a default label.
-Role policy source is not embedded in JWTs. A signed snapshot does not replace the database record: refresh and organization switching load the current session to enforce revocation and organization changes. The complete JWT is not stored. Every lookup, renewal, and revocation uses the organization and user together, supported by a compound organization/user index.
+Access JWTs require a signed policy_snapshot containing merged compact plain Cedar
+and role/group relationships. Refresh JWTs contain no snapshot. Legacy access
+without this field fails; valid refresh can rebuild current authority. A signed snapshot does not replace the database record: refresh and organization switching load the current session to enforce revocation and organization changes. The complete JWT is not stored. Every lookup, renewal, and revocation uses the organization and user together, supported by a compound organization/user index.
 
 The PostgreSQL session lookup joins the organization to hydrate its current name without storing a duplicate name column in `user_sessions`. Membership queries return the organization with its member record for login, renewal, and switching. Organization names are display metadata: they do not participate in session identity matching or conditional update guards. Tokens without the required name field require signin again.
 
@@ -84,7 +86,9 @@ input before decoding. Cookie delivery also rejects a serialized Set-Cookie valu
 over 4,096 bytes, counting name/value/attributes. Limits apply to OTP and refresh
 credentials too. Nothing is truncated or split. Snapshot transport and its preflight
 are defined in [policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot);
-current access issuance still carries only the compatibility role label.
+access issuance now includes the snapshot as well as the compatibility role label.
+The current full Owner/Admin policies exceed the plain-token budget and their
+issuance is rejected until the size problem is resolved.
 
 ## Credential delivery
 

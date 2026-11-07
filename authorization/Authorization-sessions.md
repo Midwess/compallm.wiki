@@ -7,8 +7,8 @@
 Accepted architecture: one authoritative session-version lookup per protected
 request and automatic revalidation when permissions change. Version storage,
 explicit AuthService invalidation, and coherent snapshot preparation are implemented.
-Automatic invalidation callers, snapshot-bearing issuance, and request freshness
-enforcement remain planned. Current runtime behavior is documented in
+Snapshot-bearing access issuance is implemented. Automatic invalidation callers
+and request freshness enforcement remain planned. Current runtime behavior is documented in
 [browser sessions](https://github.com/Midwess/compallm/wiki/Login-session).
 
 ## Stored and signed state
@@ -26,7 +26,7 @@ back over concurrent invalidation. An access version ahead of storage is invalid
 Credentials missing the required version currently require signin again; do not
 silently default legacy claims to 1. A future compatible rollout needs its own contract.
 
-Access claims will contain a bounded snapshot derived from accepted Cedar and
+Access claims contain a required bounded snapshot derived from accepted Cedar and
 current assignments. Refresh claims carry renewal authority only. Plain source,
 construction bounds, and exact wire-size preflight are defined in
 [policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot).
@@ -60,8 +60,9 @@ snapshot. Return current Session and PolicySnapshot together. Reject enclosing
 transactions so preparation cannot expose uncommitted or older transaction views.
 Cedar construction and size preflight follow the read without a transaction or lock.
 A later commit can stale the complete pair; never replace only its version.
-New-session issuance and compatible policy activation across instances remain
-separate work.
+Refresh reads use the same coherent repository operation within an existing caller
+transaction when needed; delivery must await commit. New-session/switch coordination
+with future invalidation writers and compatible policy activation remain separate work.
 
 ```mermaid
 sequenceDiagram
