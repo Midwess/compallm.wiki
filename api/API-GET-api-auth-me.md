@@ -11,10 +11,12 @@ An explicit Authorization header takes precedence and never falls back to cookie
 Cookie mode renews missing or expired access through the refresh cookie and returns
 replacement HttpOnly cookies when Origin is trusted, or a safe request has
 Sec-Fetch-Site: same-origin. No credentials are returned in JSON.
-Access claims contain a cached compatibility role and signed policy snapshot; session revocation and membership changes are
-checked on renewal rather than on every access-token request.
-The organization name is a snapshot in the signed session. With valid access claims,
-this endpoint performs no database queries. Renames appear when tokens renew.
+Middleware performs one scoped session-version lookup for valid user access.
+Matching versions reuse signed claims; stale claims rebuild before this handler runs.
+Cookie renewal requires a matching valid refresh cookie and trusted Origin.
+Bearer rebuilding preserves expiry and returns X-Compallm-Access-Token and
+X-Compallm-Access-Token-Expires-At headers; no refresh token or cookies are issued.
+Temporary session-storage errors return 503 and preserve browser credentials.
 
 ## Authentication
 
@@ -22,12 +24,13 @@ Satisfy one of these alternatives (schemes within one alternative are all requir
 
 - `{"bearerAuth":[]}`
 
-
+User access JWT. Each request checks the scoped session version. Stale bearer authority is rebuilt without extending expiry; read replacement X-Compallm-Access-Token and X-Compallm-Access-Token-Expires-At response headers. No cookie fallback or refresh credential is issued.
 
 ```json
 {
   "type": "http",
-  "scheme": "bearer"
+  "scheme": "bearer",
+  "description": "User access JWT. Each request checks the scoped session version. Stale bearer authority is rebuilt without extending expiry; read replacement X-Compallm-Access-Token and X-Compallm-Access-Token-Expires-At response headers. No cookie fallback or refresh credential is issued."
 }
 ```
 - `{"accessCookie":[]}`
@@ -55,7 +58,7 @@ Replace URL parameters and supply any required query values and authentication d
 
 ### 200
 
-Current identity; cookie renewal may set replacement cookies
+Current identity; stale authority is rebuilt before handling
 
 Content type: `application/json`.
 
@@ -116,6 +119,27 @@ Identity and organization scope from the current signed access credential.
 ```
 
 </details>
+
+#### Response headers
+
+```json
+{
+  "X-Compallm-Access-Token": {
+    "schema": {
+      "type": "string"
+    },
+    "description": "Replacement bearer access JWT, only when stale bearer authority was rebuilt; expiry is not extended"
+  },
+  "X-Compallm-Access-Token-Expires-At": {
+    "schema": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+    },
+    "description": "Original access expiry as Unix seconds, when a replacement bearer is returned"
+  }
+}
+```
 
 ### 401
 
@@ -209,7 +233,37 @@ Content type: `application/json`.
 
 ### 500
 
-Database or internal failure; cookie-mode authentication failures clear both cookies
+Internal validation or policy construction failure
+
+Content type: `application/json`.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| message | string | true | Human-readable explanation; may include safe inline HTML and links. Clients preserve message wording and sanitize markup before rendering. |
+
+<details>
+<summary>JSON schema</summary>
+
+```json
+{
+  "type": "object",
+  "required": [
+    "message"
+  ],
+  "properties": {
+    "message": {
+      "type": "string",
+      "description": "Human-readable explanation; may include safe inline HTML and links.\nClients preserve message wording and sanitize markup before rendering."
+    }
+  }
+}
+```
+
+</details>
+
+### 503
+
+Session validation temporarily unavailable; cookies are preserved for retry
 
 Content type: `application/json`.
 

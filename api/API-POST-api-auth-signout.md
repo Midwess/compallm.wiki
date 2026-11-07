@@ -9,8 +9,8 @@ Sign out of the current session.
 Revokes the organization/user-scoped session selected by a verified user access token.
 Cookie requests require a trusted Origin and clear both HttpOnly authentication cookies.
 Bearer requests revoke the selected session without changing browser cookies.
-Repeating signout for an already revoked session succeeds while the access token is valid.
-Other sessions remain active. Already-issued access JWTs remain valid until expiry.
+Core revocation is idempotent; repeated HTTP signout is rejected by revoked-session middleware validation.
+Other sessions remain active. The next access freshness lookup rejects this revoked session.
 
 ## Authentication
 
@@ -18,12 +18,13 @@ Satisfy one of these alternatives (schemes within one alternative are all requir
 
 - `{"bearerAuth":[]}`
 
-
+User access JWT. Each request checks the scoped session version. Stale bearer authority is rebuilt without extending expiry; read replacement X-Compallm-Access-Token and X-Compallm-Access-Token-Expires-At response headers. No cookie fallback or refresh credential is issued.
 
 ```json
 {
   "type": "http",
-  "scheme": "bearer"
+  "scheme": "bearer",
+  "description": "User access JWT. Each request checks the scoped session version. Stale bearer authority is rebuilt without extending expiry; read replacement X-Compallm-Access-Token and X-Compallm-Access-Token-Expires-At response headers. No cookie fallback or refresh credential is issued."
 }
 ```
 - `{"accessCookie":[]}`
@@ -143,9 +144,9 @@ Content type: `application/json`.
 
 </details>
 
-### 500
+### 503
 
-Session persistence failed; retry signout
+Session persistence unavailable; credentials are preserved for retry
 
 Content type: `application/json`.
 

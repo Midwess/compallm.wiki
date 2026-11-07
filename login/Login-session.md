@@ -14,8 +14,8 @@ The [permission architecture](https://github.com/Midwess/compallm/wiki/Authoriza
 and [versioned-session contract](https://github.com/Midwess/compallm/wiki/Authorization-sessions)
 require one authoritative session-version lookup on protected access requests and
 server-side permission revalidation on mismatch. Custom roles and groups are in
-scope. This target behavior is planned; the runtime description below remains the
-current implementation until the corresponding tasks land. Access-only bearer
+scope. Middleware session freshness and stale-token renewal are implemented;
+Cedar permission enforcement remains planned. Access-only bearer
 revalidation cannot extend expiration. Cookie renewal stays inside the request.
 
 ## What a session represents
@@ -27,8 +27,8 @@ Device information is optional. A browser description or user-provided label may
 Both token types embed the same Session struct, including its required u32
 authorization_version (initially 1). Renewal copies the current database version
 without incrementing it; version mismatch is not part of identity matching.
-Credentials missing this required field require signin again. Request freshness
-enforcement remains planned.
+Credentials missing this required field require signin again. Middleware checks session freshness and renews stale claims. Cedar enforcement
+remains planned.
 
 Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access JWTs additionally carry a compatibility role label derived from current
 direct/group default-role assignments (owner/admin/member/custom). The enum is
@@ -51,7 +51,8 @@ Older refresh JWTs remain usable until their own expiry. Each valid renewal star
 
 ## Protected API requests
 
-Public signup/signin code-request routes require no credentials. Their confirmation routes require an email-OTP access token from cookie or Bearer. Middleware verifies the selected credential and inserts its concrete type as a request extension: `UserAccessToken`, `RefreshToken`, or decrypted `EmailOtpAccessToken`. Handlers declare `RequireToken<T>` to require exactly that type; an absent type returns 401. Raw request access uses `extensions().get::<T>()`. User-token extraction exposes organization/role guards returning 403. A route on the authenticated router must explicitly require the token type appropriate for its operation. `GET /api/auth/me` returns session ID, user ID, organization ID, `organizationName`, and the cached role without returning credentials. It returns the organization name snapshot embedded in the verified access token and performs no database query when that token is valid. Organization renames and membership changes become visible on renewal or a new login; organization switching issues the target organization name.
+Public signup/signin code-request routes require no credentials. Their confirmation routes require an email-OTP access token from cookie or Bearer. Middleware verifies the selected credential and inserts its concrete type as a request extension: `UserAccessToken`, `RefreshToken`, or decrypted `EmailOtpAccessToken`. Handlers declare `RequireToken<T>` to require exactly that type; an absent type returns 401. Raw request access uses `extensions().get::<T>()`. User-token extraction exposes organization/role guards returning 403. A route on the authenticated router must explicitly require the token type appropriate for its operation. `GET /api/auth/me` returns session ID, user ID, organization ID, `organizationName`, and the cached role without returning credentials. It returns the organization name snapshot from verified claims after middleware
+performs one scoped session-version lookup. Organization renames and membership changes become visible on renewal or a new login; organization switching issues the target organization name.
 
 ```rust
 async fn handler(RequireToken(token): RequireToken<UserAccessToken>) {
@@ -83,9 +84,11 @@ Ordinary renewal never changes organizations. It uses the current role when issu
 
 ## Logout and revocation
 
-POST `/api/auth/signout` requires a user access token, revokes its organization/user-scoped session, and clears both authentication cookies for cookie requests. Repeating signout with a still-valid access token for an already revoked session succeeds. Cookie requests require a trusted Origin. Bearer requests revoke only the selected session and leave browser cookies unchanged. Other login sessions remain independent. Persistence failures return an error rather than claiming success.
+POST `/api/auth/signout` requires a user access token, revokes its organization/user-scoped session, and clears both authentication cookies for cookie requests. Core revocation is idempotent; a repeated HTTP signout with the revoked session
+fails middleware freshness validation with 401. Cookie requests require a trusted Origin. Bearer requests revoke only the selected session and leave browser cookies unchanged. Other login sessions remain independent. Persistence failures return an error rather than claiming success.
 
-A copied access JWT can remain usable until its short expiry, including its cached role. Immediate access-token invalidation requires an additional server-side check. Failed renewal or switching does not automatically revoke a session, and invalid signatures or expired JWTs never authorize changes.
+Every user access request checks the primary session version. Revoked sessions
+are rejected; stale permission snapshots are rebuilt before handling. Failed renewal or switching does not automatically revoke a session, and invalid signatures or expired JWTs never authorize changes.
 
 ## Credential size
 

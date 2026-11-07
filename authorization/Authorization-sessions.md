@@ -125,8 +125,8 @@ access cannot trigger renewal; ordinary missing/expired cookie access follows th
 existing refresh path. One stale request performs one rebuild, without retries or
 replaying the handler; shared storm-coalescing remains future performance work.
 
-Bound concurrent rebuilds/retries by complete session scope and version, preserve
-lifetimes and delivery mode, and never replay a business mutation. A change committed
+Shared rebuild coalescing remains planned; preserve session scope, version,
+lifetimes and delivery mode when introducing it. A change committed
 before freshness lookup must affect that request. Already-authorized work can
 finish; sensitive deferred external effects reauthorize before dispatch.
 
