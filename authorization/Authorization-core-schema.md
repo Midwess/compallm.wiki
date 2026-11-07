@@ -99,3 +99,19 @@ Ownership recovery remains separate. Tests validate action targets, absent profi
 field boundaries, contexts, baseline ownership, inheritance, conflicts, and disabled
 model behavior. Verify formatting, Clippy, Rustdoc, and focused tests without
 starting the application or applying migrations.
+
+## New identities
+
+Core entities own generation of their own IDs through Hero distributed_id. User,
+Organization, Session, Role and Group creation constructors are async/fallible and
+accept no self ID. Role::defaults accepts only organization_id, creates its role
+records internally, and renders Cedar with their generated IDs. Parent/user IDs
+remain relationship inputs, not IDs for the new record.
+
+Provider, ProviderModel and logical Model retain complete entity inputs. Entity-owned
+async initialization generates fresh IDs; Provider delegates model initialization
+and supplies trusted organization/provider references. Services validate business
+input, invoke these entity methods before writes, then persist. No generic ID trait
+or duplicate DTO is added. Rehydration through PostgreSQL conversions and explicit
+record fixtures preserves stored IDs and never initializes them again. Membership
+and join records retain their composite parent keys without a synthetic identity.

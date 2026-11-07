@@ -71,8 +71,8 @@ role identities fail. Schema validation does not establish a trusted actor.
 
 Default Owner/Admin/Member roles are ordinary persisted records with application-
 generated IDs. No IDs are reserved, no runtime role enum/builtin key or fixed-ID
-recognition exists, and names never establish authority. Core generates the IDs
-before organization creation writes, renders default Cedar using those actual IDs,
+recognition exists, and names never establish authority. Role::defaults(organization_id) generates the IDs internally
+before organization creation writes and renders default Cedar using those actual IDs,
 and assigns the returned Owner record to the creator in the same transaction.
 Initial source remains explicit rather than an expanding wildcard.
 

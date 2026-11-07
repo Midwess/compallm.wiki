@@ -20,7 +20,9 @@ clients refresh explicitly. Cookie renewal stays inside the request.
 
 ## What a session represents
 
-A second login creates another session; refreshing credentials keeps the same session. Each record identifies its organization, owner, and revocation state. Expiry comes from the signed JWT; normal refresh does not write an activity timestamp or expiry to the database. No creation or update timestamp is stored, so sessions do not provide login-time history.
+Session::new(user_id, organization_id, organization_name) asynchronously generates
+its own distributed ID; callers do not allocate it. PostgreSQL rehydration preserves
+the stored ID. A second login creates another session; refreshing credentials keeps the same session. Each record identifies its organization, owner, and revocation state. Expiry comes from the signed JWT; normal refresh does not write an activity timestamp or expiry to the database. No creation or update timestamp is stored, so sessions do not provide login-time history.
 
 Device information is optional. A browser description or user-provided label may eventually help recognize a session, but neither proves which physical device or person is using it. Authentication does not require device fingerprinting.
 

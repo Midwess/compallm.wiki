@@ -83,8 +83,9 @@ provider/model insertion are implemented; HTTP integration remains planned.
 
 The caller must authorize owner/admin access and set the parent organization's
 positive ID from trusted context. Input provider/model IDs and model ownership
-fields are replaced: the service generates fresh IDs and derives every model's
-organization and provider from its parent. Names are trimmed with case preserved.
+fields are replaced through entity-owned initialization. Provider generates its
+ID and delegates to ProviderModel, which generates its ID and receives organization
+and provider references from its parent. Names are trimmed with case preserved.
 Provider names are unique within the batch and organization; upstream model
 names are nonblank and unique within each submitted provider. Upstream identifiers
 may contain punctuation and do not use logical-model naming restrictions.

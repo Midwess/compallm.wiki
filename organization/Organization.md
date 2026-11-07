@@ -25,8 +25,8 @@ Support multiple organizations. First-deployment bootstrap provisions an initial
 
 Organizations and memberships omit generic creation/update timestamps. Default membership selection uses the lowest organization ID among eligible active organizations. Signin accepts any active membership.
 
-Organization creation generates ordinary role IDs, inserts the default Cedar
-roles, and assigns the generated Owner record to the creator. IDs and display
+Organization::new generates its own ID; Role::defaults(organization_id) generates
+the initial role IDs and Cedar internally. Creation inserts those roles and assigns the generated Owner record to the creator. IDs and display
 names do not establish authority; policies and assignments do. Ownership-transfer
 and last-owner safeguards remain decisions for management workflows. Organizations have no separate creator field or creator history. Membership foreign keys cascade on user or organization deletion.
 
