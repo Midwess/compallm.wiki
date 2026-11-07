@@ -107,7 +107,7 @@ Model and route persistence exist. Inference, protocol translation, and fallback
 
 The independent `adapter` library exposes request/response translators. `Text2TextRequestTranslator::new(source, decoder_factory, replay_store, limits)` owns input, decoder configuration, replay storage, and driver limits; `forward(target_sink, target_encoder).await` retains the upload and incrementally writes fresh translation from byte zero to a byte sink. It closes the sink on success, not on failure or cancellation. The caller owns HTTP; the adapter sends none. `Text2TextResponseTranslator::new(encoder_factory, limits)` creates a fresh client encoder per provider response. Both require explicit limits and use the incremental driver with pinned input, distinct event contracts, bounded output, and cooperative polling. No Compallm, ECS, or HTTP dependencies are required. Production codecs and storage backends remain unimplemented. See [stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation) for contracts and fallback ownership. The root `router` crate remains unchanged.
 
-Only translators expose translation. Request forwarding exclusively borrows its translator; no active-body lease is needed. Response `start_attempt` returns an owned opaque byte stream.
+Only translators expose translation. Managed replay owns retention state and cleanup; request forwarding exclusively borrows the translator and reports failures as `RequestForwardError`. Response `start_attempt` returns an owned opaque byte stream.
 
 ## Standalone HTTP experiment
 
