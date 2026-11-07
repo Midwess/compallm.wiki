@@ -100,7 +100,10 @@ Core list/read/create/update authenticate a signed access credential and verify 
 current session, active user, and scoped membership before evaluating Cedar. Complete
 reads require metadata and policy-read authority. Custom source publication is
 restricted to default Owners/Admins until a general delegation contract is defined;
-Admin cannot publish actions beyond its explicit default action ceiling. Existing
+Admin cannot publish actions beyond its explicit default action ceiling; publishing
+role-delegation or group-membership actions remains Owner-only until a general
+delegation proof is available. Admin group membership changes also exclude groups
+carrying Owner authority. Existing
 custom roles can delegate metadata operations through Cedar. Default rows cannot
 be changed. API field validation is not duplicated by a Role.validate method;
 checked persistence conversions and Cedar publication/security checks remain.
@@ -108,7 +111,7 @@ checked persistence conversions and Cedar publication/security checks remain.
 Custom source must parse, validate strictly, scope principals to the owning Role,
 and scope resources to its Organization. Only explicit registered organization
 actions within the publisher's ceiling are accepted. Source is preserved verbatim;
-unscoped, personal-account, template, and over-limit source is rejected. Custom
+unscoped, personal-account, template, and over-limit source is rejected (64 KiB source and 128 statements for these operations). Custom
 creation requires an application-allocated ID greater than 3 so exact source can
 reference the new identity without rewriting. Invalid source, denial, or revision
 conflict has no write side effects.

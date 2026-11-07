@@ -84,14 +84,15 @@ First-release model grants cover all models in the active organization.
 Organization-owned Core resources expose organization references and ancestry.
 Member/Session reference user; ProviderModel references provider and enabled state;
 Model exposes enabled state. User has Role, Group, and Organization parents; Group
-has Role parents. Neither Role nor Group can parent another Group. Role/Group
+has Role and Organization parents. Neither Role nor Group can parent another Group. Role/Group
 are domain entities owning their schema fragments; runtime entity builders supply verified-active memberships.
 Schema validation does not establish tenant isolation or authentic relationships.
 
 Configuration/value objects and tokens are not resources. Domains without Core
 entities remain excluded. Existing preview source is not silently renamed or
-aliased. No built-in grant matrix, delegation ceiling, or ownership recovery policy
-is inferred. Tests validate action targets, absent profile-read actions, sensitive
+aliased. Default Owner/Admin/Member grants and initial publication ceilings follow
+[record-backed roles](https://github.com/Midwess/compallm/wiki/Authorization-role-storage#role-and-group-integration).
+Ownership recovery remains separate. Tests validate action targets, absent profile-read actions, sensitive
 field boundaries, contexts, baseline ownership, inheritance, conflicts, and disabled
 model behavior. Verify formatting, Clippy, Rustdoc, and focused tests without
 starting the application or applying migrations.
