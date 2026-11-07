@@ -40,6 +40,14 @@ with an arbitrary organization or principal. This step provides the relationship
 data, not an authorization entry point. Current resource ownership, availability,
 and request context still need to be supplied when evaluating an actual action.
 
+Construction uses `PolicySnapshot::new(&OrganizationMember)`; `TryFrom` delegates to
+that constructor. It automatically validates and compacts each distinct effective
+role source. Independent roles run through Rayon parallel iterators using its shared
+pool; sorted maps/sets retain deterministic output regardless of scheduling.
+Compaction is a private associated function on PolicySnapshot. No per-snapshot
+thread pool is created. Parallel execution does not itself establish a latency gain
+for small memberships.
+
 ## Cedar compaction
 
 Use Cedar's parser and schema validator, then its JSON policy representation and
