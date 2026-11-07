@@ -111,6 +111,12 @@ verifying compatible React/Monaco/WASM versions in Portal. The wrapper does not
 provide a complete visual-policy builder or inverse projection; Compallm owns that
 adapter over Cedar's parsed representation, not an independent regex parser.
 
+The current React 19 Storybook preview uses a shared native source editor with
+Shiki highlighting and the official Cedar TextMate grammar. The Monaco wrapper
+currently declares React 18 peers; do not force that dependency into the preview.
+Portal editor integration remains planned pending compatibility verification.
+Coloring is separate from official WASM parsing and server schema validation.
+
 The application schema remains Rust-owned and is exported through the shared
 contract; the browser does not invent an independent authorization schema. Pin
 compatible Rust and WASM language features and verify acceptance parity with shared

@@ -52,6 +52,21 @@ Table parts preserve native table semantics and share overflow handling.
 Feature controllers retain request, validation, navigation, and persistence
 responsibilities; shared primitives do not import feature state.
 
+`Table.Category` extends the shared shadcn-style native table composition with
+grouping and disclosure. Callers supply the label, count, action slot, rows,
+and optional controlled expansion state. The shared part owns category behavior;
+permission pages do not implement a separate table or category primitive.
+
+Shared code blocks use a lazily loaded Shiki core instance with the JavaScript
+engine and explicit language imports. TypeScript uses its bundled grammar;
+Cedar uses the official Apache-licensed grammar from cedar-policy/vscode-cedar.
+Language and theme modules are reused across blocks. Token content renders as
+escaped React text, and a pending or unavailable highlighter retains readable
+plain source. Native source editing keeps the caller's string canonical;
+highlighting never parses authorization semantics or replaces the draft.
+The official Cedar WASM parser still owns preview policy parsing. Code appearance
+preferences affect the shared preview and source editor through consumer values.
+
 ## Component behavior
 
 Form controls expose values, changes, validation, pending state, and disabled state through their public APIs. Preserve native semantics and accessible names. Floating option lists support keyboard selection, dismissal, and focus restoration without changing the surrounding document flow.
