@@ -13,6 +13,9 @@ remaining policy gates below must be settled in the first relevant subtask.
 [Cedar RBAC guidance](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide)
 explains language semantics and official modeling conventions separately from application decisions.
 
+[Naming and vocabulary](https://github.com/Midwess/compallm/wiki/Authorization-cedar-vocabulary)
+defines the controlled identifiers for future schemas and policies.
+
 ## Responsibilities
 
 Core owns typed actions, organization/resource scope, Cedar evaluation, and trusted

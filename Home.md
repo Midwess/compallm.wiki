@@ -11,6 +11,7 @@ Compallm is an organization workspace for using LLMs across providers, governing
 | Understand the product | [Product overview](https://github.com/Midwess/compallm/wiki/Product-overview) |
 | Deploy and configure Compallm | [Setup guide](https://github.com/Midwess/compallm/wiki/Setup) |
 | Understand permission enforcement and versioned sessions | [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization) |
+| Find canonical Cedar names and operation meanings | [Naming and vocabulary](https://github.com/Midwess/compallm/wiki/Authorization-cedar-vocabulary) |
 | Learn Cedar RBAC semantics and conventions | [Cedar RBAC guide](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide) |
 | Review role/group schema and query indexes | [Role and group storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage) |
 | Review proposed enterprise permission capabilities | [Capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog) |

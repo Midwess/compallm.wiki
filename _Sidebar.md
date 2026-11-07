@@ -8,6 +8,7 @@
 
 - [Login](https://github.com/Midwess/compallm/wiki/Login)
 - [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization)
+  - [Cedar naming and vocabulary](https://github.com/Midwess/compallm/wiki/Authorization-cedar-vocabulary)
   - [Cedar RBAC guide](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide)
   - [Role and group storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage)
   - [Proposed capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)

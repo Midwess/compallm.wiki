@@ -10,6 +10,14 @@ Every capability is evaluated against the actual resource and active organizatio
 
 Provider management and credential replacement never expose stored credentials. There is no provider-secret read/export capability: decryption is an internal integration operation. API-key inspection returns non-secret metadata; key delegation cannot exceed the issuing membership.
 
+## Naming prerequisite
+
+The [controlled vocabulary](https://github.com/Midwess/compallm/wiki/Authorization-cedar-vocabulary)
+owns new identifier spelling and operation meanings. The entries below remain
+proposed and require reconciliation of plural subresources, scope suffixes,
+`manage`/`configure` operations, and list actions before schema publication.
+They are not an independently accepted naming registry.
+
 ## Proposed capabilities
 
 ### Models
@@ -131,4 +139,4 @@ Provider management and credential replacement never expose stored credentials. 
 
 Cedar source remains canonical. Accepted writes require Rust parsing, the application-owned schema, organization scope and delegation checks, concurrency guards, and atomic invalidation of affected sessions. A recognized capability or syntactically valid policy alone never authorizes publication. Unknown actions or resource constraints must fail closed in the implemented schema.
 
-The capability vocabulary does not decide which built-in role receives any action. Group nesting, private-resource access, invitations, credential provisioning/rotation, key scope semantics, destructive-operation retention, and audit export policy remain owning-feature gates. See [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring), [provider management](https://github.com/Midwess/compallm/wiki/Provider-management), and [membership administration](https://github.com/Midwess/compallm/wiki/Organization-members).
+The capability vocabulary does not decide which built-in role receives any action. Private-resource access, invitations, credential provisioning/rotation, key scope semantics, destructive-operation retention, and audit export policy remain owning-feature gates. See [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring), [provider management](https://github.com/Midwess/compallm/wiki/Provider-management), and [membership administration](https://github.com/Midwess/compallm/wiki/Organization-members).

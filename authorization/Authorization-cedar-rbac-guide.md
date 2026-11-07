@@ -8,6 +8,9 @@ recommended usage. It does not define application grants, persistence, sessions,
 or ownership exceptions. Application decisions remain in the
 [authorization architecture](https://github.com/Midwess/compallm/wiki/Authorization).
 
+For application-specific spelling and operation meanings, use the
+[controlled vocabulary](https://github.com/Midwess/compallm/wiki/Authorization-cedar-vocabulary).
+
 ## Evaluation and conflicts
 
 | Topic | Convention | Basis |
