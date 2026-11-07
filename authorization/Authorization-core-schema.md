@@ -7,7 +7,8 @@
 Core depends directly on `cedar-policy` and owns the application schema. Existing
 resource entities implement `SystemPolicy` with `fn policy() -> SchemaFragment`.
 The method describes types and actions, despite its name; it never returns permit
-or forbid grants. Each domain owns its static definition beside its entity code.
+or forbid grants. Each SystemPolicy implementation lives in the same Rust source file as its entity
+struct definition. Do not introduce a separate policy module for that implementation.
 No parallel Action or CedarResource schema-definition framework is introduced.
 
 Each implementation parses its application-owned static Cedar schema once through
