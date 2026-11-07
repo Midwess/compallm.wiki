@@ -37,6 +37,8 @@ and reordering; do not derive statement identity solely from its position.
 | `Group` | `group` | Collection of members with assigned roles. |
 | `Provider` | `provider` | Configured upstream connection. |
 | `Model` | `model` | Organization model resource; distinguish provider-model configuration when specifying its schema. |
+| `ProviderModel` | `provider.model` | Configured upstream model beneath a provider. |
+| `Session` | `session` | Persisted login session within the active organization. |
 | `Conversation` | `conversation` | Conversation resource. |
 | `Notebook` | `notebook` | Notebook resource. |
 | `Plugin` | `plugin` | Plugin resource. |
@@ -45,7 +47,7 @@ and reordering; do not derive statement identity solely from its position.
 | `AuditEvent` | `audit` | Audit evidence resource/container. |
 
 Reserved subresource nouns are singular: `credential`, `route`, `pricing`, `source`,
-`limit`, `member`, and `role`. A subresource token does not require a new Cedar entity
+`limit`, `member`, `role`, and `model`. A subresource token does not require a new Cedar entity
 type; its owning action contract specifies the actual resource and context types.
 Human roles remain memberships of `User`, not entity types such as `AdminUser`.
 

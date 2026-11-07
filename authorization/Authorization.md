@@ -18,6 +18,9 @@ defines the controlled identifiers for future schemas and policies.
 
 ## Responsibilities
 
+[Core schema definitions](https://github.com/Midwess/compallm/wiki/Authorization-core-schema)
+use infallible SystemPolicy fragments on existing entities, assembled once. Runtime enforcement remains planned.
+
 Core owns typed actions, organization/resource scope, Cedar evaluation, and trusted
 actor context. Domain services authorize before acting, including internal and
 background entry points. PostgreSQL owns memberships, custom roles, groups, grants,
