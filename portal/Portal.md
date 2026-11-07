@@ -6,6 +6,8 @@
 
 The portal is a React application built with Vite. Axum serves it and the API from one origin, proxying Vite in development and serving built assets in production. API calls use relative URLs.
 
+The Rust build profile selects frontend serving. Debug builds (`cargo run -p compallm-api -- start`) generate shared contracts and start Vite with hot reload behind Axum on internal port `41868`. Release builds (`cargo run -r -p compallm-api -- start`) serve prebuilt files from `portal/dist` without starting Vite; build those assets before release startup. No application Cargo feature is needed to enable development mode. This selection is independent of the server runtime environment. The profile-based selection is planned for implementation.
+
 ## UI library boundary
 
 `libs/storybook/` owns reusable React components, page compositions, fonts, and compiled styles. It publishes ESM JavaScript, TypeScript declarations, and stylesheet exports. React and React DOM are peer dependencies. The portal links `@compallm/storybook` through the npm file dependency `file:../libs/storybook` and consumes its public package exports. Vite development selects the `compallm-source` condition for source updates; production selects the compiled exports. Build the library with `npm --prefix libs/storybook run build` before production bundling or checking its published declarations. React and React DOM resolve from the portal in Vite to keep one runtime across the local link. The library does not import portal source.
