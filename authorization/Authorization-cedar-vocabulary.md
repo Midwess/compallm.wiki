@@ -116,17 +116,14 @@ and conditions rather than adding arbitrary scope suffixes to action names.
 ## Consistency and publication
 
 The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
-remains proposed. Reconcile its compound/plural names, scope suffixes, broad manage
-operations, and missing list actions with this dictionary before exporting a server
-schema. This document does not rename preview fixtures or accepted persisted source.
-Do not automatically translate legacy identifiers: an action rename is a reviewed
-schema/policy migration with semantic checks, not a display-label change.
+remains proposed. Reconcile legacy plural/scope/manage names and missing list
+actions before schema publication; do not silently translate preview or persisted
+source. Identifier changes require reviewed schema/policy migration.
 
-Before introducing a term, reuse the dictionary or update it with the term's exact
-meaning and resource scope. Then update the owning action contract, schema, generated
-browser contract, policy examples, and acceptance fixtures together. Unknown actions
-are rejected by schema validation. A new noun, operation, or action-group expansion
-requires review; it must not silently broaden existing permissions.
+Reuse this dictionary before introducing a term. New terms require exact meanings
+and synchronized schema, browser-contract, examples, and acceptance-fixture review.
+Unknown actions fail validation; new terms or action-group changes must not silently
+broaden grants.
 
 Cedar references: [Naming](https://docs.cedarpolicy.com/bestpractices/bp-naming-conventions.html),
 [Business actions](https://docs.cedarpolicy.com/bestpractices/bp-map-actions.html),
