@@ -4,7 +4,7 @@
 
 ## Adapter contracts
 
-The independent `adapter` crate owns incremental body translation, not orchestration. Request and response `forward(source, decoder_factory, target_sink, target_encoder).await` write into a `futures_sink::Sink<Bytes>` and return completion, not streams. Neither direction exposes a stream constructor. Input is `Stream<Item = Result<Bytes, E>>`; streams and sinks add no blanket `Send`, `Unpin`, or `'static` requirements. Codec state is private.
+The independent `adapter` crate owns incremental body translation, not orchestration. Request and response `forward(source, decoder_factory, target_sink, target_encoder).await` write into a `futures_sink::Sink<Bytes>` and return completion. Request decoding also exposes a bounded neutral-event stream; `forward_events` encodes live or replayed events into a byte sink. Input bytes use `Stream<Item = Result<Bytes, E>>`; streams and sinks add no blanket `Send`, `Unpin`, or `'static` requirements. Codec state is private.
 
 Decoders consume byte prefixes and return one neutral event, request more input, or finish. Finishing requires validated input EOF, including rejection of trailing invalid data. Encoders accept one event at a time and write into caller-provided bounded slices. They retain partial-event state and explicitly request another event or finish. Request and response event types are distinct. The initial vocabulary is text-only scaffolding, not a complete provider-neutral schema; unsupported semantics must fail explicitly.
 
@@ -12,7 +12,7 @@ The pull-driven driver drains encoder work before reading input. Constructors ta
 
 Driver limits do not bound all memory: the input can supply a large backing allocation, and codecs must independently bound retained fragments, nesting, metadata, and deferred fields. Arbitrary JSON ordering may require deferral; overflow rejection versus codec-level spooling remains unresolved. Whole conversations, event collections, and large tool arguments must not be accumulated in RAM.
 
-The driver and minimal events are foundation work. Production OpenAI/Anthropic JSON and SSE codecs, semantic hook composition, concrete replay backends, background workers, and HTTP fallback are not implemented by this scaffold. No general protocol-pair compatibility is promised.
+The driver and minimal events are foundation work. [Neutral request replay](https://github.com/Midwess/compallm/wiki/Llm-router-neutral-replay) defines event retention and ECS integration. Production OpenAI/Anthropic JSON/SSE codecs, concrete persistent backends, and HTTP fallback remain unimplemented. No general protocol-pair compatibility is promised.
 
 ## Processing and replay ownership
 
@@ -32,7 +32,7 @@ Client protocol stays fixed; request encoder and response decoder follow the sel
 
 The supervisor owns response commitment, status, headers, pooled HTTP clients, credentials, deadlines, retry eligibility, and attempt-local ECS executions. It must cancel/join provider I/O before fallback: completing or canceling forwarding does not prove HTTP completion. Never silently restart after committing a response. Canceled SEC executions are discarded. Replay does not guarantee exactly-once provider processing or billing.
 
-Required ECS processing completes before forwarding; background effects need bounded workers and completion barriers rather than blocking writes in `poll_next`. Raw-byte hooks cannot assume semantic JSON boundaries. ECS guards must not cross asynchronous waits. Concrete backends, exact capacity limits, eligible failures, attempt limits, and durability remain consumer requirements. The root `router` crate is unchanged.
+ECS integration dispatches bounded neutral events, not transport chunks. Each stage awaits retention and bounded-channel delivery concurrently; encoding runs concurrently with ingestion. Raw chunks do not imply JSON boundaries. ECS guards must not cross awaits. Concrete backends, capacity/deadline values, eligible failures, attempt limits, and durability remain consumer requirements. The root `router` crate is unchanged.
 
 ## Axum forwarding example
 

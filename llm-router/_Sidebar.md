@@ -6,6 +6,7 @@
 - [Crate contracts and examples](https://github.com/Midwess/compallm/wiki/Llm-router-contracts)
 - [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec)
 - [Stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation)
+- [Neutral request replay](https://github.com/Midwess/compallm/wiki/Llm-router-neutral-replay)
 - [Custom model routing](https://github.com/Midwess/compallm/wiki/Llm-router-custom-model)
 
 **Reference**
