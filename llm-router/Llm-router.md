@@ -79,20 +79,21 @@ A consumer driver prepares attempt state and invokes the same stages against ret
 ```mermaid
 flowchart TB
     subgraph Input["Planned input sources"]
-        Live["Live client event"]
-        Retain["Replay plugin retains input<br/>Storage and capacity policy TBD"]
-        Saved["Retained event"]
+        Live["Live request bytes"]
+        Retain["Replay retains original request bytes<br/>Storage and capacity policy TBD"]
+        Saved["Retained request bytes"]
         Live -.-> Retain
         Retain -.-> Saved
     end
-    Live --> Stage["Same request-event stage<br/>Map event, then write to SelectedProvider"]
-    Saved --> Stage
+    Live --> Decode["Fresh decoder per attempt"]
+    Saved --> Decode
+    Decode --> Stage["Same request-event stage<br/>Map event, then write to SelectedProvider"]
     Stage --> Failure["Upstream attempt fails<br/>Record outcome"]
     Failure --> Policy{"Fallback eligible?<br/>Error, provider, retained input,<br/>and delivered output policy"}
     Policy -->|No| Stop["Finish with an error<br/>Never silently restart delivered output"]
     Policy -->|Yes| Select["Driver calls BodyStarted again<br/>Select another provider and apply its Resource"]
-    Select --> Replay["Driver supplies retained events<br/>Invoke the same stages explicitly"]
-    Replay --> Stage
+    Select --> Replay["Driver opens a fresh byte reader"]
+    Replay --> Decode
 ```
 
 Repeated calls retain Resources, processor fields, and Local values. Consumers decide what to reset. Direct mutations, successful external effects, and already-running work are not rolled back. Define eligible errors, retry limits, timeouts, retention capacity/storage, backpressure, cancellation, duplicate persistence, and usage attribution before implementation. Never silently restart a partially delivered response.
@@ -107,7 +108,7 @@ Model and route persistence exist. Inference, protocol translation, and fallback
 
 The independent `adapter` library exposes matching request/response translators. Both use `new(output_chunk_bytes, steps_before_yield)` and allocate reusable scratch storage; zero selects 16 KiB or 64 steps respectively. Each `forward(source, decoder_factory, target_sink, target_encoder).await` borrows scratch and copies output into sink-owned bytes. Scratch survives success/failure/cancellation; source/codec types can differ between calls. Even an unpolled future owns its source. Success closes the sink; failure/cancellation does not. Callers own HTTP, replay, and cleanup. Both share the incremental driver with pinned input, distinct events, bounded output, and cooperative polling. Neither requires Compallm, ECS, or HTTP. Production codecs/storage remain unimplemented. See [stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation). The root `router` crate remains unchanged.
 
-Translators compose independent decode/encode paths. [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) retains bounded events outside translators under `t2t::request::replay`; its framing is text-to-text-specific. Storage failure disables fallback without interrupting forwarding. ECS integration belongs in `adapter-sec`, not `adapter` or root `router`. Generic original-byte `Replay` remains available.
+Translation events stay in the decode/encode path. [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) retains original request bytes through `Replay` and `ReplayStore`, not decoded events. Replay defines no event serialization or framing. Concurrent ECS retention/forwarding is not implemented. The root `router` remains unchanged.
 
 ## Standalone HTTP experiment
 
