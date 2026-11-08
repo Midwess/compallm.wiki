@@ -21,7 +21,7 @@ Role construction normalizes and validates its name before generating an ID;
 group management writes must apply the shared group name validation.
 Groups contain a positive application-generated ID, organization ID, nonblank
 case-preserved name unique within that organization, description defaulting to an
-empty string. Roles include an org_owner boolean, identifying the organization Owner role independently of its name or generated ID. Role::org_owner() exposes the marker. Organization bootstrap marks its Owner role; custom roles are unmarked. A marked Owner role must not be deleted. The migration marks existing roles currently named Owner; organizations without one require manual recovery. Only one role per organization may be marked. The final direct Owner assignment must not be removed. Owner policy editing remains open. Actors holding the relevant Cedar permissions may publish policies and delegate roles or groups, subject to organization scope and Owner safeguards; those permissions can confer authority broader than the actor currently holds. Roles and groups have no edit revision; only sessions carry the
+empty string. Roles include an org_owner boolean, identifying the organization Owner role independently of its name or generated ID. Role::org_owner() exposes the marker. Organization bootstrap marks its Owner role; custom roles are unmarked. A marked Owner role must not be deleted. The migration marks existing roles currently named Owner; organizations without one require manual recovery. Only one role per organization may be marked. A direct Owner role assignment cannot be removed from any member. Owner policy editing remains open. Actors holding the relevant Cedar permissions may publish policies and delegate roles or groups, subject to organization scope and Owner safeguards; those permissions can confer authority broader than the actor currently holds. Roles and groups have no edit revision; only sessions carry the
 authorization version. No generic timestamps
 or persisted visual projections are added.
 
@@ -41,11 +41,7 @@ unassign_role and unassign_group methods remove direct assignments by ID and are
 idempotent; inherited roles remain attached through their groups. Saving
 membership assignments replaces direct role and group links, never the group's own
 roles. Save compares the previously read assignments under a membership lock and
-rejects concurrent changes. Before removing a direct Owner assignment, the Core RBAC service owns the
-last-owner decision. It checks active direct assignments and rejects removal unless another active
-member directly holds it. Scoped persistence operations provide concurrency guards
-without deciding domain rules; the decision and write must remain safe when two
-owners are removed concurrently. Every assignment-removal caller must use that service. Assignment writes and affected active-session version
+rejects concurrent changes. OrganizationMember::unassign_role rejects the removal of any directly assigned Owner role. Other role and group removals are idempotent. The repository saves validated changes without Owner-specific decisions. Assignment writes and affected active-session version
 increments commit together. An unchanged save does not invalidate sessions. This
 storage operation does not authorize a caller; management workflows must perform
 the applicable Cedar and delegation checks before invoking it.
@@ -103,8 +99,7 @@ management and custom-role/group management, excluding organization deletion and
 Owner delegation. Member receives model discovery, model metadata, and enabled-model
 invocation only. Personal account/session baseline is separate from organization
 roles. No default source permits foreign-organization resources or credential export.
-Management operations remain unimplemented; lifecycle/delegation/last-owner
-safeguards must be defined before exposing mutation APIs. No fixed-ID database
+Management operations remain unimplemented; lifecycle and authorization safeguards must be enforced before exposing mutation APIs. No fixed-ID database
 protection establishes built-in identity.
 
 The new migration inserts defaults for existing organizations, backfills every
