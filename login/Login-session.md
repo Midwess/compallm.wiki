@@ -32,9 +32,7 @@ without incrementing it; version mismatch is not part of identity matching.
 Credentials missing this required field require signin again. Middleware checks session freshness and renews stale claims. Cedar enforcement
 remains planned.
 
-Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access JWTs require a signed policy_snapshot containing merged compact plain Cedar
-and role/group relationships. Refresh JWTs contain no snapshot. Legacy access
-without this field fails; valid refresh can rebuild current authority. A signed snapshot does not replace the database record: refresh and organization switching load the current session to enforce revocation and organization changes. The complete JWT is not stored. Every lookup, renewal, and revocation uses the organization and user together, supported by a compound organization/user index.
+Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access claims require a policy_snapshot containing merged Cedar and role/group relationships. Refresh claims contain no snapshot. All authentication tokens use the signed, versioned compression wrapper; tokens issued before this format require signing in again. A signed snapshot does not replace the database record: refresh and organization switching load the current session to enforce revocation and organization changes. The complete JWT is not stored. Every lookup, renewal, and revocation uses the organization and user together, supported by a compound organization/user index.
 
 The PostgreSQL session lookup joins the organization to hydrate its current name without storing a duplicate name column in `user_sessions`. Membership queries return the organization with its member record for login, renewal, and switching. Organization names are display metadata: they do not participate in session identity matching or conditional update guards. Tokens without the required name field require signin again.
 
@@ -46,7 +44,7 @@ Normal refresh validates the signed JWT, loads its organization/user-scoped sess
 
 There is no database update, credential consumption, automatic revocation, or transaction started by renewal. It can run inside an existing transaction. Expired JWTs are already invalid and do not require revoking the session.
 
-Older refresh JWTs remain usable until their own expiry. Each valid renewal starts another 30-day JWT lifetime, so continued use can extend beyond 30 days from the original login without a fixed database deadline. A holder, including someone with a copied JWT, can keep renewing before expiry until explicit revocation or a session change.
+Previously issued refresh JWTs in the current compressed format remain usable until their own expiry. Each valid renewal starts another 30-day JWT lifetime, so continued use can extend beyond 30 days from the original login without a fixed database deadline. A holder, including someone with a copied JWT, can keep renewing before expiry until explicit revocation or a session change.
 
 ## Protected API requests
 

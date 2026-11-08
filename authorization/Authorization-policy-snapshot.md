@@ -148,9 +148,7 @@ Unchanged fields cannot overwrite a concurrent version increment. Full coordinat
 of newly created/switched sessions with future role/group invalidation writers still
 requires concurrency guards before complete end-to-end permission enforcement.
 
-Legacy access JWTs missing the required snapshot fail deserialization. A valid
-refresh JWT remains snapshot-free and can rebuild access authority without signing
-in again when its session and permissions fit. Renewal/issuance do not yet add
+Authentication requires the versioned compressed wrapper. Earlier uncompressed access, refresh, and OTP JWTs are rejected; users must sign in again. A valid compressed refresh JWT remains snapshot-free and can rebuild access authority when its session and permissions fit. Renewal/issuance do not yet add
 per-request Cedar enforcement or permission-version freshness checks. The snapshot
 is signed plaintext and is not secret. Current-user responses keep their existing
 projection and do not expose the script separately.
