@@ -114,15 +114,18 @@ policy union is not that restriction mechanism.
 
 The `zstd_dictionary` table stores shared raw-content dictionary chunks. Each row
 has a `type` from the PostgreSQL `zstd_dictionary_type` enum (initial value:
-`policy_snapshot`), a `version` stored as BIGINT constrained to the full
-u32 range, and non-null `content` (TEXT). Each chunk is UTF-8 text; its bytes are
+`access_token`), a database-generated `version` stored as BIGINT in
+`1..=4294967295`, and non-null `content` (TEXT). Each chunk is UTF-8 text; its bytes are
 concatenated for the Zstd raw-content dictionary. The composite primary key
 `(type, version)` supports type-scoped ordered retrieval up to a token's version.
 Dictionaries are application-wide and contain no user or organization data.
 
-The table definition does not enforce append-only or monotonic insertion; the future
-writer must serialize version allocation per type, reject backdated inserts, and
-prevent update/delete through database permissions or equivalent enforcement. The
+PostgreSQL assigns a globally increasing, non-cycling sequence number; the greatest
+version for each type is latest. Gaps and interleaving types are valid. Sequence
+allocation order alone does not guarantee transaction commit order; a writer must
+serialize publication per type so a lower version cannot commit after a higher one.
+The table does not prevent update/delete or explicit sequence overrides; deployment
+permissions and publication controls must enforce immutability. The
 reader confirms the requested version exists and reconstructs UTF-8 chunks in
 ascending version order. Core Dictionary owns the type, u32 version and prepared
 Zstd raw-content encoder/decoder dictionaries. `compress(&str)` prefixes the compressed frame with the SHA-256 fingerprint
@@ -137,9 +140,14 @@ concurrent misses are serialized; failures and missing versions are not cached.
 Reject calls from transaction contexts to prevent uncommitted content entering the
 shared cache. Because borrowed entries cannot be evicted, cache memory grows with
 the number and total size of distinct versions accessed over the repository lifetime.
-No TTL or latest-version lookup is provided. Append-only/monotonic database writes
+No TTL is provided. Query the maximum version of the requested type to identify
+the latest; exact-version entries stay cached. Latest selection is not cached across
+requests, so newly committed versions are visible on the next lookup. Append-only/monotonic database writes
 must be enforced before dictionary publication; editing an existing version breaks
-correctness. Token integration, seed data, activation and benchmarks remain separate;
+correctness. A manually maintained version-1 seed contains stable access-claim keys, Cedar
+vocabulary and representative default-policy fragments. Future changes append
+new migrations; there is no automatic vocabulary detection. Token integration,
+activation and performance benchmarks remain separate;
 current access tokens still contain plain Cedar.
 
 ## Issuance
