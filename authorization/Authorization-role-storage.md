@@ -114,7 +114,10 @@ column/type. Collisions fail rather than overwrite data. Downgrade refuses custo
 multiple, or group membership assignments that cannot be represented by the old
 single-role column. All indexes and queries retain organization scope.
 
-Membership hydration uses set-based scoped reads, avoiding per-group N+1 queries.
+Membership hydration uses SeaORM entity queries and typed joins, avoiding per-group N+1 queries.
+Group and member creation use short scoped transactions when their dependent
+assignment inserts require multiple writes. Role/group/member locks use SeaORM
+locking queries; persistence does not construct SQL strings.
 Signin selects the lowest-ID active organization membership, regardless of assigned
 roles. JWTs, current-user APIs and Portal identity no longer carry organizationRole;
 access authority is represented by PolicySnapshot. There is no compatibility role

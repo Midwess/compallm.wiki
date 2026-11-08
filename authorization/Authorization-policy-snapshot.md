@@ -100,7 +100,8 @@ Signin/signup build the snapshot before session insertion; oversize creates no
 login. Signup owns the transaction grouping account, organization and first-session
 writes, joining an outer transaction when present. Local snapshot/signing failures
 roll back all signup writes; email/HTTP never run inside it.
-Refresh loads current session and membership coherently in one primary statement,
+Refresh loads current session and membership coherently in one primary statement
+built with SeaORM/SeaQuery joins and a lateral assignment union,
 rebuilds the snapshot, and copies the current version into both tokens. Missing,
 revoked, disabled, removed or foreign state fails; an old refresh version may renew.
 Refresh starts no transaction or session write. It may join a caller's existing

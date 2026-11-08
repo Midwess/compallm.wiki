@@ -99,16 +99,15 @@ authentication placement. Headers must be syntactically valid and unique ignorin
 case. Only non-secret headers belong in these entities; secret-header protection
 remains unresolved for HTTP integration. Validation errors must not echo values.
 
-Validate the whole batch and generate IDs before writing. For one provider,
-`create_many` uses the normal connection scope and opens no transaction. PostgreSQL
-inserts that provider and its models in one parameterized statement using a
-data-modifying CTE, preserving atomicity if a model fails. For multiple providers,
-use one short transaction around the provider insert statements, without reads
-or external calls inside it.
+Validate the whole batch and generate IDs before writing. Persistence converts
+entities into SeaORM active models before entering a short transaction that inserts
+the provider and bulk-inserts its models. A single provider without model writes
+needs no transaction. Multiple providers share one caller-owned transaction; nested
+repository calls join it. Reads and external calls stay outside creation transactions.
 PostgreSQL's unique constraint supplies the existing-name and concurrent-conflict
 guard; a full provider listing or preliminary name lookup is unnecessary. Any
 failure rolls back the batch. Repository insertion persists the entity's model
-collection in the same statement; repository relation loading and model
+collection atomically; repository relation loading and model
 updates remain separate work. Core depends on the existing repository contract
 and scoped connection context; SQL and ORM conversions stay in PostgreSQL.
 
