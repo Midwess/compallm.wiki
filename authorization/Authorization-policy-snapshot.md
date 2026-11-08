@@ -4,37 +4,17 @@
 
 ## Scope and status
 
-Core defines a serializable Cedar bundle. AuthService::create_policy_snapshot
-accepts an already-loaded OrganizationMember and returns only PolicySnapshot. It is
-synchronous: no session lookup/creation/return, database access, signing or JWT-size
-preflight. It validates membership authority through PolicySnapshot::new.
-The caller establishes trusted identity and coherent data before calling it.
-
-Refresh owns the primary single-statement read of active session, user, organization,
-membership, direct roles and group roles. PostgreSQL's statement snapshot binds the
-returned session version and authority; missing/revoked/disabled/foreign state or an
-input version ahead of storage fails. An older refresh version can rebuild. Refresh
-passes membership to snapshot construction and Session to token issuance separately.
-JWT encoding enforces final wire size. A later commit can stale the complete pair;
-never stamp old grants with a newer version. Delivery from caller-owned transactions
-must await commit. Request freshness enforcement remains separate work.
-
-Canonical Role source remains unchanged. Snapshot construction does not authenticate
-membership or authorize policy publication.
+PolicySnapshot packs an already-loaded OrganizationMember without length checks, Cedar parsing, schema validation, or membership validation. Role creation and future membership/group write workflows own their input and relationship rules. The caller establishes trusted identity, organization scope, and coherent data before construction. Refresh reads session and membership authority together; token issuance enforces its own compression and wire bounds.
 
 ## Payload
 
 | Field | Meaning |
 | --- | --- |
-| cedar_source | One Cedar script merging all effective roles, with structurally identical statements deduplicated globally. |
+| cedar_source | Role Cedar sources joined in deterministic order; repeated assignment paths for the same role and source appear once. |
 | role_ids | Sorted distinct direct-role IDs. |
 | group_roles | Sorted map of group ID to sorted distinct assigned role IDs; map keys establish group membership. |
 
-Effective roles include direct and group-assigned roles. Duplicate assignment paths
-reuse the merged script; conflicting role definitions, group definitions, or foreign
-organization relationships fail rather than choose arbitrary authority. Empty
-roles/groups remain represented: membership can affect conditions even without a
-permit statement. Role/group metadata and display names are omitted.
+Effective roles include direct and group-assigned roles. Construction preserves each distinct role/source pair without interpreting it; empty groups remain represented. Role/group metadata and display names are omitted.
 
 User ID, organization ID, revocation, and the u32 authorization_version remain in
 Session and are not duplicated in this bundle. Serialized field names are snake_case,
@@ -46,26 +26,11 @@ IDs are organization-local. Consumers must reconstruct principal entities using
 verified Session scope and supply current resource ownership/availability/context.
 This payload alone is not an authorization entry point.
 
-Construction uses `PolicySnapshot::new(&OrganizationMember)`; `TryFrom` delegates to
-that constructor. It validates each distinct effective role source and renders the distinct policies without whitespace compaction. Independent roles run through Rayon parallel iterators using its shared
-pool; sorted maps/sets retain deterministic output regardless of scheduling.
-No per-snapshot thread pool is created. Parallel execution does not itself establish a latency gain
-for small memberships.
-
-## Cedar merging
-
-Parse and strictly schema-validate each role and the complete merged script.
-Deduplicate structurally identical policies, render each with Cedar, and separate
-statements with newlines. Preserve permit and forbid semantics, annotations,
-conditions, and resource scope. Do not compact whitespace, merge action lists,
-or remove policies based on apparent overlap. Matching forbids override permits.
+Construction uses infallible `PolicySnapshot::new(&OrganizationMember)` or `From<&OrganizationMember>`. It sorts and packs the role sources and assignment IDs without evaluating or validating them. PolicySet conversion parses the packed source when a consumer needs Cedar. Publication, organization-scope checks, and any role, group, or member limits belong to the relevant write workflows; a group currently supports at most 32 roles. Member-level limits remain to be defined.
 
 ## Size budget
 
-Compress every complete serialized authentication-token variant with the current shared Zstd dictionary; never split, truncate, or replace authority with a reference token. Application construction ceilings are 256 effective roles, 256 groups,
-1,024 assignment edges, 256 KiB total distinct source, 1,024 merged statements, and
-16 KiB serialized snapshot JSON. These are application work bounds, not AWS quotas.
-Check counts/source before Cedar parsing and JSON size after merging.
+Compress every complete serialized authentication-token variant with the current shared Zstd dictionary; never split, truncate, or replace authority with a reference token. Snapshot construction has no independent size limits; the codec and final signed-token limits still apply.
 
 The final signed token limit is 3,800 bytes for cookie and bearer modes alike.
 Encode/decode reject larger credentials with a typed size error; API delivery
