@@ -114,13 +114,14 @@ policy union is not that restriction mechanism.
 
 The `zstd_dictionary` table stores shared raw-content dictionary chunks. Each row
 has a `type` from the PostgreSQL `zstd_dictionary_type` enum (initial value:
-`access_token`), a database-generated `version` stored as BIGINT in
-`1..=4294967295`, and non-null `content` (TEXT). Each chunk is UTF-8 text; its bytes are
+`access_token`), a database-generated `version` stored as PostgreSQL INTEGER in
+`1..=2147483647`, and non-null `content` (TEXT). Each chunk is UTF-8 text; its bytes are
 concatenated for the Zstd raw-content dictionary. The composite primary key
 `(type, version)` supports type-scoped ordered retrieval up to a token's version.
 Dictionaries are application-wide and contain no user or organization data.
 
-PostgreSQL assigns a globally increasing, non-cycling sequence number; the greatest
+Core uses u32; PostgreSQL INTEGER is signed, so versions above i32::MAX are not
+representable. PostgreSQL assigns a globally increasing, non-cycling sequence number; the greatest
 version for each type is latest. Gaps and interleaving types are valid. Sequence
 allocation order alone does not guarantee transaction commit order; a writer must
 serialize publication per type so a lower version cannot commit after a higher one.
