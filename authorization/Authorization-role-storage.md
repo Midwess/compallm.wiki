@@ -17,7 +17,8 @@ Role names have a maximum of 64 Unicode characters and group names 128, after
 trimming surrounding whitespace; both must be nonblank. These limits follow
 [AWS IAM's role and group name limits](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html).
 The AWS character-set and case-insensitive uniqueness rules are not adopted.
-Core provides shared validation for these names; management writes must apply it.
+Role construction normalizes and validates its name before generating an ID;
+group management writes must apply the shared group name validation.
 Groups contain a positive application-generated ID, organization ID, nonblank
 case-preserved name unique within that organization, description defaulting to an
 empty string. Roles and groups have no edit revision; only sessions carry the
