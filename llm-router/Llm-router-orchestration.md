@@ -4,28 +4,28 @@
 
 ## Scope
 
-The consuming application can invoke SEC directly from a small async request loop. No shared Pipeline type, separate orchestration crate, or adapter pipeline/resource/processor modules are required. `hecs` stores resources, SEC schedules registered processors, and the application's loop owns byte-stream progress. This integration remains planned, not implemented. The adapter has no SEC/runtime dependency; SEC and root `router` remain unchanged.
+The `.dev/ai-api` application invokes SEC directly in `src/request.rs`. Its `forward_request` async function coordinates byte ingestion, storage, and one existing translator. No Pipeline class, separate orchestration crate, adapter ECS feature, or custom chunk-resource wrapper is required. This integration is planned; the HTTP entry point remains unchanged and no inference endpoint is added. The nested workspace depends on the existing adapter/SEC libraries without changing either library or root `router`.
 
 ## Lifecycle
 
-Configure SEC once and create a fresh Execution per request. The application reads an original byte chunk, inserts its `Bytes` handle into the Execution, and awaits a consumer-defined stage. Compatible processors may retain original bytes and feed translator input concurrently. Await both before dispatching another chunk, and drive translator progress concurrently with ingestion to avoid channel deadlock.
+The caller supplies source, decoder factory, target sink, encoder, a fresh `ReplayStore`, an existing request translator, and explicit `RequestLimits`. The function borrows the store/translator but owns attempt input and codecs immediately, even before polling. Limits bound chunk/request bytes, channel capacity, cooperative iterations, request duration, and storage-operation duration.
 
-One translator call owns decoder/encoder state for the entire attempt. Do not translate each transport chunk as a separate request: protocol values can span chunks. Stage completion may confirm storage completion and channel acceptance, not decoding or provider delivery. Stage labels, closures/functions, and request-specific state belong to the consumer rather than a reusable pipeline API.
+For each nonempty original chunk, insert `Bytes` directly as an ECS resource and run a request-local chunk stage. Two compatible async closures receive `Owned<Bytes>`: one queues a storage append and awaits acknowledgment, while the other sends the chunk into bounded translator input. SEC permits both I/O branches to overlap even on one core. Complete the stage before reading another chunk and release its payload handle afterward. Empty chunks carry no data and are skipped with bounded cooperative polling.
 
-Async processors use owned snapshots, never ECS borrow guards across awaits. If a backend future is not Send, the consumer can drive storage outside SEC tasks and exchange commands/acknowledgments. This must not strengthen the generic `ReplayStore` contract. Canceled Executions are discarded rather than resumed.
+Drive the ingestion loop, a storage worker, and exactly one `translator.forward()` future concurrently using futures-util. The decoder survives transport boundaries. Stage completion confirms storage attempt and channel acceptance, not completed decoding/provider delivery. Owned snapshots avoid ECS borrow guards across awaits. The caller-driven worker supports non-Send store futures without strengthening `ReplayStore`; source/codec/sink types add no blanket Send, Unpin, or static bounds. Interrupted Executions are discarded.
 
 ## Memory, backpressure, and failure
 
 Move the original `Bytes` handle into the resource; cloned handles share its allocation. Do not add payload copies, accumulation buffers, or event serialization for fan-out. Release the resource's handle after processing and bound any downstream queues. Visible chunk-length limits do not bound a larger transport backing allocation. Existing translator output scratch-to-Bytes copying remains unchanged.
 
-The application owns chunk/request limits, cooperative yielding, bounded buffering, request deadlines, and storage-operation timeouts. Awaiting stage completion applies backpressure to input. Async deadlines cannot preempt blocking processor/backend work.
+Awaiting stage completion applies backpressure to input. The request deadline covers ingestion, forwarding/sink backpressure, and storage finalization; each append/seal has its own timeout. Async deadlines cannot preempt blocking work.
 
-Storage failure must disable fallback while independent live forwarding continues; do not propagate it as a fatal SEC-stage error. If an attempt fails while retention remains viable, finish bounded byte retention before considering fallback. If both fail, stop unnecessary ingestion. Readiness does not validate JSON or authorize retry. Input failure/cancellation must never make partial retention ready.
+Storage failure/timeout disables fallback and future writes while live forwarding continues; it is not a fatal SEC-stage error. If an attempt fails while storage remains viable, finish bounded retention through EOF. If both fail, wake pending input waits and stop ingestion. Source errors, size violations, or failed stages prevent successful completion. Only clean source EOF and successful sealing permit a replay-ready outcome; this does not validate JSON or authorize retry.
 
-External effects already performed cannot be rolled back. Cancellation drops owned input and the Execution; asynchronous store/HTTP cleanup requires explicit supervision.
+`RequestOutcome` reports input, forwarding, and replay results separately. Forwarding is absent when its future was interrupted by the request deadline; already-observed failures are preserved. Cancellation drops input and the Execution but returns no outcome, so the caller must not infer retry readiness. The caller retains the store and must explicitly abort/clean it after failure or cancellation. No automatic async cleanup or rollback of external effects is promised.
 
 ## Integration boundary
 
-The adapter exposes byte-based translators and source-owning `Replay`, not ECS orchestration. Current `Replay` completes retention before opening readers; an application loop does not change that API automatically. Concurrent live retention, store cleanup supervision, HTTP cancellation/joining, response commitment, retry limits, and provider/model selection still require consumer implementation.
+The loop uses `ReplayStore` directly rather than the source-owning `Replay`, whose retention-before-reader API is unchanged. A successful outcome lets the caller open a new original-byte reader for a fresh decoder/encoder attempt. Callers own HTTP cancellation/joining, response commitment, retry policy, and provider/model selection. Reader-open/read errors remain backend errors, with separate caller deadlines.
 
-Replay retains original bytes only, with no decoded-event stream, event store, or event serialization. Fallback creates a new byte reader and fresh codecs without repeating once-per-request side effects.
+Replay retains original bytes only, with no event store, standalone decoder implementation, or event serialization. Fallback must not repeat once-per-request side effects. Production provider codecs and persistent backend implementations remain outside this change. Verify the application loop with `cargo test --manifest-path .dev/ai-api/Cargo.toml --test request`. No server startup or migrations are involved.
