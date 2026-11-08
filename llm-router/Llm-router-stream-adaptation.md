@@ -63,4 +63,4 @@ loop {
 }
 ```
 
-Closure of the target remains the caller's separate responsibility.
+Closure of the target remains the caller's responsibility. All-ready readers/writers can keep the outer loop runnable even without Progress; async consumers should also bound ready batches and yield between them.
