@@ -110,6 +110,23 @@ These justify checking actual wire sizes rather than copying the STS input-polic
 limit. AWS AssumeRole session restrictions intersect role authority; our merged role
 policy union is not that restriction mechanism.
 
+## Dictionary storage
+
+The `zstd_dictionary` table stores shared raw-content dictionary chunks. Each row
+has a `type` from the PostgreSQL `zstd_dictionary_type` enum (initial value:
+`policy_snapshot`), a positive `version` stored as BIGINT constrained to the full
+u32 range, and non-null binary `content` (BYTEA). The composite primary key
+`(type, version)` supports type-scoped ordered retrieval up to a token's version.
+Dictionaries are application-wide and contain no user or organization data.
+
+The table definition does not enforce append-only or monotonic insertion; the future
+writer must serialize version allocation per type, reject backdated inserts, and
+prevent update/delete through database permissions or equivalent enforcement. The
+future reader must confirm the requested version exists and reconstruct chunks in
+ascending version order. Cache by type and version; do not use concatenated trained
+dictionaries. Codec, token format, caching, seed data, activation, and performance
+measurements are separate work. Current access tokens still contain plain Cedar.
+
 ## Issuance
 
 Signin/signup build the snapshot before session insertion; oversize creates no
