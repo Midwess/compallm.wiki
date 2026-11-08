@@ -30,4 +30,4 @@ The supervisor owns retry eligibility, response commitment, HTTP cancellation/jo
 
 `cargo test -p adapter --test replay` covers original-byte retention, readers, forwarding composition, failures, cancellation, and cleanup. `cargo test -p adapter --test request_events` covers translation events independently of storage. Neither requires migrations or application startup.
 
-`cargo run -p adapter --example replay_request` demonstrates a fixed-capacity fixture store and fresh byte readers/codecs. It is not a persistent production store.
+The tests use fixed-capacity fixture storage and fresh byte readers/codecs, not a persistent production store.
