@@ -4,10 +4,10 @@
 
 ## Scope and status
 
-Core defines a serializable compact Cedar bundle. AuthService::create_policy_snapshot
+Core defines a serializable Cedar bundle. AuthService::create_policy_snapshot
 accepts an already-loaded OrganizationMember and returns only PolicySnapshot. It is
 synchronous: no session lookup/creation/return, database access, signing or JWT-size
-preflight. It validates/compacts membership authority through PolicySnapshot::new.
+preflight. It validates membership authority through PolicySnapshot::new.
 The caller establishes trusted identity and coherent data before calling it.
 
 Refresh owns the primary single-statement read of active session, user, organization,
@@ -26,7 +26,7 @@ membership or authorize policy publication.
 
 | Field | Meaning |
 | --- | --- |
-| cedar_source | One compact Cedar script merging all effective roles, with structurally identical statements deduplicated globally. |
+| cedar_source | One Cedar script merging all effective roles, with structurally identical statements deduplicated globally. |
 | role_ids | Sorted distinct direct-role IDs. |
 | group_roles | Sorted map of group ID to sorted distinct assigned role IDs; map keys establish group membership. |
 
@@ -47,32 +47,18 @@ verified Session scope and supply current resource ownership/availability/contex
 This payload alone is not an authorization entry point.
 
 Construction uses `PolicySnapshot::new(&OrganizationMember)`; `TryFrom` delegates to
-that constructor. It automatically validates and compacts each distinct effective
-role source. Independent roles run through Rayon parallel iterators using its shared
+that constructor. It validates each distinct effective role source and renders the distinct policies without whitespace compaction. Independent roles run through Rayon parallel iterators using its shared
 pool; sorted maps/sets retain deterministic output regardless of scheduling.
-Compaction is a private associated function on PolicySnapshot. No per-snapshot
-thread pool is created. Parallel execution does not itself establish a latency gain
+No per-snapshot thread pool is created. Parallel execution does not itself establish a latency gain
 for small memberships.
 
-## Cedar compaction
+## Cedar merging
 
-Use Cedar's parser and schema validator, then its JSON policy representation and
-renderer to obtain comment-free source. Use the official formatter tokenizer to
-remove unnecessary whitespace, preserving separators whenever adjoining tokens
-would change their tokenization. Never strip spaces or comments with regular
-expressions. Quoted strings, escapes, Unicode, annotations, namespace delimiters,
-conditions, and permit/forbid effects remain intact.
-
-Reparse each compact statement and compare its Cedar JSON structure with the
-original; mismatch rejects construction. Sort and deduplicate structurally identical statements
-across all effective roles. Parse and strictly schema-validate the complete merged script. Do not merge action lists, flatten conditions, remove forbids,
-replace membership tests, broaden resource scopes, or remove policies because they
-appear redundant under current assignments. Policy order has no precedence, but
-expression/condition order is retained.
-
-Reconstructing a PolicySet parses the complete script. Cedar defaults to deny;
-matching forbid overrides permit. Preserve conditional conflicts and overlapping
-grants. Reusing parsed sets by full content/schema remains future evaluation work.
+Parse and strictly schema-validate each role and the complete merged script.
+Deduplicate structurally identical policies, render each with Cedar, and separate
+statements with newlines. Preserve permit and forbid semantics, annotations,
+conditions, and resource scope. Do not compact whitespace, merge action lists,
+or remove policies based on apparent overlap. Matching forbids override permits.
 
 ## Size budget
 
@@ -80,7 +66,7 @@ Keep plain Cedar; no compression, cookie splitting, reference-token fallback, or
 truncation. Application construction ceilings are 256 effective roles, 256 groups,
 1,024 assignment edges, 256 KiB total distinct source, 1,024 merged statements, and
 16 KiB serialized snapshot JSON. These are application work bounds, not AWS quotas.
-Check counts/source before Cedar parsing and JSON size after compaction.
+Check counts/source before Cedar parsing and JSON size after merging.
 
 The final signed token limit is 3,800 bytes for cookie and bearer modes alike.
 Encode/decode reject larger credentials with a typed size error; API delivery
