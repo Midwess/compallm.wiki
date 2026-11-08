@@ -41,9 +41,11 @@ unassign_role and unassign_group methods remove direct assignments by ID and are
 idempotent; inherited roles remain attached through their groups. Saving
 membership assignments replaces direct role and group links, never the group's own
 roles. Save compares the previously read assignments under a membership lock and
-rejects concurrent changes. Before removing a direct Owner assignment, the save
-serializes competing removals on the marked role and rejects removal unless another
-active member directly holds it. Assignment writes and affected active-session version
+rejects concurrent changes. Before removing a direct Owner assignment, the Core RBAC service owns the
+last-owner decision. It checks active direct assignments and rejects removal unless another active
+member directly holds it. Scoped persistence operations provide concurrency guards
+without deciding domain rules; the decision and write must remain safe when two
+owners are removed concurrently. Every assignment-removal caller must use that service. Assignment writes and affected active-session version
 increments commit together. An unchanged save does not invalidate sessions. This
 storage operation does not authorize a caller; management workflows must perform
 the applicable Cedar and delegation checks before invoking it.
