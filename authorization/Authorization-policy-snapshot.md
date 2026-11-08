@@ -4,13 +4,13 @@
 
 ## Scope and status
 
-PolicySnapshot packs an already-loaded OrganizationMember without length checks, Cedar parsing, schema validation, or membership validation. Role creation and future membership/group write workflows own their input and relationship rules. The caller establishes trusted identity, organization scope, and coherent data before construction. Refresh reads session and membership authority together; token issuance enforces its own compression and wire bounds.
+PolicySnapshot packs an already-loaded OrganizationMember without length checks or membership validation. It compacts Cedar whitespace for token transport while preserving policy semantics; malformed source is retained unchanged. Role creation and future membership/group write workflows own their input and relationship rules. The caller establishes trusted identity, organization scope, and coherent data before construction. Refresh reads session and membership authority together; token issuance enforces its own compression and wire bounds.
 
 ## Payload
 
 | Field | Meaning |
 | --- | --- |
-| cedar_source | Role Cedar sources joined in deterministic order; repeated assignment paths for the same role and source appear once. |
+| cedar_source | Role Cedar sources compacted for transport and joined in deterministic order; repeated assignment paths for the same role and source appear once. |
 | role_ids | Sorted distinct direct-role IDs. |
 | group_roles | Sorted map of group ID to sorted distinct assigned role IDs; map keys establish group membership. |
 
@@ -25,7 +25,7 @@ IDs are organization-local. Consumers must reconstruct principal entities using
 verified Session scope and supply current resource ownership/availability/context.
 This payload alone is not an authorization entry point.
 
-Construction uses infallible `PolicySnapshot::new(&OrganizationMember)` or `From<&OrganizationMember>`. It sorts and packs the role sources and assignment IDs without evaluating or validating them. PolicySet conversion parses the packed source when a consumer needs Cedar. Publication, organization-scope checks, and any role, group, or member limits belong to the relevant write workflows; a group currently supports at most 32 roles. Member-level limits remain to be defined.
+Construction uses infallible `PolicySnapshot::new(&OrganizationMember)` or `From<&OrganizationMember>`. It sorts and packs role sources and assignment IDs, using Cedar tokenization to remove only unnecessary whitespace. It retains comments and source semantics; if tokenization cannot safely compact a source it retains that source unchanged. Stored role source is never modified. PolicySet conversion parses the packed source when a consumer needs Cedar. Publication, organization-scope checks, and any role, group, or member limits belong to the relevant write workflows; a group currently supports at most 32 roles. Member-level limits remain to be defined.
 
 ## Size budget
 
@@ -58,28 +58,11 @@ policy union is not that restriction mechanism.
 
 ## Dictionary storage
 
-The `zstd_dictionary` table stores shared raw-content dictionary chunks. Each row
-has a `type` from the PostgreSQL `zstd_dictionary_type` enum (initial value:
-`access_token`), a database-generated `version` stored as PostgreSQL INTEGER in
-`1..=2147483647`, and non-null `content` (TEXT). Each chunk is UTF-8 text; its bytes are
-concatenated for the Zstd raw-content dictionary. The composite primary key
-`(type, version)` supports type-scoped ordered retrieval up to a token's version.
-Dictionaries are application-wide and contain no user or organization data.
+The `zstd_dictionary` table stores UTF-8 training samples. Each row has a dictionary type, positive 32-bit database-generated batch version, zero-based sample index, and TEXT content. The composite key `(type, version, sample_index)` gives deterministic sample ordering. A batch allocates one sequence version and shares it across its sample rows. The latest version is the greatest committed version for the type; publication must serialize batches so lower versions cannot commit later. Rows are immutable after publication.
 
-Core uses u32; PostgreSQL INTEGER is signed, so versions above i32::MAX are not
-representable. PostgreSQL assigns a globally increasing, non-cycling sequence number; the greatest
-version for each type is latest. Gaps and interleaving types are valid. Sequence
-allocation order alone does not guarantee transaction commit order; a writer must
-serialize publication per type so a lower version cannot commit after a higher one.
-The table does not prevent update/delete or explicit sequence overrides; deployment
-permissions and publication controls must enforce immutability. The
-reader confirms the requested version exists and reconstructs UTF-8 chunks in
-ascending version order. Core DCompression owns the type, u32 version and prepared
-Zstd raw-content encoder/decoder dictionaries. Async `compress(&str)` and `decompress(&str)` execute CPU-intensive work on Tokio’s blocking pool. `compress(&str)` prefixes the compressed frame with the SHA-256 fingerprint
-of the exact dictionary bytes and returns unpadded URL-safe Base64 and `decompress(&str)` returns UTF-8, with 256 KiB limits on input
-and decoded output. Invalid Base64, a mismatched dictionary fingerprint, incompatible compressed data
-and invalid UTF-8 fail without a partial result. The fingerprint identifies dictionary
-bytes; it is not authentication. Token consumers must verify signatures first. The dictionary is not a signing/encryption key.
+For a requested version, read all samples of that type with version less than or equal to it, ordered by version and sample index, and train the Zstd dictionary from the individual samples with the pinned trainer and fixed capacity. Training and prepared dictionaries are cached per type and version. Training failure or a mismatched fingerprint fails closed. All instances must use compatible pinned Zstd training versions and identical sample order; retain historical samples for the lifetime of issued tokens. Training samples contain no user or organization secrets.
+
+Core DCompression owns the type, u32 version and prepared Zstd dictionaries. Async compression and decompression run on Tokio’s blocking pool. The encoded payload includes a SHA-256 fingerprint of the trained dictionary and a compressed frame, with 256 KiB input/output bounds. Verify JWT signatures before loading or decompressing tokens; the fingerprint is not authentication or a secret.
 
 The concrete PostgreSQL repository caches immutable dictionaries by (type, version)
 and returns references tied to its lifetime. Cache misses query the primary once and
@@ -90,8 +73,7 @@ No TTL is provided. Query the maximum version of the requested type to identify
 the latest; exact-version entries stay cached. Latest selection is not cached across
 requests, so newly committed versions are visible on the next lookup. Append-only/monotonic database writes
 must be enforced before dictionary publication; editing an existing version breaks
-correctness. A manually maintained version-1 seed contains stable access-claim keys, Cedar
-vocabulary and representative default-policy fragments. Future changes append
+correctness. A manually maintained version-1 seed inserts separate training samples for compact authentication keys, Cedar vocabulary and representative default policies. Future changes append
 new migrations; there is no automatic vocabulary detection. AccessToken::compress consumes a token and wraps its serialized, dictionary-compressed form in the Compressed(CompressedToken) variant. AccessToken::encode signs that variant; AccessToken::decode first verifies the JWT, then decompresses a Compressed variant using its referenced dictionary, decrypts an Encrypted variant, or validates a user or refresh variant directly. AuthService selects the latest committed dictionary and calls compress before encoding. Short keys are part of the signed token format; old token encodings are not accepted after a coordinated cutover. OTP tokens are encrypted before compression; token encryption is async and runs its cryptographic work on Tokio’s blocking pool. Nested compression and plaintext OTP issuance are rejected. Verify the JWT signature and expiry before loading the exact dictionary and decompressing; missing or invalid dictionaries fail closed. Previously published versions remain available for the lifetime of every issued token, including refresh tokens. OTP claims remain encrypted. No other token transport path performs compression or decompression. Decompression retains the 256 KiB bound. Fetch the latest dictionary before signup’s own write transaction; an enclosing caller transaction uses the separate committed dictionary connection. Never put uncommitted dictionary data in the cache. Dictionary activation performance benchmarks remain separate.
 
 ## Issuance
