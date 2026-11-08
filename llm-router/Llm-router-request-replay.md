@@ -20,7 +20,7 @@ Reader-open/read failures do not change sealed storage. Backends must report tru
 
 ## Translation and fallback
 
-Each attempt passes a fresh byte reader, decoder factory, `futures_io::AsyncWrite` target, and encoder to `Text2TextRequestTranslator::forward`. The decoder reconstructs translation events from original input each time. The encoder receives the selected provider/model configuration for that attempt; replay does not select providers or rewrite the stored request model field.
+Each attempt passes a fresh `futures_io::AsyncRead` reader, decoder factory, `AsyncWrite` target, and encoder to `Text2TextRequestTranslator::forward`. ReplayStore readers remain byte streams; map their errors to `io::Error` and bridge them with `TryStreamExt::into_async_read()`. Such a bridge can copy source chunks into the persistent input buffer. The decoder reconstructs translation events each time. Provider/model selection belongs to the attempt's encoder; replay never rewrites stored bytes.
 
 `RequestEvent` values are transient translation data inside forwarding. `RequestDecoder` defines the decoder contract; no standalone decoder-stream implementation or event-storage path exists. Byte-based `forward` drives decoding, provider encoding, and borrowed output writes. Unsupported provider features fail explicitly until their codec contracts exist.
 

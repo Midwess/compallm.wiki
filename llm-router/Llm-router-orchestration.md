@@ -8,7 +8,7 @@ The consuming application can invoke SEC directly from an async request loop tha
 
 ## Lifecycle
 
-The consumer supplies source, decoder factory, an `AsyncWrite` target, encoder, a fresh `ReplayStore`, and an existing request translator. The request function should own its attempt input/codecs immediately and borrow store/translator as needed. Bounds cover chunk/request bytes, channel capacity, cooperative iterations, request duration, and storage-operation duration; no shared configuration or outcome type is imposed.
+The consumer supplies original bytes for retention, a decoder factory, an `AsyncWrite` target, encoder, a fresh `ReplayStore`, and an existing translator. Translation now reads `AsyncRead` directly into a persistent input allocation. Bridging retained/queued byte streams to AsyncRead may add a boundary copy; do not promise copy-free input fan-out across that bridge. The request function should own attempt input/codecs and borrow store/translator as needed. Bounds cover input, queues, cooperative work, request duration, and storage operations.
 
 For each nonempty original chunk, insert `Bytes` directly as an ECS resource and run a request-local chunk stage. Two compatible async closures receive `Owned<Bytes>`: one queues a storage append and awaits acknowledgment, while the other sends the chunk into bounded translator input. SEC permits both I/O branches to overlap even on one core. Complete the stage before reading another chunk and release its payload handle afterward. Empty chunks carry no data and are skipped with bounded cooperative polling.
 
@@ -16,7 +16,7 @@ Drive the ingestion loop, a storage worker, and exactly one `translator.forward(
 
 ## Memory, backpressure, and failure
 
-Move the original `Bytes` handle into the resource; cloned handles share its allocation. Do not add payload copies, accumulation buffers, or event serialization for fan-out. Release the resource's handle after processing and bound downstream queues. Visible chunk-length limits do not bound a larger transport backing allocation. The translator borrows its output scratch directly for writer calls without allocating emitted `Bytes`; writer-internal buffering is outside that guarantee.
+Move original `Bytes` handles into resources; clones share allocations. Do not serialize events or accumulate requests for fan-out. Release processed handles and bound downstream queues; visible lengths do not bound larger backing allocations. The translator retains input/output allocations for its lifetime and borrows output for writes without emitted Bytes. Stream bridges and codec/reader/writer-internal storage are outside that guarantee; future copy-free replay teeing needs an explicit borrowed-read storage contract rather than an implicit promise.
 
 Awaiting stage completion applies backpressure to input. The request deadline covers ingestion, forwarding/writer backpressure, and storage finalization; each append/seal has its own timeout. Async deadlines cannot preempt blocking work.
 
