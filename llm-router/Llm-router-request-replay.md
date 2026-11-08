@@ -4,7 +4,7 @@
 
 ## Scope and contracts
 
-Replay retains the original request body as bytes, never decoded messages, translation events, or provider output. No event serialization format exists. The source-owning `Replay` API and optional SEC [request pipeline](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration) use the same `ReplayStore` contract. Production codecs, persistent backends, and HTTP fallback remain unimplemented.
+Replay retains the original request body as bytes, never decoded messages, translation events, or provider output. No event serialization format exists. `Replay` owns source consumption and uses the `ReplayStore` contract independently of ECS. Production codecs, persistent backends, concurrent live retention/forwarding, and HTTP fallback remain unimplemented.
 
 `adapter::replay::Replay::new(source, store)` owns the original byte stream and its storage backend. `retain().await` incrementally appends source bytes in order, then seals storage. `open_reader().await` ensures retention and returns an owned reader starting at byte zero. Whole requests and conversations must not be collected in RAM; backends enforce capacity and bounded buffering.
 
@@ -16,7 +16,7 @@ The private state machine controls Fresh → Retaining → Ready and Closing →
 
 Reader-open/read failures do not change sealed storage. Backends must report truncation or expiry as errors, not clean EOF. `close().await` releases the source and calls backend cleanup; successful cleanup is idempotent and failed/canceled cleanup is retryable. Drop cannot guarantee asynchronous cleanup. Source EOF does not imply valid provider JSON: the decoder validates syntax and semantics when translating a reader.
 
-The source-owning `Replay` completes retention before opening its first reader and propagates retention errors. The optional `RequestPipeline` instead appends original chunks while one translator runs concurrently. Its append/seal failure or timeout disables replay and continues independent live forwarding. Readers require complete source EOF and successful sealing. Cancellation and incomplete input never make partial data ready. Cleanup remains explicit and retryable in both APIs.
+`Replay` completes retention before opening its first reader and propagates retention errors. It does not provide a concurrent live-forwarding path. A future [application-local SEC loop](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration) must keep live forwarding running with fallback disabled when storage fails; that behavior is not implemented by this source-owning API. Readers require complete source EOF and successful sealing. Cleanup remains explicit and retryable.
 
 ## Translation and fallback
 
