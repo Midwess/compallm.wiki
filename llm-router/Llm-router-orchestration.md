@@ -4,7 +4,7 @@
 
 ## Scope
 
-The adapter's optional `pipeline` feature owns concurrent request-byte retention and translation. `pipeline.rs` coordinates input, forwarding, storage, and failure handling; `resources.rs` defines original-byte chunk resources and replay status; `processors.rs` dispatches the two SEC branches. No separate orchestrator crate is required. This integration is planned; production provider codecs, persistent stores, HTTP supervision, and provider selection remain outside it. Default adapter builds have no SEC/runtime dependency. Root `router` and SEC itself remain unchanged.
+The adapter's optional `pipeline` feature implements concurrent request-byte retention and translation. `pipeline.rs` coordinates input, forwarding, storage, and failure handling; `resources.rs` defines original-byte chunk resources and replay status; `processors.rs` dispatches the two SEC branches. No separate orchestrator crate is required. Production provider codecs, persistent stores, HTTP supervision, and provider selection remain outside this integration scaffold. Default adapter builds have no SEC/runtime dependency. Root `router` and SEC itself remain unchanged.
 
 ## Lifecycle
 
@@ -26,7 +26,7 @@ Input failure, size violation, cancellation, or unsuccessful completion prevents
 
 ## Integration boundary
 
-`pipeline.open_reader()` returns a fresh owned original-byte reader only when Ready; `close()` explicitly releases storage, remains retryable after cleanup failure, and never restores readiness. Mark writes unavailable before awaiting them so cancellation cannot expose partial data. The source-owning `Replay` API remains unchanged; the pipeline uses the same byte-store contract without sharing ownership of a live source. No decoded-event stream, event store, framing, or event serialization is introduced.
+`pipeline.open_reader()` returns a fresh owned original-byte reader only when Ready; `close()` explicitly releases storage, remains retryable after cleanup failure/cancellation, and never restores readiness. Separate reader creation and cleanup calls need caller deadlines. Mark writes unavailable before awaiting them so cancellation cannot expose partial data. Each pipeline records one request; fallback uses its readers, not another live `run`. The source-owning `Replay` API remains unchanged; the pipeline uses the same byte-store contract without sharing ownership of a live source. No decoded-event stream, event store, framing, or event serialization is introduced.
 
 HTTP cancellation/joining, response commitment, provider/model configuration, retry limits, and once-per-request side effects remain the consumer's responsibility. Fallback uses a new byte reader and fresh codecs. Store cleanup is explicit rather than blocking live forwarding after a storage failure; Drop cannot guarantee asynchronous cleanup.
 
