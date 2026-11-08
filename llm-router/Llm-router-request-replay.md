@@ -1,18 +1,18 @@
-# Neutral request replay
+# Request replay
 
-[Home](https://github.com/Midwess/compallm/wiki/Home) → [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router) → Neutral request replay
+[Home](https://github.com/Midwess/compallm/wiki/Home) → [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router) → Request replay
 
 ## Scope and contracts
 
-The solution separates request decoding from encoding so fallback can change provider and model without replaying provider-specific output. Neutral decoding, replay, and the ECS request pipeline are implemented as a scaffold; production provider codecs, persistent backends, and HTTP fallback remain outside it.
+The solution separates request decoding from encoding so fallback can change provider and model without replaying provider-specific output. Event decoding, replay, and the ECS request pipeline are implemented as a scaffold; production provider codecs, persistent backends, and HTTP fallback remain outside it.
 
-`adapter::t2t::request::decode` turns byte input into an incremental `RequestEvent` stream. One decoder survives the entire input, including transport chunk boundaries. `Text2TextRequestTranslator::forward_events` encodes events into a byte sink with the translator's reusable output scratch. Existing byte-to-byte `forward` remains supported. Response forwarding is unchanged.
+`adapter::t2t::request::decode` turns byte input into an incremental `RequestEvent` stream. The function and decoding stream live beside `RequestDecoder` in `decoder.rs`; the encoding stream lives beside `RequestEncoder` in `encoder.rs`. One decoder survives the entire input, including transport chunk boundaries. `Text2TextRequestTranslator::forward_events` encodes events into a byte sink with the translator's reusable output scratch. Existing byte-to-byte `forward` remains supported. Response forwarding is unchanged.
 
 Events contain provider-neutral content and bounded fragments, never a resolved provider model name. Provider/model selection belongs to each attempt's encoder configuration. The initial vocabulary is message/text events; unsupported tools and provider-specific semantics fail explicitly until their neutral contracts exist. No whole conversation, large message, or tool argument collection is allowed.
 
 ## Retention and framing
 
-`adapter::neutral_replay::NeutralReplay` owns retention lifecycle, not input or encoding. It wraps the existing byte-storage backend contract using a versioned framed representation of neutral events. The original-byte `Replay` API remains unchanged. The `NRS1` format prefixes each bounded payload with a tag and big-endian 32-bit length. Readers reject unknown versions/tags, oversized lengths, invalid ordering, incomplete frames, and missing completion markers. They validate backend EOF after the completion marker and reconstruct events incrementally without loading the retained body.
+`adapter::request_replay::RequestReplay` owns retention lifecycle, not input or encoding. `RequestReplayError` reports its failures. It wraps the existing byte-storage backend contract using a versioned framed representation of request events. The original-byte `Replay` API remains unchanged. The `NRS1` format prefixes each bounded payload with a tag and big-endian 32-bit length. Readers reject unknown versions/tags, oversized lengths, invalid ordering, incomplete frames, and missing completion markers. They validate backend EOF after the completion marker and reconstruct events incrementally without loading the retained body.
 
 Retention states distinguish Recording, Ready, Disabled, and Closed. Mark writes/sealing unavailable before awaiting them so cancellation cannot expose partial data. Only validated input completion and successful marker write/seal make retention Ready. Readers start from event zero and are available only when Ready. Backend failures, capacity exhaustion, canceled writes, or input failure make retention unavailable. Cleanup is explicit, retryable, and never turns disabled retention back into Ready. Drop cannot guarantee async cleanup.
 
@@ -34,4 +34,4 @@ When the request completes, callers inspect both forwarding outcome and retentio
 
 Tests cover chunk-split decoding, bounded frames, round-trip replay, validated EOF, per-attempt model encoding, concurrent event branches, backpressure, cancellation, early attempt failure with completed retention, and append/seal failures that preserve live forwarding while prohibiting fallback. Backend cleanup failure must not restore readiness. No migrations or application startup are needed.
 
-Run `cargo test -p adapter --test neutral_replay` and `cargo test -p adapter-sec --test pipeline` for these contracts. Test backends have fixed capacities; they are not persistent production stores.
+Run `cargo test -p adapter --test request_replay` and `cargo test -p adapter-sec --test pipeline` for these contracts. Test backends have fixed capacities; they are not persistent production stores.

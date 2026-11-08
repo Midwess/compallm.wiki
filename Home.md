@@ -20,7 +20,7 @@ Compallm is an organization workspace for using LLMs across providers, governing
 | Understand a feature's behavior and architecture | [Feature guide](https://github.com/Midwess/compallm/wiki/Feature-guide) |
 | Understand Router execution and plugins | [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec) |
 | Understand body translation and replay boundaries | [Stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation) |
-| Retain provider-neutral requests for fallback | [Neutral request replay](https://github.com/Midwess/compallm/wiki/Llm-router-neutral-replay) |
+| Retain request events for fallback | [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) |
 | Understand browser session state | [Session integration](https://github.com/Midwess/compallm/wiki/Portal-session) |
 | Share API and UI input rules | [Shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation) |
 | Understand reusable provider defaults | [Provider templates](https://github.com/Midwess/compallm/wiki/Provider-templates) |

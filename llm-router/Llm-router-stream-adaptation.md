@@ -12,7 +12,7 @@ The pull-driven driver drains encoder work before reading input. Constructors ta
 
 Driver limits do not bound all memory: the input can supply a large backing allocation, and codecs must independently bound retained fragments, nesting, metadata, and deferred fields. Arbitrary JSON ordering may require deferral; overflow rejection versus codec-level spooling remains unresolved. Whole conversations, event collections, and large tool arguments must not be accumulated in RAM.
 
-The driver and minimal events are foundation work. [Neutral request replay](https://github.com/Midwess/compallm/wiki/Llm-router-neutral-replay) defines event retention and ECS integration. Production OpenAI/Anthropic JSON/SSE codecs, concrete persistent backends, and HTTP fallback remain unimplemented. No general protocol-pair compatibility is promised.
+The driver and minimal events are foundation work. [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) defines event retention and ECS integration. Production OpenAI/Anthropic JSON/SSE codecs, concrete persistent backends, and HTTP fallback remain unimplemented. No general protocol-pair compatibility is promised.
 
 ## Processing and replay ownership
 
