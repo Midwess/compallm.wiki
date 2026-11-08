@@ -120,8 +120,7 @@ bytes; it is not authentication. Token consumers must verify signatures first. T
 The concrete PostgreSQL repository caches immutable dictionaries by (type, version)
 and returns references tied to its lifetime. Cache misses query the primary once and
 concurrent misses are serialized; failures and missing versions are not cached.
-Reject calls from transaction contexts to prevent uncommitted content entering the
-shared cache. Because borrowed entries cannot be evicted, cache memory grows with
+The application repository uses a dedicated committed database context even when callers are inside a transaction, so uncommitted dictionary content never enters the shared cache. Repositories without a dedicated context reject transaction-scoped reads. Because borrowed entries cannot be evicted, cache memory grows with
 the number and total size of distinct versions accessed over the repository lifetime.
 No TTL is provided. Query the maximum version of the requested type to identify
 the latest; exact-version entries stay cached. Latest selection is not cached across
@@ -129,7 +128,7 @@ requests, so newly committed versions are visible on the next lookup. Append-onl
 must be enforced before dictionary publication; editing an existing version breaks
 correctness. A manually maintained version-1 seed contains stable access-claim keys, Cedar
 vocabulary and representative default-policy fragments. Future changes append
-new migrations; there is no automatic vocabulary detection. AuthService serializes every token variant, compresses it with the newest committed access_token dictionary, and signs a wrapper containing its dictionary version and compressed payload. Verify the JWT signature and expiry before loading the exact dictionary and decompressing; missing or invalid dictionaries fail closed. Previously published versions remain available for the lifetime of every issued token, including refresh tokens. OTP claims remain encrypted. Token entities do not select or use dictionaries. Decompression retains the 256 KiB bound. Fetch the latest dictionary before signup’s write transaction; never put uncommitted dictionary data in the cache. Dictionary activation performance benchmarks remain separate.
+new migrations; there is no automatic vocabulary detection. AuthService serializes every token variant, compresses it with the newest committed access_token dictionary, and signs a wrapper containing its dictionary version and compressed payload. Verify the JWT signature and expiry before loading the exact dictionary and decompressing; missing or invalid dictionaries fail closed. Previously published versions remain available for the lifetime of every issued token, including refresh tokens. OTP claims remain encrypted. Token entities do not select or use dictionaries. Decompression retains the 256 KiB bound. Fetch the latest dictionary before signup’s own write transaction; an enclosing caller transaction uses the separate committed dictionary connection. Never put uncommitted dictionary data in the cache. Dictionary activation performance benchmarks remain separate.
 
 ## Issuance
 
