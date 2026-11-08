@@ -36,4 +36,4 @@ Any future [application-local SEC integration](https://github.com/Midwess/compal
 
 ## HTTP integration
 
-Axum `Body::into_data_stream()` can supply original bytes. The output must implement `futures_io::AsyncWrite`; Tokio writers can use tokio-util's write compatibility adapter. An owned-chunk interface such as `reqwest::Body::wrap_stream` cannot directly borrow translator scratch. Bridging it may require buffering/copying and is not a zero-copy adapter feature. HTTP framing, status/headers, cancellation, and response commitment remain outside translation. The `.dev/ai-api` HTTP endpoint is unchanged; no inference handler is provided.
+Axum `Body::into_data_stream()` can supply original bytes. The output must implement `futures_io::AsyncWrite`; Tokio writers can use tokio-util's write compatibility adapter. An owned-chunk interface such as `reqwest::Body::wrap_stream` cannot directly borrow translator scratch. Bridging it may require buffering/copying and is not a zero-copy adapter feature. HTTP framing, status/headers, cancellation, and response commitment remain outside translation. No inference handler is provided.

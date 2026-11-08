@@ -108,10 +108,10 @@ Model and route persistence exist. Inference, protocol translation, and fallback
 
 The independent `adapter` library exposes matching request/response translators. Both use `new(output_chunk_bytes, steps_before_yield)`; zero selects 16 KiB or 64 steps. Each owns the current source `Bytes` handle and one reusable output buffer. `forward(source, decoder_factory, target_writer, target_encoder).await` writes borrowed output through `futures_io::AsyncWrite`, without copying into emitted `Bytes`. Buffers survive calls; each new attempt clears old input. Source/codec types can differ between calls. Even an unpolled future owns its source. Success flushes/closes the writer; failure/cancellation does neither. Callers own HTTP, replay, and cleanup. Both share the incremental driver with pinned input, distinct events, bounded output, and cooperative polling. Neither requires Compallm, ECS, or HTTP. Production codecs/storage remain unimplemented. See [stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation). Root `router` remains unchanged.
 
-Translation events remain transient. [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) retains original bytes, never events. [Application-local orchestration](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration) lives in `.dev/ai-api/src/request.rs`, invoking SEC directly without a Pipeline class. The adapter remains ECS-independent; root `router` remains unchanged.
+Translation events remain transient. [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) retains original bytes, never events. [Application-local orchestration](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration) can invoke SEC directly without a Pipeline class; consumer wiring remains planned. The adapter remains ECS-independent; root `router` remains unchanged.
 
-## Standalone HTTP experiment
+## HTTP integration
 
-The independent `.dev/ai-api` workspace serves plain-text OK at GET / on 127.0.0.1:3000. Its application-local request loop has no HTTP inference wiring, Router integration, database access, or migrations. Bind/serve errors propagate.
+HTTP integrations must supply a borrowed-write target compatible with AsyncWrite and own network cancellation and response commitment. No inference endpoint is provided by the adapter.
 
 See [Router contracts](https://github.com/Midwess/compallm/wiki/Llm-router-contracts), [models and providers](https://github.com/Midwess/compallm/wiki/Model-models-and-providers), and [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway).
