@@ -18,13 +18,13 @@ The driver and minimal events are foundation work. [Request replay](https://gith
 
 Both translators own input/output Vec allocations created in new. Neither is resized, replaced, or transferred by configuration or processing. Allocations last until translator drop. Read cursors and output offsets track valid slices; no emitted Bytes, third transport buffer, or whole-chunk input copy is introduced. Codec/reader/writer-internal storage remains separate.
 
-All four setters are required before processing. They take ownership immediately and return mutable self on success. Configuration/state errors do not corrupt progress. Active attempts reject replacement. After Finished or an I/O/codec failure, the first setter clears all four stored components and resets cursors; supply four fresh components for the next attempt. Finished cannot be reconfigured while flush remains pending. Dropping an unpolled or canceled next/flush future releases its borrow but keeps the stored components and progress. Resume the same I/O method; abandon an unfinished attempt by dropping its translator. The library neither closes targets nor performs asynchronous cleanup on Drop.
+All four setters are required before processing and return mutable self on success. State errors preserve progress. Active attempts reject replacement. After Finished or I/O/codec failure, the first setter drops all old components and resets cursors; supply four fresh components. Finished reconfiguration waits for any pending flush. Dropping a step future keeps stored components/progress; resume the same I/O method. Abandon active attempts by dropping the translator. No method calls poll_close or performs async cleanup on Drop. Owned component values follow their own Drop behavior; pass a borrowed/pinned writer reference to retain caller ownership.
 
 Translation processes live input without retention. Late validation can follow partial provider output. Callers own deadlines, limits, prevalidation, replay, writer closure, and partial-target disposal. Retries require fresh sources and codecs.
 
 Independent `Replay::new(source, store)` incrementally retains/seals through `retain().await`; `open_reader().await` ensures retention and opens an owned reader at byte zero. Private synchronous `ReplayState::proceed(ReplayEvent)` returns `ReplayAction` or `ReplayStateError`, controlling Fresh → Retaining → Ready and Closing → Closed. Set before awaits, Retaining blocks incomplete reuse; Closing blocks readers but permits cleanup retries. Successful `close()` is idempotent. Reader failures preserve sealed storage. Unpolled operations change nothing. Retention self-wakes/yields every 64 chunks. No tasks are spawned; Drop cannot guarantee asynchronous cleanup.
 
-The `ReplayStore` trait is unchanged. Backends bound capacity, define live-reader cleanup, and report truncation/expiry; seal does not imply durability. `ReplayError` distinguishes input, storage, incomplete retention, and closed lifecycle. Pass each `replay.open_reader().await?` as the forwarding source; its first reader requires full retention. Callers own retry eligibility, partial-target disposal, and cleanup. `tests/replay.rs` demonstrates bounded fixture storage, not a production backend. Concurrent live retention/forwarding is not implemented.
+ReplayStore is unchanged. Backends bound capacity, define live-reader cleanup, and report truncation/expiry; seal does not imply durability. ReplayError distinguishes input, storage, incomplete retention, and closed lifecycle. Configure each fresh replay reader as source after its AsyncRead bridge; opening the first requires full retention. Callers own retry eligibility, partial-target disposal, and cleanup. Tests use bounded fixture storage, not a production backend. Concurrent live retention is not implemented.
 
 Shared `TranslationError` distinguishes input/codec failures, target io errors, missing components, and invalid operation order. I/O/codec errors make an attempt failed until reconfiguration. `flush().await` writes only the unflushed suffix and calls poll_flush; it never calls poll_close, including after Finished. Persist offsets as each partial write succeeds; cancellation during write/flush can resume without duplicate bytes. Pending output blocks next/translate until flush succeeds. WriteZero and invalid lengths fail explicitly. Cooperative yielding bounds ready partial writes. No tasks are spawned.
 
@@ -37,3 +37,30 @@ Any future [application-local SEC integration](https://github.com/Midwess/compal
 ## HTTP integration
 
 Inputs already implementing `futures_io::AsyncRead` fill translator-owned storage directly. Axum body streams and byte-replay readers require a Stream-to-AsyncRead bridge such as `TryStreamExt::into_async_read()` after mapping errors to `io::Error`; that bridge may copy owned source chunks into the input slice. Tokio I/O can use tokio-util compatibility adapters. An owned-chunk output such as `reqwest::Body::wrap_stream` cannot directly borrow output scratch. Bridge buffering/copies, HTTP framing, headers, cancellation, and commitment remain outside translation. No inference handler is provided.
+
+## Caller loop
+
+A Tokio caller configures concrete components and drives the progress states explicitly:
+
+```rust
+use adapter::codec::TranslateStep;
+
+translator.set_source_stream(reader)?
+    .set_target_stream(writer)?
+    .set_decoder(decoder)?
+    .set_encoder(encoder)?;
+
+loop {
+    match translator.translate()? {
+        TranslateStep::NeedInput => { translator.next().await?; }
+        TranslateStep::OutputReady(_) => translator.flush().await?,
+        TranslateStep::Progress => tokio::task::yield_now().await,
+        TranslateStep::Finished => {
+            translator.flush().await?;
+            break;
+        }
+    }
+}
+```
+
+Closure of the target remains the caller's separate responsibility.
