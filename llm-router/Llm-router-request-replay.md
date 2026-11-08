@@ -20,9 +20,9 @@ Reader-open/read failures do not change sealed storage. Backends must report tru
 
 ## Translation and fallback
 
-Each attempt passes a fresh `futures_io::AsyncRead` reader, decoder factory, `AsyncWrite` target, and encoder to `Text2TextRequestTranslator::forward`. ReplayStore readers remain byte streams; map their errors to `io::Error` and bridge them with `TryStreamExt::into_async_read()`. Such a bridge can copy source chunks into the persistent input buffer. The decoder reconstructs translation events each time. Provider/model selection belongs to the attempt's encoder; replay never rewrites stored bytes.
+Each attempt configures a fresh AsyncRead source, AsyncWrite target, decoder, and encoder through translator setters. Drive next, translate, and flush until Finished, handling Progress and final flushing explicitly; close the target outside the translator. ReplayStore readers remain streams: map errors to io::Error and bridge with TryStreamExt::into_async_read(). Such bridges may copy chunks into persistent input storage. Provider/model selection belongs to the attempt's encoder; replay never rewrites stored bytes.
 
-`RequestEvent` values are transient translation data inside forwarding. `RequestDecoder` defines the decoder contract; no standalone decoder-stream implementation or event-storage path exists. Byte-based `forward` drives decoding, provider encoding, and borrowed output writes. Unsupported provider features fail explicitly until their codec contracts exist.
+RequestEvent values are transient translation data. RequestDecoder defines the decoder contract; no standalone decoder-stream or event-storage path exists. translate drives decoding/encoding, next reads, and flush writes borrowed output. Unsupported features fail explicitly until their codec contracts exist.
 
 The supervisor owns retry eligibility, response commitment, HTTP cancellation/joining, deadlines, and attempt limits. Complete retention is necessary but not sufficient for fallback. Never silently restart a committed response. Retries must not repeat once-per-request persistence or billing side effects.
 
