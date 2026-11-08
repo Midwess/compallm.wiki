@@ -35,6 +35,15 @@ Assignment tables have no surrogate ID or timestamps. Composite primary keys
 prevent duplicate assignments. Every new table contains `organization_id` and
 every new primary, unique, and secondary index begins with that column.
 
+OrganizationMember assigns direct roles and group memberships by organization-scoped
+identity; duplicate assignments are no-ops and foreign records are rejected. Saving
+membership assignments replaces direct role and group links, never the group's own
+roles. Save compares the previously read assignments under a membership lock and
+rejects concurrent changes. Assignment writes and affected active-session version
+increments commit together. An unchanged save does not invalidate sessions. This
+storage operation does not authorize a caller; management workflows must perform
+the applicable Cedar and delegation checks before invoking it.
+
 ## Query indexes
 
 | Table | Primary key | Additional index | Supported reads |
