@@ -21,7 +21,7 @@ Role construction normalizes and validates its name before generating an ID;
 group management writes must apply the shared group name validation.
 Groups contain a positive application-generated ID, organization ID, nonblank
 case-preserved name unique within that organization, description defaulting to an
-empty string. Roles and groups have no edit revision; only sessions carry the
+empty string. Roles include an org_owner boolean, identifying the organization Owner role independently of its name or generated ID. Role::org_owner() exposes the marker. Organization bootstrap marks its Owner role; custom roles are unmarked. A marked Owner role must not be deleted. The migration marks existing roles currently named Owner; organizations without one require manual recovery. Only one role per organization may be marked. The final direct Owner assignment must not be removed. Owner policy editing remains open. Actors holding the relevant Cedar permissions may publish policies and delegate roles or groups, subject to organization scope and Owner safeguards; those permissions can confer authority broader than the actor currently holds. Roles and groups have no edit revision; only sessions carry the
 authorization version. No generic timestamps
 or persisted visual projections are added.
 
@@ -87,9 +87,7 @@ remain inherited. Checked TryFrom conversions produce Cedar entities/entity slic
 and parse Role source fallibly. Cross-organization relationships and conflicting
 role identities fail. Schema validation does not establish a trusted actor.
 
-Default Owner/Admin/Member roles are ordinary persisted records with application-
-generated IDs. No IDs are reserved, no runtime role enum/builtin key or fixed-ID
-recognition exists, and names never establish authority. Role::defaults(organization_id) generates the IDs internally
+Default Owner/Admin/Member roles are persisted records with application-generated IDs. No IDs are reserved; the org_owner marker identifies Owner independently of its name. Role::defaults(organization_id) generates the IDs internally
 before organization creation writes and renders default Cedar using those actual IDs,
 and assigns the returned Owner record to the creator in the same transaction.
 Initial source remains explicit rather than an expanding wildcard.
@@ -124,7 +122,6 @@ is performed. Migration definitions are supplied without executing them.
 
 Role/group CRUD services, token-dependent role authorization, publication limits,
 delegation ceilings, and role-edit session invalidation are outside this foundation.
-Future management workflows must define and implement those contracts before writes
-are exposed. The default policy action declarations do not expose management APIs
+Future management workflows must enforce those contracts before writes are exposed. The default policy action declarations do not expose management APIs
 or enforce permissions by themselves. Session-version storage supplies a schema
 for later invalidation; no role-edit invalidation path is implemented here.
