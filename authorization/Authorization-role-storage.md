@@ -98,7 +98,7 @@ management and custom-role/group management, excluding organization deletion and
 Owner delegation. Member receives model discovery, model metadata, and enabled-model
 invocation only. Personal account/session baseline is separate from organization
 roles. No default source permits foreign-organization resources or credential export.
-Management operations remain unimplemented; lifecycle and authorization safeguards must be enforced before exposing mutation APIs. No fixed-ID database
+Role creation and deletion are private service operations; Cedar actor authorization and publication scope checks remain required before exposure. Creation constructs and validates the Role before persistence. Deletion checks Role::ensure_deletable, serializes concurrent role and linked-group assignments, reads affected direct and group members, deletes the role and increments their active session versions in one transaction. The persisted role is rechecked under its lock. Deletion cascades assignment links; failures roll back both deletion and invalidation. No fixed-ID database
 protection establishes built-in identity.
 
 The new migration inserts defaults for existing organizations, backfills every
