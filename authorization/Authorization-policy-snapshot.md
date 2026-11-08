@@ -110,8 +110,8 @@ serialize publication per type so a lower version cannot commit after a higher o
 The table does not prevent update/delete or explicit sequence overrides; deployment
 permissions and publication controls must enforce immutability. The
 reader confirms the requested version exists and reconstructs UTF-8 chunks in
-ascending version order. Core Dictionary owns the type, u32 version and prepared
-Zstd raw-content encoder/decoder dictionaries. `compress(&str)` prefixes the compressed frame with the SHA-256 fingerprint
+ascending version order. Core DCompression owns the type, u32 version and prepared
+Zstd raw-content encoder/decoder dictionaries. Async `compress(&str)` and `decompress(&str)` execute CPU-intensive work on Tokio’s blocking pool. `compress(&str)` prefixes the compressed frame with the SHA-256 fingerprint
 of the exact dictionary bytes and returns unpadded URL-safe Base64 and `decompress(&str)` returns UTF-8, with 256 KiB limits on input
 and decoded output. Invalid Base64, a mismatched dictionary fingerprint, incompatible compressed data
 and invalid UTF-8 fail without a partial result. The fingerprint identifies dictionary
