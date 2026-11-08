@@ -28,6 +28,9 @@ or persisted visual projections are added.
 Members can receive multiple distinct roles directly and through groups.
 Group membership references organization membership, not a bare user identity.
 Groups contain members and assigned roles; nested groups are not represented.
+Each group can have at most 32 assigned roles. Group construction rejects more
+than 32 roles before allocating an ID; future role-assignment writes must enforce
+the same limit atomically under concurrent assignments.
 Assignment tables have no surrogate ID or timestamps. Composite primary keys
 prevent duplicate assignments. Every new table contains `organization_id` and
 every new primary, unique, and secondary index begins with that column.
