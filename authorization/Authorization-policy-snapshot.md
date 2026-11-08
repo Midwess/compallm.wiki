@@ -123,10 +123,23 @@ Dictionaries are application-wide and contain no user or organization data.
 The table definition does not enforce append-only or monotonic insertion; the future
 writer must serialize version allocation per type, reject backdated inserts, and
 prevent update/delete through database permissions or equivalent enforcement. The
-future reader must confirm the requested version exists and reconstruct chunks in
-ascending version order. Cache by type and version; do not use concatenated trained
-dictionaries. Codec, token format, caching, seed data, activation, and performance
-measurements are separate work. Current access tokens still contain plain Cedar.
+reader confirms the requested version exists and reconstructs UTF-8 chunks in
+ascending version order. Core Dictionary owns the type, u32 version and prepared
+Zstd raw-content encoder/decoder dictionaries. `compress(&str)` returns unpadded
+URL-safe Base64 and `decompress(&str)` returns UTF-8, with 256 KiB limits on input
+and decoded output. Invalid Base64, incompatible compressed data and invalid UTF-8
+fail without a partial result. The dictionary is not a signing/encryption key.
+
+The concrete PostgreSQL repository caches immutable dictionaries by (type, version)
+and returns references tied to its lifetime. Cache misses query the primary once and
+concurrent misses are serialized; failures and missing versions are not cached.
+Reject calls from transaction contexts to prevent uncommitted content entering the
+shared cache. Because borrowed entries cannot be evicted, cache memory grows with
+the number and total size of distinct versions accessed over the repository lifetime.
+No TTL or latest-version lookup is provided. Append-only/monotonic database writes
+must be enforced before dictionary publication; editing an existing version breaks
+correctness. Token integration, seed data, activation and benchmarks remain separate;
+current access tokens still contain plain Cedar.
 
 ## Issuance
 
