@@ -62,8 +62,7 @@ or remove policies based on apparent overlap. Matching forbids override permits.
 
 ## Size budget
 
-Keep plain Cedar; no compression, cookie splitting, reference-token fallback, or
-truncation. Application construction ceilings are 256 effective roles, 256 groups,
+Compress the complete serialized user access-token claims with the current access-token Zstd dictionary; never split, truncate, or replace authority with a reference token. Application construction ceilings are 256 effective roles, 256 groups,
 1,024 assignment edges, 256 KiB total distinct source, 1,024 merged statements, and
 16 KiB serialized snapshot JSON. These are application work bounds, not AWS quotas.
 Check counts/source before Cedar parsing and JSON size after merging.
@@ -77,10 +76,7 @@ and signer, measuring JSON escaping, base64url, envelope and signature. The actu
 Set-Cookie value must also fit 4,096 bytes. This leaves room for current cookie names
 and attributes; it does not promise compatibility with every proxy or other cookies.
 
-The plain Owner/Admin snapshots exceed the token budget. Reject them
-explicitly; never remove a forbid/grant or silently fall back. Default Owner/Admin
-signin, signup and renewal are consequently unavailable under the plain-token
-budget until a separate representation/budget decision resolves their size.
+Check the actual compressed, signed token against the size budget; reject oversized credentials without removing grants or forbids.
 Tests measure defaults and boundary cases. Infrastructure deployment must verify its
 smallest request/response header limit, including both authentication cookies.
 Refresh claims never carry the snapshot.
@@ -133,9 +129,7 @@ requests, so newly committed versions are visible on the next lookup. Append-onl
 must be enforced before dictionary publication; editing an existing version breaks
 correctness. A manually maintained version-1 seed contains stable access-claim keys, Cedar
 vocabulary and representative default-policy fragments. Future changes append
-new migrations; there is no automatic vocabulary detection. Token integration,
-activation and performance benchmarks remain separate;
-current access tokens still contain plain Cedar.
+new migrations; there is no automatic vocabulary detection. User access issuance uses the newest committed dictionary. The signed JWT contains the dictionary version and compressed claims. Verify the JWT signature and expiry before looking up its exact dictionary version and decompressing; missing or invalid dictionaries fail closed. Previously published versions remain available for the lifetime of issued tokens. Refresh and OTP formats are unchanged. Decompression retains the 256 KiB bound. Fetch the latest dictionary before signup’s write transaction; never put uncommitted dictionary data in the cache. Dictionary activation performance benchmarks remain separate.
 
 ## Issuance
 

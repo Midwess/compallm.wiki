@@ -28,8 +28,7 @@ Credentials missing the required version currently require signin again; do not
 silently default legacy claims to 1. A future compatible rollout needs its own contract.
 
 Access claims contain a required bounded snapshot derived from accepted Cedar and
-current assignments. Refresh claims carry renewal authority only. Plain source,
-construction bounds, and exact wire-size preflight are defined in
+current assignments. Refresh claims carry renewal authority only. Compressed access claims, construction bounds, and exact wire-size preflight are defined in
 [policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot).
 Never truncate authority or stamp old grants with a newer version.
 
