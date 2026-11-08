@@ -4,29 +4,22 @@
 
 ## Scope
 
-The independent `orchestrator` crate drives request-byte lifecycle stages using SEC. This first implementation is planned as an orchestration foundation only: it has no storage/translator processors, provider selection, channels, HTTP integration, decoder implementation, or event serialization. `adapter`, `sec`, and root `router` remain unchanged.
-
-The caller configures a SEC App and creates a fresh Execution per request, optionally inserting request-specific resources. `Orchestrator::new(max_chunk_bytes, max_request_bytes, steps_before_yield, timeout)` requires positive bounds and a nonzero timeout. `run(source, execution).await` owns both arguments and returns `RequestProgress` or `OrchestrationError<I>`. Source items are `Result<Bytes, I>` without blanket Send, Unpin, or static bounds. A run never returns its Execution: failure, timeout, and cancellation dispose of it rather than permit unsafe reuse of interrupted stages.
+The consuming application owns the request-byte lifecycle loop and invokes SEC directly. No separate orchestration crate is required. `hecs` holds resources, SEC schedules processors, and the consumer loop drives input, lifecycle ordering, backpressure, deadlines, and cancellation. Byte-stream orchestration and storage/translation wiring remain planned, not implemented. `adapter`, `sec`, and root `router` remain unchanged.
 
 ## Lifecycle
 
-1. Insert empty `RequestChunk` and zero `RequestProgress`; await `RequestStarted` before polling input.
-2. Poll one original byte chunk. Skip empty chunks. Reject oversized chunks and total-request overflow before dispatching them.
-3. Insert `RequestChunk { bytes, index, offset }` and updated `RequestProgress { chunks, bytes }`. Index and offset are zero-based; progress includes this accepted chunk. Await all `ChunkReceived` processors before reading another source item.
-4. Clear the chunk resource to an empty value, releasing the coordinator's payload handle. At clean input EOF, await `RequestCompleted` with final progress and an empty chunk resource, then return progress.
+Configure a SEC App once and create a fresh Execution per request. A small consumer-owned async function reads an original byte chunk, inserts its `Bytes` handle as a request resource, and awaits the configured chunk-processing stage before reading another item. Compatible processors can run concurrently within that stage; chunks remain ordered. Source errors or failed stages stop the loop. Successful completion requires clean EOF and completed processing.
 
-Empty input runs start/completion stages but no chunk stage. Missing stage registrations are no-ops, following SEC semantics. Compatible processors within one stage may run concurrently according to the caller's SEC parallelism configuration. Stages and chunks remain ordered. Processors use `Owned<RequestChunk>` or other owned snapshots for async work; ECS borrow guards must not cross awaits. Processor mutation of progress does not change the coordinator's authoritative counters.
+Lifecycle labels and request-resource types belong to the consumer rather than a shared orchestration API. Async processors use owned snapshots; ECS borrow guards must not cross awaits. The consumer must dispose of an Execution interrupted by cancellation rather than attempt to resume its stages.
 
 ## Memory, backpressure, and failure
 
-The coordinator moves the supplied `Bytes` handle into the current-chunk resource. SEC may clone that handle for owned snapshots; these share the same payload allocation. No copy-from-slice, byte accumulation, re-chunking, or intermediate payload buffer is introduced. Only one chunk invocation is active. Processor-held snapshots remain the processor's responsibility. Bounds apply to visible chunk lengths; a source can supply a small slice backed by a larger allocation, so transport/backing-allocation limits remain the caller's responsibility.
+Move the original `Bytes` handle into the resource. Cloned handles share its payload allocation; do not add payload copies, accumulation buffers, or event serialization for fan-out. Release the current resource's payload handle after processing. Processors must bound retained snapshots. Visible chunk-length bounds do not bound a larger backing allocation supplied by the transport.
 
-Awaiting a stage applies backpressure directly to input. The coordinator does not read ahead or spawn a task per chunk itself; SEC schedules registered processors. A configurable iteration budget cooperatively self-wakes/yields even for an always-ready stream of empty chunks. The request deadline covers start, input waits, chunk stages, and completion. Codec or processor blocking work cannot be preempted by an async deadline.
+The loop owns chunk/request size bounds, cooperative yielding for always-ready input, and a request deadline covering input and stages. Awaiting processing applies backpressure to input. Blocking processor work cannot be preempted by an async deadline.
 
-Input errors, size violations, stage failures, and timeout return distinct errors. Stage errors identify the lifecycle stage. Failures never invoke successful completion. Cancellation drops input and Execution; no asynchronous abort/cleanup stage is promised, and external effects already performed by processors cannot be rolled back.
+Failures must not invoke successful completion. Cancellation drops owned input and the Execution; asynchronous store or HTTP cleanup requires explicit supervision. External effects already performed by processors cannot be rolled back.
 
 ## Integration boundary
 
-Future processors can retain original chunks and feed translator input concurrently, but that integration is not present here. It must retain original request bytes, not decoded events; honor bounded downstream buffering; disable fallback on storage failure while continuing live forwarding; and explicitly own HTTP cancellation and store cleanup. Current `Replay` still finishes byte retention before opening readers. This coordinator does not change that contract.
-
-Verify this foundation with `cargo test -p orchestrator`. Tests check lifecycle ordering, independent requests, source ownership/cancellation, shared payload pointers, stage backpressure/concurrency, empty inputs/chunks, limits, errors, and deadlines. No application startup or migrations are needed.
+Future processors may retain original chunks and feed translator input concurrently. That integration must use bounded downstream buffering and drive translation concurrently with ingestion. Storage failure disables fallback while live forwarding continues. Replay retains request bytes, never decoded events. Current `Replay` completes retention before opening readers; choosing a consumer-owned loop does not change that API or implement live retention.
