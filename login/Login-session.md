@@ -98,7 +98,7 @@ over 4,096 bytes, counting name/value/attributes. Limits apply to OTP and refres
 credentials too. Nothing is truncated or split. Snapshot transport and its preflight
 are defined in [policy snapshots](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot);
 access issuance includes the snapshot, with no compatibility role label.
-User access claims use the versioned compression described in the snapshot contract; the final signed token must still fit the budget.
+Authentication token variants use the versioned compression described in the snapshot contract; the final signed token must still fit the budget.
 
 ## Credential delivery
 

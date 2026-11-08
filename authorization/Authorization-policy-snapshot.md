@@ -62,7 +62,7 @@ or remove policies based on apparent overlap. Matching forbids override permits.
 
 ## Size budget
 
-Compress the complete serialized user access-token claims with the current access-token Zstd dictionary; never split, truncate, or replace authority with a reference token. Application construction ceilings are 256 effective roles, 256 groups,
+Compress every complete serialized authentication-token variant with the current shared Zstd dictionary; never split, truncate, or replace authority with a reference token. Application construction ceilings are 256 effective roles, 256 groups,
 1,024 assignment edges, 256 KiB total distinct source, 1,024 merged statements, and
 16 KiB serialized snapshot JSON. These are application work bounds, not AWS quotas.
 Check counts/source before Cedar parsing and JSON size after merging.
@@ -129,7 +129,7 @@ requests, so newly committed versions are visible on the next lookup. Append-onl
 must be enforced before dictionary publication; editing an existing version breaks
 correctness. A manually maintained version-1 seed contains stable access-claim keys, Cedar
 vocabulary and representative default-policy fragments. Future changes append
-new migrations; there is no automatic vocabulary detection. User access issuance uses the newest committed dictionary. The signed JWT contains the dictionary version and compressed claims. Verify the JWT signature and expiry before looking up its exact dictionary version and decompressing; missing or invalid dictionaries fail closed. Previously published versions remain available for the lifetime of issued tokens. Refresh and OTP formats are unchanged. Decompression retains the 256 KiB bound. Fetch the latest dictionary before signup’s write transaction; never put uncommitted dictionary data in the cache. Dictionary activation performance benchmarks remain separate.
+new migrations; there is no automatic vocabulary detection. AuthService serializes every token variant, compresses it with the newest committed access_token dictionary, and signs a wrapper containing its dictionary version and compressed payload. Verify the JWT signature and expiry before loading the exact dictionary and decompressing; missing or invalid dictionaries fail closed. Previously published versions remain available for the lifetime of every issued token, including refresh tokens. OTP claims remain encrypted. Token entities do not select or use dictionaries. Decompression retains the 256 KiB bound. Fetch the latest dictionary before signup’s write transaction; never put uncommitted dictionary data in the cache. Dictionary activation performance benchmarks remain separate.
 
 ## Issuance
 
