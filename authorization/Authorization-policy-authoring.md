@@ -50,7 +50,10 @@ descriptions default to an empty string. Organization deletion cascades to its r
 No generic timestamps or duplicated visual projection are stored.
 
 One source string may contain multiple Cedar statements; an empty policy set is
-valid storage for a role granting nothing. PostgreSQL does not parse Cedar. The
+valid storage for a role granting nothing. Role construction validates Cedar syntax,
+rejects unlinked templates, and strictly validates the source against the Core schema
+before generating its ID. It preserves the input source; these checks do not establish
+actor authority or organization scope. PostgreSQL does not parse Cedar. The
 future publication service validates source, organization scope, and writer authority
 before persistence and affected-session invalidation. Preserve source verbatim.
 Roles and groups have no edit revisions or optimistic-lock counters; the only
