@@ -93,6 +93,8 @@ the current version and never increments it.
 Commit role/grant changes, group membership changes, account disablement, and
 all affected session invalidations together. Membership changes cover every
 session of that member; shared role/group changes cover all affected members.
+Role deletion holds an exclusive scoped row lock while collecting affected users,
+removing the role, and invalidating sessions; new assignment links wait until commit.
 Organization switching also invalidates the previous access snapshot. Snapshot
 building must read a coherent permission/version state and never stamp old grants
 with a newer version. Policy deployments must coordinate activation and invalidation

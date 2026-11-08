@@ -98,7 +98,14 @@ management and custom-role/group management, excluding organization deletion and
 Owner delegation. Member receives model discovery, model metadata, and enabled-model
 invocation only. Personal account/session baseline is separate from organization
 roles. No default source permits foreign-organization resources or credential export.
-Role creation and deletion are private service operations; Cedar actor authorization and publication scope checks remain required before exposure. Creation constructs and validates the Role before persistence. Deletion checks Role::ensure_deletable, serializes concurrent role and linked-group assignments, reads affected direct and group members, deletes the role and increments their active session versions in one transaction. The persisted role is rechecked under its lock. Deletion cascades assignment links; failures roll back both deletion and invalidation. No fixed-ID database
+Role creation and deletion are private service operations; Cedar actor authorization and publication scope checks remain required before exposure. Creation constructs and validates the Role before persistence. Deletion checks Role::ensure_deletable, serializes concurrent role and linked-group assignments, reads affected direct and group members, deletes the role and increments their active session versions in one transaction. The persisted role is rechecked under an organization-scoped `SELECT ... FOR UPDATE`
+lock, held until deletion and session invalidation commit. Its conflict with
+foreign-key checks blocks new direct assignments and group-role links while the
+service collects affected users. Existing linked groups remain locked during that
+collection. Assignment inserts use their foreign-key locks to coordinate with
+deletion; they take no separate exclusive role lock. These locks belong to
+management writes; matching-version authentication uses its existing session read.
+Deletion cascades assignment links; failures roll back both deletion and invalidation. No fixed-ID database
 protection establishes built-in identity.
 
 The new migration inserts defaults for existing organizations, backfills every
