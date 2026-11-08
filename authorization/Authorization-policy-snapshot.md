@@ -4,7 +4,7 @@
 
 ## Scope and status
 
-PolicySnapshot packs an already-loaded OrganizationMember without length checks or membership validation. It compacts Cedar whitespace for token transport while preserving policy semantics; malformed source is retained unchanged. Role creation and future membership/group write workflows own their input and relationship rules. The caller establishes trusted identity, organization scope, and coherent data before construction. Refresh reads session and membership authority together; token issuance enforces its own compression and wire bounds.
+PolicySnapshot packs an already-loaded OrganizationMember without length checks or membership validation. It compacts Cedar whitespace for token transport while preserving token boundaries; source that cannot be tokenized is retained unchanged. Role creation and future membership/group write workflows own their input and relationship rules. The caller establishes trusted identity, organization scope, and coherent data before construction. Refresh reads session and membership authority together; token issuance enforces its own compression and wire bounds.
 
 ## Payload
 
@@ -29,7 +29,7 @@ Construction uses infallible `PolicySnapshot::new(&OrganizationMember)` or `From
 
 ## Size budget
 
-Compress every complete serialized authentication-token variant with the current shared Zstd dictionary; never split, truncate, or replace authority with a reference token. Snapshot construction has no independent size limits; the codec and final signed-token limits still apply.
+Compress every complete serialized authentication-token variant with the current shared LZ4 dictionary; never split, truncate, or replace authority with a reference token. Snapshot construction has no independent size limits; the codec and final signed-token limits still apply.
 
 The final signed token limit is 3,800 bytes for cookie and bearer modes alike.
 Encode/decode reject larger credentials with a typed size error; API delivery
@@ -58,11 +58,11 @@ policy union is not that restriction mechanism.
 
 ## Dictionary storage
 
-The `zstd_dictionary` table stores UTF-8 training samples. Each row has a dictionary type, positive 32-bit database-generated batch version, zero-based sample index, and TEXT content. The composite key `(type, version, sample_index)` gives deterministic sample ordering. A batch allocates one sequence version and shares it across its sample rows. The latest version is the greatest committed version for the type; publication must serialize batches so lower versions cannot commit later. Rows are immutable after publication.
+The `lz4_dictionary` table stores human-reviewable dictionary items, one UTF-8 TEXT item per row. Each row has a dictionary type, positive 32-bit database-generated batch version, zero-based sample index, and TEXT content. The composite key `(type, version, sample_index)` gives deterministic sample ordering. A batch allocates one sequence version and shares it across its sample rows. The latest version is the greatest committed version for the type; publication must serialize batches so lower versions cannot commit later. Rows are immutable after publication.
 
-For a requested version, read all samples of that type with version less than or equal to it, ordered by version and sample index, and train the Zstd dictionary from the individual samples with the pinned trainer and fixed capacity. Training and prepared dictionaries are cached per type and version. Training failure or a mismatched fingerprint fails closed. All instances must use compatible pinned Zstd training versions and identical sample order; retain historical samples for the lifetime of issued tokens. Training samples contain no user or organization secrets.
+For a requested version, read all samples of that type with version less than or equal to it, ordered by version and sample index. Concatenate their UTF-8 bytes to form an LZ4 external dictionary. LZ4 has a 64 KiB match window, so only the most recent 64 KiB of the concatenated bytes can be referenced. Keep samples and their ordering immutable; later versions do not change older dictionaries. LZ4 does not have dictionary training. Samples contain no user or organization secrets.
 
-Core DCompression owns the type, u32 version and prepared Zstd dictionaries. Async compression and decompression run on Tokio’s blocking pool. The encoded payload includes a SHA-256 fingerprint of the trained dictionary and a compressed frame, with 256 KiB input/output bounds. Verify JWT signatures before loading or decompressing tokens; the fingerprint is not authentication or a secret.
+Core DCompression uses lz4_flex block compression with an external dictionary, enabling its optimized unsafe implementation and checked decoding. Async compression and decompression execute on Tokio’s blocking pool. Encoded data includes the dictionary SHA-256 fingerprint, the uncompressed size, and an LZ4 block, with 256 KiB input/output bounds. Verify JWT signatures before loading or decompressing tokens; the fingerprint is not authentication or a secret.
 
 The concrete PostgreSQL repository caches immutable dictionaries by (type, version)
 and returns references tied to its lifetime. Cache misses query the primary once and
@@ -73,7 +73,7 @@ No TTL is provided. Query the maximum version of the requested type to identify
 the latest; exact-version entries stay cached. Latest selection is not cached across
 requests, so newly committed versions are visible on the next lookup. Append-only/monotonic database writes
 must be enforced before dictionary publication; editing an existing version breaks
-correctness. A manually maintained version-1 seed inserts separate training samples for compact authentication keys, Cedar vocabulary and representative default policies. Future changes append
+correctness. A manually maintained version-1 seed inserts separate dictionary samples for compact authentication keys, Cedar vocabulary and representative default policies. Future changes append
 new migrations; there is no automatic vocabulary detection. AccessToken::compress consumes a token and wraps its serialized, dictionary-compressed form in the Compressed(CompressedToken) variant. AccessToken::encode signs that variant; AccessToken::decode first verifies the JWT, then decompresses a Compressed variant using its referenced dictionary, decrypts an Encrypted variant, or validates a user or refresh variant directly. AuthService selects the latest committed dictionary and calls compress before encoding. Short keys are part of the signed token format; old token encodings are not accepted after a coordinated cutover. OTP tokens are encrypted before compression; token encryption is async and runs its cryptographic work on Tokio’s blocking pool. Nested compression and plaintext OTP issuance are rejected. Verify the JWT signature and expiry before loading the exact dictionary and decompressing; missing or invalid dictionaries fail closed. Previously published versions remain available for the lifetime of every issued token, including refresh tokens. OTP claims remain encrypted. No other token transport path performs compression or decompression. Decompression retains the 256 KiB bound. Fetch the latest dictionary before signup’s own write transaction; an enclosing caller transaction uses the separate committed dictionary connection. Never put uncommitted dictionary data in the cache. Dictionary activation performance benchmarks remain separate.
 
 ## Issuance
