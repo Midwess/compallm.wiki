@@ -18,7 +18,7 @@ trimming surrounding whitespace; both must be nonblank. These limits follow
 [AWS IAM's role and group name limits](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html).
 The AWS character-set and case-insensitive uniqueness rules are not adopted.
 Role construction normalizes and validates its name before generating an ID;
-group management writes must apply the shared group name validation.
+group construction normalizes and validates its name before generating an ID.
 Groups contain a positive application-generated ID, organization ID, nonblank
 case-preserved name unique within that organization, description defaulting to an
 empty string. Roles include an org_owner boolean, identifying the organization Owner role independently of its name or generated ID. Role::org_owner() exposes the marker. Organization bootstrap marks its Owner role; custom roles are unmarked. A marked Owner role must not be deleted. The migration marks existing roles currently named Owner; organizations without one require manual recovery. Only one role per organization may be marked. A direct Owner role assignment cannot be removed from any member. Owner policy editing remains open. Actors holding the relevant Cedar permissions may publish policies and delegate roles or groups, subject to organization scope and Owner safeguards; those permissions can confer authority broader than the actor currently holds. Roles and groups have no edit revision; only sessions carry the
@@ -28,8 +28,7 @@ or persisted visual projections are added.
 Members can receive multiple distinct roles directly and through groups.
 Group membership references organization membership, not a bare user identity.
 Groups contain members and assigned roles; nested groups are not represented.
-Each group can have at most 32 assigned roles. Group construction rejects more
-than 32 roles before allocating an ID; future role-assignment writes must enforce
+Each group can have at most 32 distinct assigned roles from its organization. Group construction rejects foreign or duplicate roles and more than 32 roles before allocating an ID; future role-assignment writes must enforce
 the same limit atomically under concurrent assignments.
 Assignment tables have no surrogate ID or timestamps. Composite primary keys
 prevent duplicate assignments. Every new table contains `organization_id` and
