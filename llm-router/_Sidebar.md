@@ -7,6 +7,7 @@
 - [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec)
 - [Stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation)
 - [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay)
+- [Byte-stream orchestration](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration)
 - [Custom model routing](https://github.com/Midwess/compallm/wiki/Llm-router-custom-model)
 
 **Reference**

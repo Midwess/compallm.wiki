@@ -19,6 +19,7 @@ Compallm is an organization workspace for using LLMs across providers, governing
 | Review proposed enterprise permission capabilities | [Capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog) |
 | Understand a feature's behavior and architecture | [Feature guide](https://github.com/Midwess/compallm/wiki/Feature-guide) |
 | Understand Router execution and plugins | [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec) |
+| Drive request chunks through ECS stages | [Byte-stream orchestration](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration) |
 | Understand body translation and replay boundaries | [Stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation) |
 | Retain original request bytes for fallback | [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) |
 | Understand browser session state | [Session integration](https://github.com/Midwess/compallm/wiki/Portal-session) |

@@ -22,6 +22,7 @@
 - [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router)
   - [Stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation)
   - [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay)
+  - [Byte-stream orchestration](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration)
 - [LLM Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway)
 - [LLM Chat](https://github.com/Midwess/compallm/wiki/Llm-chat)
 - [Interactive UI](https://github.com/Midwess/compallm/wiki/Interactive-ui)
