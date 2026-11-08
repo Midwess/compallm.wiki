@@ -22,7 +22,7 @@ The current API completes retention before opening the first reader and propagat
 
 Each attempt passes a fresh byte reader, decoder factory, sink, and encoder to `Text2TextRequestTranslator::forward`. The decoder reconstructs translation events from original input each time. The encoder receives the selected provider/model configuration for that attempt; replay does not select providers or rewrite the stored request model field.
 
-`RequestEvent` values are transient translation data. `decode` exposes them for semantic processing, not replay or serialization. Only byte-based `forward` drives provider encoding and sink output; no standalone event-forwarding or event-storage path exists. Unsupported provider features fail explicitly until their codec contracts exist.
+`RequestEvent` values are transient translation data inside forwarding. `RequestDecoder` defines the decoder contract; no standalone decoder-stream implementation or event-storage path exists. Byte-based `forward` drives decoding, provider encoding, and sink output. Unsupported provider features fail explicitly until their codec contracts exist.
 
 The supervisor owns retry eligibility, response commitment, HTTP cancellation/joining, deadlines, and attempt limits. Complete retention is necessary but not sufficient for fallback. Never silently restart a committed response. Retries must not repeat once-per-request persistence or billing side effects.
 
