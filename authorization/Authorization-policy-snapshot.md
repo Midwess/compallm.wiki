@@ -125,10 +125,11 @@ writer must serialize version allocation per type, reject backdated inserts, and
 prevent update/delete through database permissions or equivalent enforcement. The
 reader confirms the requested version exists and reconstructs UTF-8 chunks in
 ascending version order. Core Dictionary owns the type, u32 version and prepared
-Zstd raw-content encoder/decoder dictionaries. `compress(&str)` returns unpadded
-URL-safe Base64 and `decompress(&str)` returns UTF-8, with 256 KiB limits on input
-and decoded output. Invalid Base64, incompatible compressed data and invalid UTF-8
-fail without a partial result. The dictionary is not a signing/encryption key.
+Zstd raw-content encoder/decoder dictionaries. `compress(&str)` prefixes the compressed frame with the SHA-256 fingerprint
+of the exact dictionary bytes and returns unpadded URL-safe Base64 and `decompress(&str)` returns UTF-8, with 256 KiB limits on input
+and decoded output. Invalid Base64, a mismatched dictionary fingerprint, incompatible compressed data
+and invalid UTF-8 fail without a partial result. The fingerprint identifies dictionary
+bytes; it is not authentication. Token consumers must verify signatures first. The dictionary is not a signing/encryption key.
 
 The concrete PostgreSQL repository caches immutable dictionaries by (type, version)
 and returns references tied to its lifetime. Cache misses query the primary once and
