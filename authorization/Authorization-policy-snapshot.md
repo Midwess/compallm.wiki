@@ -114,7 +114,7 @@ policy union is not that restriction mechanism.
 
 The `zstd_dictionary` table stores shared raw-content dictionary chunks. Each row
 has a `type` from the PostgreSQL `zstd_dictionary_type` enum (initial value:
-`policy_snapshot`), a positive `version` stored as BIGINT constrained to the full
+`policy_snapshot`), a `version` stored as BIGINT constrained to the full
 u32 range, and non-null binary `content` (BYTEA). The composite primary key
 `(type, version)` supports type-scoped ordered retrieval up to a token's version.
 Dictionaries are application-wide and contain no user or organization data.
