@@ -4,6 +4,8 @@
 
 Use these Compallm conventions when defining GraphQL contracts and operations. GraphQL runtime integration is not implemented. Migration scope, libraries, and numerical execution budgets remain open; existing HTTP/OpenAPI contracts continue to describe current behavior.
 
+Start every design with Railway's current public schema, official documentation, or public code. Cite the closest operation and explain the adaptation. If no equivalent exists, label the proposal a Compallm extension and use official GraphQL guidance with accepted domain rules. Separate observations from inference; an absent Railway field is not a prohibition. The rules below combine these sources and are not all Railway rules.
+
 ## Schema and contracts
 
 1. Model business resources and useful relationships. Keep root lookups on `Query` and business commands on `Mutation`; avoid exposing database tables or generic command dispatchers.
@@ -52,6 +54,6 @@ Before runtime exposure, settle migration scope, scalar/identity encoding, clien
 
 ## Sources and application
 
-Railway supplies observed examples of connected resources, resource-first mutations, connections, and generated types: [schema explorer](https://railway.com/graphiql), [query conventions](https://docs.railway.com/integrations/api/graphql-overview), and [SDK generation](https://github.com/railwayapp/railway-ts-sdk/blob/main/codegen.ts). Its environment-scoped relationships illustrate [resource access boundaries](https://docs.railway.com/enterprise/environment-rbac). These rules are Compallm conventions, not claims about Railway's private resolver implementation.
+Railway references: [schema explorer](https://railway.com/graphiql), [query conventions](https://docs.railway.com/integrations/api/graphql-overview), [SDK generation](https://github.com/railwayapp/railway-ts-sdk/blob/main/codegen.ts), and [resource access boundaries](https://docs.railway.com/enterprise/environment-rbac). Its public schema includes `userProfile(username: String!)`; display-name search would be a Compallm extension requiring explicit matching and visibility rules, returning a paginated collection unless uniqueness is guaranteed.
 
 GraphQL guidance supports [schema/nullability](https://graphql.org/learn/schema-design/), [pagination](https://graphql.org/learn/pagination/), [business authorization](https://graphql.org/learn/authorization/), [batch loading](https://github.com/graphql/dataloader#batching), [performance](https://graphql.org/learn/performance/), [demand control](https://graphql.org/learn/security/), [HTTP](https://graphql.org/learn/serving-over-http/), [errors](https://graphql.org/learn/error-handling/), and [uploads](https://graphql.org/learn/file-uploads/).
