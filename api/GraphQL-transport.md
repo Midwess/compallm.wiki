@@ -2,42 +2,42 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Application API](https://github.com/Midwess/compallm/wiki/API-reference) → HTTP transport
 
-## Endpoint and initial scope
+## Endpoint and operations
 
-Serve GraphQL at `POST /api/graphql` on the same origin as Portal. Register the route explicitly in the application `before_routes` hook, before the `/api` not-found fallback and frontend serving. DI supplies the schema and authentication middleware separately; the GraphQL module owns no router or Transport wrapper. The HTTP entry point at `graphql/endpoint.rs` receives the shared Juniper schema as state and the existing DI reference as an extension. This composition is implemented. Unsupported HTTP methods are rejected. Accept one JSON GraphQL request with `query`, optional `variables`, and optional `operationName`; transport batches, GET, subscriptions, and an embedded browser IDE are not enabled in this increment.
+Use one POST /api/graphql endpoint with a single JSON request: query, optional variables, and optional operationName. Application before_routes owns routing, middleware and body limits; endpoint.rs only executes Juniper and adapts the response. GET, transport batches, subscriptions and a browser IDE remain disabled.
 
-The initial schema exposes only the authenticated identity query:
+Restore the seven previously mounted authentication capabilities:
 
-```graphql
-query CurrentSession {
-  session { id userId organizationId organizationName }
-}
-```
+| GraphQL field | Credential policy | Result |
+| --- | --- | --- |
+| Query.session | Current user access, eligible cookie renewal | String session/user/organization IDs and organization name |
+| Mutation.signupEmailRequest(input: EmailInput!) | Public | Email challenge lifetime; token only in TOKEN delivery |
+| Mutation.signinEmailRequest(input: EmailInput!) | Public | Same challenge contract, requiring an existing active account |
+| Mutation.signupEmailConfirm(input: EmailCodeInput!) | Verified encrypted OTP | Access/refresh lifetimes and optional token values |
+| Mutation.signinEmailConfirm(input: EmailCodeInput!) | Verified encrypted OTP | Same credential result for an existing account |
+| Mutation.sessionRefresh | Explicit refresh Bearer only | Both credentials and lifetimes; no cookie changes |
+| Mutation.sessionRevoke | Current user access | Boolean acknowledgement; cookie-mode clears cookies after success |
 
-The query returns verified access-session claims with string IDs and no credentials, Cedar source, or permission-version internals. It is a personal session capability independent of organization roles. It performs no user/organization hydration query. Introspection uses the same authenticated endpoint. Mutation roots and management operations remain absent until their credential and Core authorization contracts are implemented.
+Provider endpoints previously had documentation declarations but no mounted handlers. Their Rust GraphQL contracts remain available for generation; provider runtime operations, organization switching and OAuth remain separate work. This restoration is planned until its implementation is verified.
 
-## Request context and freshness
+## Credential selection and context
 
-One shared schema and reusable Core AuthService serve requests. Attach shared Axum session-authentication middleware to the protected POST route using `from_fn_with_state`. GraphQL uses standard Authorization, Cookie, and Origin headers. Middleware owns credential verification, freshness, renewal, response cookies, and no-store policy; it wraps the downstream handler in the existing scoped DbContext without opening a transaction. It inserts a verified-access extension whose value can only be constructed by the authentication boundary. The GraphQL handler extracts that extension and combines it with the existing DI reference in a request-local Juniper context; it does not invoke authentication. Other protected HTTP handlers can use the same middleware. Public authentication operations need their own credential policy before joining this endpoint. Nested/aliased session fields reuse that context; matching access performs one primary scoped session-version lookup per request.
+A GraphQL-specific Axum middleware parses the bounded request with the shared schema's Juniper limits, selects the requested operation by operationName, and expands root aliases/fragments to choose its credential policy. Queries, including introspection, require user access. Each authentication mutation operation must contain exactly one root field occurrence; reject combined/aliased authentication writes before any effect, including roots hidden behind directives. Invalid or ambiguous operations fail without issuing credentials. Schema and variable validation still precede resolver execution.
 
-An explicit Authorization header selects Bearer mode, even when malformed. Require one valid user access CWT. Missing, revoked, foreign, invalid, refresh/OTP, or ahead-of-storage access fails before execution. Stale or expired Bearer access returns 401 with `WWW-Authenticate: Bearer error="invalid_token"`; it cannot renew or fall back to cookies. Explicit Bearer refresh remains a separate future operation.
+The middleware delegates verification to the shared HTTP Authentication boundary and executes downstream work inside the existing scoped DbContext, without a transaction. Public code requests do not require or renew an existing browser credential. OTP verification accepts Bearer or the access cookie and never renews OTP. Explicit refresh requires Bearer and does not fall back to cookies. Authorization always takes precedence, even when malformed. Cookie authority always requires trusted Origin, including TOKEN output requested using an OTP cookie.
 
-Cookie mode requires trusted Origin for this POST endpoint. Use `AUTH_PUBLIC_ORIGIN` for exact comparison. Secure cookie mode requires an explicit HTTPS public origin. Nonsecure local development may use an empty configured origin only for a loopback HTTP Origin whose authority matches Host; forwarded headers do not determine trust.
+The request context combines DI with verified credential state and a request-local cookie-delivery value. Juniper FromContext projections provide only the service, identity or delivery dependency each resolver requests; resolvers never receive DI. Identity accessors fail safely for the wrong credential kind. Shared services remain permanent; response headers and identity stay request-local.
 
-Fresh cookie access requires no refresh credential. Missing/expired access or a stale version may renew through valid refresh authority before query execution. A stale access/refresh pair must identify the same session, user, and organization. Malformed, wrong-kind, invalid-signature, revoked, or ahead-of-storage access does not trigger renewal. Rebuild permissions once through Core and attach replacement HttpOnly cookies to the original response; never replay an executed operation.
+Delivery defaults to COOKIE. Validate its Origin before Core effects. Code requests set the OTP access cookie and clear refresh only after mail admission succeeds. Confirmations set both cookies only after successful Core authentication and commit. COOKIE outputs contain timing metadata and null credential fields; TOKEN outputs contain credentials and leave browser cookies unchanged. Stage headers for Axum to attach; no input or token values enter logs. Server-side effects are never replayed automatically.
 
-Production names are `__Host-access` and `__Host-refresh`, with Secure, HttpOnly, SameSite=Lax, Path=/, and no Domain. Nonsecure local names are `compallm-access` and `compallm-refresh`. Expiration follows issued token validity; serialized cookies stay within 4,096 bytes. Authentication failures in cookie mode clear invalid credentials; Origin rejection and temporary state failures preserve them. Bearer mode never changes cookies.
+## Freshness, cookies and failures
 
-## Responses and bounded work
+User access preserves one primary scoped freshness lookup per request, including aliases. Fresh access reuses signed authority. Cookie requests may renew missing/expired/stale access with valid matching refresh authority before execution. Invalid signatures, wrong token kinds, revoked/foreign/ahead sessions cannot renew. Stale/expired Bearer access returns 401 and requires explicit refresh; no cookie fallback. Transient authorization/storage failures return 503 and preserve credentials.
 
-Return GraphQL response JSON with `Cache-Control: no-store`. Authentication is an HTTP 401 before execution; untrusted Origin is 403; temporary session/authority storage failure is 503. Preserve cookies on transient errors and never fall back to token-only authorization. Use safe machine codes and static messages; submitted credentials and internal diagnostics are not echoed.
+Cookie trust uses exact AUTH_PUBLIC_ORIGIN. Secure mode requires explicit HTTPS. Empty origin in local nonsecure mode permits only loopback HTTP Origin matching Host; forwarded headers are untrusted. Cookies retain HttpOnly, SameSite=Lax, Path=/ and production Secure/__Host names without Domain. Expiration follows credential validity; Core CWTs stay within 3,800 bytes and serialized cookies within 4,096 bytes. Invalid cookie authentication may clear credentials; Origin/transient failures preserve them. Handler cookies override automatic renewal, so signout cannot reinstall revoked credentials.
 
-Authentication runs before protected-handler body extraction, so invalid credentials are rejected even when the body is malformed. After successful authentication, malformed JSON/GraphQL and schema-validation failures return 400, oversized bodies 413, and unsupported content types retain their HTTP rejection status. Resolver errors use GraphQL execution semantics. Credential-size failures remain explicit. No business mutation exists in this initial schema.
+All responses use Cache-Control: no-store. Bounded JSON/GraphQL parsing necessarily precedes choosing the credential policy on this shared endpoint; authentication still completes before protected execution. Invalid requests/schema/variables return 400, oversized bodies 413, unsupported content type 415. Pre-execution authentication failures retain HTTP 401/403/503 and WWW-Authenticate. Resolver business failures use GraphQL errors with safe extensions.code and extensions.status, including account conflict/not-found, throttling, incorrect/expired code and unavailable service. Never echo secrets or internal diagnostics. Portal handles GraphQL errors and partial data even on HTTP 200.
 
-Initial configurable safeguards are a 65,536-byte JSON body, Juniper document depth 16, 256 expanded fields per operation, and 15,000 document tokens. Configure them through `settings.graphql.max_body_bytes`, `max_depth`, `max_fields`, and `max_tokens`; require positive values. The old max_complexity key is replaced by max_fields and is rejected if supplied. Juniper depth bounds selection sets, fragment nesting, input values, and list types; expanded-field counting includes repeated fragment spreads. The field cap is not weighted list-aware complexity. These constrain the small initial schema and are not measured throughput/latency budgets. Review list-aware cost, rate limits, deadlines, and subscription renewal before exposing wider operations.
+Keep limits of 65,536 body bytes, depth 16, 256 expanded fields, and 15,000 document tokens through settings.graphql; require positive values. No weighted list cost is claimed. Collection budgets, admission controls and Cedar business enforcement remain gates before management operations.
 
-The initial endpoint and session query are implemented. Mock-backed Core/HTTP tests cover fresh/revoked/wrong-kind credentials, one freshness read despite aliases, stale Bearer rejection, scoped cookie renewal, transient failure without cookie loss, and no database writes during renewal. Application startup and migration execution are excluded from verification.
-
-Shared Axum authentication middleware is implemented. Mock-backed tests cover the GraphQL authentication and renewal paths and the same boundary on a non-GraphQL handler, including revoked-request rejection before handler execution.
-
-The endpoint uses Juniper and retains single JSON POST requests, authentication before body extraction, GraphQL 400 request errors and 200 execution responses, and all middleware credential/cookie behavior.
+Verification uses mock-backed Core/HTTP tests for cookie/token login, wrong credential kinds, freshness/renewal, combined mutation denial before effects, refresh, revocation and caller isolation. Portal checks cover typed Genql selections, cancellation, retries and navigation. Do not start the backend or execute migrations during verification.

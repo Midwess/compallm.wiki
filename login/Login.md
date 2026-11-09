@@ -4,7 +4,7 @@
 
 ## Contract and implementation
 
-Core implements email challenges, signup/signin, scoped sessions, read-only renewal, organization switching, revocation, compressed CWT issuance, and permission-snapshot validation. Application transport and Portal authentication requests are unavailable during API cleanup. Replacement GraphQL resolvers and cookie delivery remain planned. OAuth is planned separately.
+Core implements email challenges, signup/signin, scoped sessions, read-only renewal, organization switching, revocation, compressed CWT issuance, and permission-snapshot validation. The agreed GraphQL restoration exposes email-code requests/confirmation, session identity, explicit Bearer refresh and signout through one endpoint. Portal uses typed Genql selections. Implementation and verification are pending; Core behavior is preserved. OAuth is planned separately.
 
 ## Authentication and scope
 
@@ -12,7 +12,7 @@ Email login accepts valid addresses without an organization-domain allowlist and
 
 Each session belongs to one user and organization. Signed access and refresh CWTs embed Session, including its identity, organization-name snapshot, and u32 authorization version. Only access credentials carry the bounded permission snapshot. Store session state rather than signed credentials; organization names never establish authority.
 
-An encrypted OTP challenge can confirm a code but cannot authorize protected user operations. Public email-code requests, OTP confirmation, user access, and explicit refresh require distinct credential handling. The target GraphQL adapter must preserve these boundaries and Core authorization on internal entry points.
+An encrypted OTP challenge can confirm a code but cannot authorize protected user operations. Public email-code requests, OTP confirmation, user access, and explicit refresh require distinct credential handling. The GraphQL credential-policy middleware preserves these boundaries and Core authorization on internal entry points.
 
 ## Renewal and delivery
 
@@ -20,12 +20,12 @@ Access credentials expire after the configured short lifetime; refresh credentia
 
 The target browser adapter uses secure HttpOnly access/refresh cookies. Token delivery is an explicit transport choice returning credentials without changing cookies. Cookie mode returns timing metadata without secrets. Origin protections, Bearer precedence, credential size limits, and unavailable-state handling follow [browser sessions](https://github.com/Midwess/compallm/wiki/Login-session).
 
-Protected requests check the primary session version once before business effects. Matching snapshots are reused; stale cookie authority renews with valid matching refresh authority, while stale Bearer access requires explicit refresh. This request integration remains planned; Core methods alone do not expose it. See [authorization sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions).
+Protected requests check the primary session version once before business effects. Matching snapshots are reused; stale cookie authority renews with valid matching refresh authority, while stale Bearer access requires explicit refresh. The session request integration is implemented; restoration of public authentication mutations remains planned. See [authorization sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions).
 
-Signout revokes only the selected session through Core. Replacement cookie delivery must clear credentials only after the operation succeeds. Portal must not report successful signout or authentication while transport is unavailable.
+Signout revokes only the selected session through Core. Replacement cookie delivery must clear credentials only after the operation succeeds. Portal changes identity only after confirmed server success; transient failures remain retryable.
 
 ## Responsibilities and open contracts
 
 Core owns identity, memberships, sessions, and business validation. PostgreSQL owns scoped reads, conditional writes, and concurrency guards. Axum and GraphQL own transport and verified request context. Portal owns form state, cancellation, and navigation; components cannot grant access.
 
-Resolve GraphQL operation/error contracts, combined authentication mutations, discovery visibility, and validation export before runtime exposure. OAuth linking, sensitive-operation reauthentication, and single-use OTP enforcement remain separate decisions. See [application API](https://github.com/Midwess/compallm/wiki/API-reference), [email login](https://github.com/Midwess/compallm/wiki/Login-email), and [authentication integration](https://github.com/Midwess/compallm/wiki/Login-interface).
+The [GraphQL transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport) defines operation/error contracts and rejects combined authentication mutation roots. Provider discovery visibility and Cedar business operations remain separate. OAuth linking, sensitive-operation reauthentication, and single-use OTP enforcement remain separate decisions. See [application API](https://github.com/Midwess/compallm/wiki/API-reference), [email login](https://github.com/Midwess/compallm/wiki/Login-email), and [authentication integration](https://github.com/Midwess/compallm/wiki/Login-interface).

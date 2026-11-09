@@ -6,7 +6,7 @@
 
 The application API uses a Rust-owned GraphQL schema with Juniper and its Axum integration. Core owns business rules and Cedar authorization; PostgreSQL owns SeaORM queries and persistence. Follow the [GraphQL guidelines](https://github.com/Midwess/compallm/wiki/GraphQL-guidelines).
 
-Implementation: Rust input/output types and the authenticated `POST /api/graphql` session query are implemented. The previous REST endpoints, controllers/middleware, generated network clients, and generation toolchain are removed. Public authentication and management operations remain pending. Core authentication, session/token behavior, domain validation, persistence, and offline component previews remain. Portal authentication operations and session restoration report unavailable transport; they cannot simulate successful authentication.
+Implementation: Rust input/output types and the authenticated `POST /api/graphql` session query are implemented. The previous REST endpoints, controllers/middleware, generated network clients, and generation toolchain are removed. The agreed restoration adds the six authentication mutations described in the transport contract; implementation is pending verification. Management operations remain pending. Core authentication, session/token behavior, domain validation, persistence, and offline component previews remain. Portal authentication and session controllers are to use typed Genql selections for the restored operations.
 
 ## Rust-owned schema and one generation command
 
