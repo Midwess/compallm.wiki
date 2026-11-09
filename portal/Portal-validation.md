@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Portal](https://github.com/Midwess/compallm/wiki/Portal) → Shared input validation
 
-Rust owns input shapes, normalization, defaults, and validation. GraphQL inputs stay under `api/src/graphql`; schema-only provider form contracts live under `api/src/contract` until provider operations have their own accepted GraphQL contracts. Form contracts do not expose endpoints. Core retains domain invariants, and PostgreSQL owns state-dependent persistence and concurrency checks.
+Rust owns input shapes, normalization, defaults, and validation. GraphQL inputs stay under `api/src/graphql` and are the sole source for generated validation contracts. There is no parallel `api/src/contract` DTO tree. Core retains domain invariants, and PostgreSQL owns state-dependent persistence and concurrency checks.
 
 ## Export and generation
 
@@ -12,7 +12,7 @@ Custom validators supply a sibling `<function>_contract()` with portable metadat
 
 `cargo run -p compallm-api -- generate` exports the live Juniper SDL and validation JSON Schema, invokes GraphQL Code Generator's client preset for authored frontend operations, writes Zod schemas, input constraints/entry guards, and TypeScript form types, then builds `@compallm/contract`. It runs without application startup, database access, migrations, network API calls, or Wiki publication. Install the contract package's Node dependencies first. Keep generated files checked in; repeating generation must produce identical artifacts.
 
-Portal and Storybook import the same package. Auth compatibility adapters reuse the generated EmailInput/EmailCodeInput rules and translate existing browser delivery naming without redefining constraints. Provider previews use regenerated Rust form contracts for fields, collections, create/replace/patch payloads and custom rules. The preview shape does not establish the future provider GraphQL operation contract. Existing safe response/catalog display types remain interim snapshots where there is no replacement operation.
+Portal and Storybook import the same package. Auth compatibility adapters reuse the generated EmailInput/EmailCodeInput rules and translate existing browser delivery naming without redefining constraints. Provider previews retain explicitly labeled TypeScript validation/type snapshots while provider GraphQL inputs remain undefined. These snapshots are not regenerated or synchronized with Rust, and their shape does not establish a future operation contract. Replace them with actual generated GraphQL input contracts when those inputs are implemented. Existing safe response/catalog display types also remain interim snapshots.
 
 ## Runtime boundaries
 
@@ -22,4 +22,4 @@ Ownership, permissions, uniqueness in persistent storage, tenant scope, and upst
 
 ## Verification
 
-The pipeline is implemented. Generation was verified from missing artifacts, with byte-identical repeated output. A temporary Rust OTP-length change propagated to the generated Zod validator and Storybook adapter, then the six-digit rule was restored. Existing offline checks and frontend lint/type checks/builds pass. CI regenerates and rejects stale tracked artifacts. Keep tests in the shared test suite; add no Storybook test runner. Leave Storybook available for manual validation. Backend startup and migration execution are excluded.
+The pipeline is implemented for actual GraphQL inputs. Removing the parallel provider DTO tree is planned. Generation supports missing artifacts and byte-identical repeated output. A temporary Rust OTP-length change propagated to the generated Zod validator and Storybook adapter, then the six-digit rule was restored. Existing offline checks and frontend lint/type checks/builds pass. CI regenerates and rejects stale tracked artifacts. Keep tests in the shared test suite; add no Storybook test runner. Leave Storybook available for manual validation. Backend startup and migration execution are excluded.
