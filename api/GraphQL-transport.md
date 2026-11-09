@@ -38,4 +38,4 @@ Initial configurable safeguards are a 65,536-byte JSON body, depth 16, and compl
 
 The initial endpoint and session query are implemented. Mock-backed Core/HTTP tests cover fresh/revoked/wrong-kind credentials, one freshness read despite aliases, stale Bearer rejection, scoped cookie renewal, transient failure without cookie loss, and no database writes during renewal. Application startup and migration execution are excluded from verification.
 
-The shared-middleware refactor is planned. Preserve the existing mock-backed HTTP authentication and renewal checks; verify the same boundary on a non-GraphQL handler and that rejected requests never reach it.
+Shared Axum authentication middleware is implemented. Mock-backed tests cover the GraphQL authentication and renewal paths and the same boundary on a non-GraphQL handler, including revoked-request rejection before handler execution.
