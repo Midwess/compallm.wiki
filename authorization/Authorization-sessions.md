@@ -93,7 +93,7 @@ freshness cache belongs in this fast path. Missing/revoked/foreign state fails
 closed; database failure is retriable and never permits token-only fallback.
 AuthService::validate_access checks expiry and the current non-revoked session
 version with one scoped primary query. Equal means reuse the signed snapshot;
-ahead-of-storage, missing or revoked means reject. Middleware runs this only for
+ahead-of-storage, missing or revoked means reject. Replacement middleware must run this only for
 UserAccessToken, never to elevate refresh/OTP variants. No cross-request cache.
 Session/authority database failures return 503 and preserve browser cookies.
 

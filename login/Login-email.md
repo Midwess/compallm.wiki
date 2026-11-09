@@ -8,6 +8,8 @@ Queued SMTP delivery and Core signup/signin confirmation are implemented. Applic
 
 ## Flow
 
+Credential delivery below is the target adapter contract; no application email-login operation is currently exposed. Core identity and SMTP behavior remain implemented.
+
 1. The user enters a valid email address from any domain. There is no organization email-domain allowlist and no password.
 2. Before queueing mail, signup checks for an existing normalized email and signin checks for an existing active user. Signup rejects an existing account with 409 and a signin link. Signin rejects an unknown email with 404 and a signup link, or a disabled user with 403. Rejected requests issue no challenge, send no email, and leave cookies unchanged. Successful admission sets the encrypted OTP cookie or returns the token according to delivery selection, with lifetime metadata in either mode. Cookie delivery clears the refresh cookie. Queue acceptance does not guarantee delivery; the challenge cannot authorize normal API requests.
 3. The browser automatically sends the OTP access cookie; a token-mode client sends `Authorization: Bearer <challenge>`. The user submits only the received code and delivery selection in JSON. The server verifies them before establishing a session. Signup derives the display name from the email; the user can edit it later.
@@ -20,7 +22,7 @@ Signup confirmation repeats the uniqueness check, backed by the database constra
 
 ## Input normalization and validation
 
-Signup and signin requests use Validify during extraction. Email addresses are trimmed, ASCII-lowercased, and validated using `compallm_utils::email::validate_email`; replacement generation must export the same parser policy for browser consumers. Registration prepares the User through the same domain rules; repositories persist that canonical email unchanged. Confirmation trims surrounding code whitespace and requires exactly six ASCII digits. The OTP access token, from cookie or Bearer, is verified and decrypted by middleware; it is not accepted in JSON or normalized. Missing, expired, or wrong-type credentials return 401 before the handler. A valid OTP access cookie requires no refresh cookie and is never automatically renewed. Delivery remains an enum.
+Replacement signup/signin inputs must use Validify before calling Core. Email addresses are trimmed, ASCII-lowercased, and validated using `compallm_utils::email::validate_email`; replacement generation must export the same parser policy for browser consumers. Registration prepares the User through the same domain rules; repositories persist that canonical email unchanged. Confirmation trims surrounding code whitespace and requires exactly six ASCII digits. The replacement adapter must verify and decrypt the OTP credential from cookie or Bearer; it is not accepted in JSON or normalized. Missing, expired, or wrong-type credentials return 401 before the handler. A valid OTP access cookie requires no refresh cookie and is never automatically renewed. Delivery remains an enum.
 
 With a valid OTP credential, malformed JSON, unknown body fields (including the legacy `token` field), or invalid field formats return 400 before persistence is called. Invalid email-code request fields return 400 before mailing. A well-formed but incorrect code, expired challenge, or invalid signature still returns 401 through Core authentication. Validation errors do not echo emails, codes, or token values. Request adapters and replacement generation must preserve these rules.
 

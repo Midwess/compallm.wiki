@@ -39,6 +39,8 @@ A single Sonner host is mounted outside the router, so notifications survive nav
 
 ## Session and workspace state
 
+The following describes target GraphQL integration; current session restoration reports unavailable transport and protected routes fail closed.
+
 The root authentication controller keeps current-user state in memory and restores
 it through the planned identity query. Guest and organization routes recheck the session;
 401 redirects to signin, while network failures remain recoverable errors.

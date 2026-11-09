@@ -5,8 +5,7 @@
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Login](https://github.com/Midwess/compallm/wiki/Login) → Browser sessions
 
 A session records one successful signup or signin. Core authentication persists sessions, renews CWTs without database writes, and changes organization through a separate operation. Signup confirmation groups account, organization and first-session writes atomically;
-invalid or oversized snapshot/token construction rolls them back. Signup/signin
-confirmation supports cookie and JSON token delivery. Protected APIs accept access cookies or Bearer access tokens, with automatic cookie renewal. Signout is implemented; OAuth remains planned. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) explains the decisions behind this flow.
+invalid or oversized snapshot/token construction rolls them back. Core signout is implemented; OAuth remains planned. Application transport, cookie delivery, protected request middleware, and automatic request renewal are unavailable until GraphQL integration lands. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) explains the decisions behind this flow.
 
 ## Accepted authorization integration
 
@@ -29,7 +28,7 @@ Device information is optional. A browser description or user-provided label may
 Both token types embed the same Session struct, including its required u32
 authorization_version (initially 1). Renewal copies the current database version
 without incrementing it; version mismatch is not part of identity matching.
-Credentials missing this required field require signin again. Middleware checks session freshness and renews stale claims. Cedar enforcement
+Credentials missing this required field require signin again. Replacement request middleware must check session freshness and renew stale claims. Cedar enforcement
 remains planned.
 
 Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access claims require a policy_snapshot containing merged Cedar and role/group relationships. Refresh claims contain no snapshot. Authentication tokens use short Serde keys and a authenticated, versioned compression wrapper. Earlier token-key formats are not accepted; coordinated deployment requires users to sign in again. A signed snapshot does not replace the database record: refresh and organization switching load the current session to enforce revocation and organization changes. The complete CWT is not stored. Every lookup, renewal, and revocation uses the organization and user together, supported by a compound organization/user index.
@@ -79,6 +78,8 @@ access issuance includes the snapshot, with no compatibility role label.
 Authentication token variants use the versioned compression described in the snapshot contract; the final signed token must still fit the budget.
 
 ## Credential delivery
+
+This is the target transport contract; cookie delivery and its settings are not currently wired to application endpoints.
 
 Signup/signin code requests and confirmation each accept optional `delivery` in JSON, defaulting to `cookie`. Confirmation requires the OTP access cookie or Bearer challenge. Code requests deliver the OTP access token only after email admission succeeds. Confirmation delivers user credentials only after Core authentication succeeds and the session commits. The mode is never stored in Session or CWT claims.
 

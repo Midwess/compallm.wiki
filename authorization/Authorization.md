@@ -7,7 +7,7 @@
 Accepted architecture: embedded Cedar, custom roles and groups, signed access-token
 permission snapshots, and an authoritative session-version check. Implement this
 foundation end to end before expanding other features. Core session validation is implemented; replacement request renewal is planned; Cedar enforcement remains planned;
-existing role guards do not yet provide this behavior. The permission matrix and
+No application authorization endpoint is exposed during cleanup. The permission matrix and
 remaining policy gates below must be settled in the first relevant subtask.
 
 [Cedar RBAC guidance](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide)
