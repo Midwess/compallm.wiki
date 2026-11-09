@@ -18,15 +18,31 @@ Output objects are thin newtypes around Core User, Organization, Session, Provid
 
 The initial HTTP integration mounts `POST /api/graphql` with the authenticated `session` query, private verified request context, primary session freshness, cookie renewal, and explicit Bearer rejection semantics. See [GraphQL HTTP transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport) for the initial scope, delivery rules, limits, and verification contract. Management mutations, public authentication/refresh operations, remain separate work.
 
-The single `cargo run -p compallm-api -- generate` entry point is implemented. It exports Juniper SDL and Rust-owned validation JSON Schema, runs GraphQL Code Generator's client preset for authored operation documents, emits shared Zod schemas/types/entry guards, and builds `@compallm/contract`. Validify inputs use a focused ExportValidation derive backed by Schemars; custom validators have explicit metadata and browser mappings. Only actual GraphQL inputs are registered for validation export. Provider previews retain explicitly labeled TypeScript snapshots until provider GraphQL inputs are defined; the parallel API contract DTO tree is removed.
+The single `cargo run -p compallm-api -- generate` entry point is implemented. It exports Juniper SDL and Rust-owned validation JSON Schema, invokes the local Genql CLI with `--schema schema.graphql --output graphql --sort`, emits shared Zod schemas/types/entry guards, and builds `@compallm/contract`. Validify inputs use a focused ExportValidation derive backed by Schemars; custom validators have explicit metadata and browser mappings. Only actual GraphQL inputs are registered for validation export. Provider previews retain explicitly labeled TypeScript snapshots until provider GraphQL inputs are defined; the parallel API contract DTO tree is removed.
 
 See [shared validation](https://github.com/Midwess/compallm/wiki/Portal-validation) for generation ownership, supported-rule handling and verification. The command never starts the app, accesses the database, runs migrations, or publishes Wiki pages. Existing safe response/catalog display snapshots remain until their operations are defined. Generated artifacts are checked in and verified by CI; runtime input and operation definitions remain Rust-owned.
+
+## Frontend query authoring
+
+Genql generates TypeScript schema models, selection/argument types, result inference, query builders and client runtime from the Rust-exported SDL. Controllers select the needed fields using typed objects; they do not maintain operation strings or call generated per-operation SDK functions. Schema changes require regeneration; changing a valid field selection does not. TypeScript checks the selection and its inferred result against the generated schema. Preserve string IDs and descriptions in generated JSDoc.
+
+```typescript
+import { createClient } from '@compallm/contract/graphql'
+const client = createClient({ url: '/api/graphql' })
+const result = await client.query({
+  session: { id: true, userId: true, organizationId: true, organizationName: true },
+})
+```
+
+The example shows consumer usage, not completed Portal authentication integration. Controllers own loading state, cancellation, errors and business flow; Zod still validates application input constraints beyond GraphQL typing. Query builders do not authorize access or validate responses at runtime. Keep network configuration in the consumer and credentials outside generated code and browser storage. The endpoint accepts single JSON POSTs; do not enable Genql transport batching or subscriptions without their contracts.
+
+The single Cargo command runs Genql locally against SDL without endpoint introspection or server startup, then builds the shared package. Remove obsolete GraphQL Code Generator plugins, typed-document artifacts, and the sample operations file. Generated relative imports must work in the shared package's ESM output. Verify generation from missing files, deterministic repeat output, valid/invalid field selection diagnostics, and existing consumer builds. The Genql migration and endpoint-file move are planned; broader Portal network integration and a playground remain separate work.
 
 ## HTTP composition
 
 The application hook `before_routes` registers `POST /api/graphql` explicitly, attaches the shared Axum authentication middleware and JSON body limit, and supplies the schema as handler state. DI retains the shared schema and authentication dependencies separately. Configuration remains under the existing `settings.graphql` keys.
 
-`api/src/graphql` owns schema construction, domain operations, and input/output definitions. The small Axum adapter lives in `api/src/handlers/graphql.rs`: extract `State<ApplicationSchema>`, the shared DI reference, and `Extension<VerifiedAccess>`, construct typed GraphqlContext, execute, and adapt HTTP errors/responses. No GraphQL-owned router or Transport wrapper is needed. This composition is implemented; operation behavior and authentication contracts are preserved.
+`api/src/graphql` owns schema construction, domain operations, input/output definitions, and the HTTP entry point at `api/src/graphql/endpoint.rs`: extract `State<ApplicationSchema>`, the shared DI reference, and `Extension<VerifiedAccess>`, construct typed GraphqlContext, execute, and adapt HTTP errors/responses. No GraphQL-owned router or Transport wrapper is needed. This composition is implemented; operation behavior and authentication contracts are preserved.
 
 ## Resolver dependencies
 

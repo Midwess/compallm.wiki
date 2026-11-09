@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [API reference](https://github.com/Midwess/compallm/wiki/API-reference) → GraphQL guidelines
 
-These conventions govern Compallm GraphQL design. The backend uses Juniper; GraphQL Code Generator produces frontend artifacts through one Cargo command. The authenticated session endpoint is implemented; broader operations and frontend network integration remain planned. Examples illustrate contract shapes, not implemented endpoints or newly accepted discovery permissions.
+These conventions govern Compallm GraphQL design. The backend uses Juniper; Genql generates a typed TypeScript query builder from Rust-exported SDL through one Cargo command. The authenticated session endpoint is implemented; broader operations and frontend network integration remain planned. Examples illustrate contract shapes, not implemented endpoints or newly accepted discovery permissions.
 
 ## Schema conventions
 
@@ -54,7 +54,7 @@ type Mutation {
 }
 ```
 
-Name client operations, pass variables, select needed fields, and reuse focused fragments. Compose related data in one request:
+The following GraphQL examples describe operation semantics. Frontend controllers express selections through Genql typed objects; generated code handles query serialization and arguments. Select only needed fields and compose related data in one request:
 
 ```graphql
 query FindMembers($search: String!, $after: String) {
