@@ -40,4 +40,4 @@ The initial endpoint and session query are implemented. Mock-backed Core/HTTP te
 
 Shared Axum authentication middleware is implemented. Mock-backed tests cover the GraphQL authentication and renewal paths and the same boundary on a non-GraphQL handler, including revoked-request rejection before handler execution.
 
-The Juniper migration is planned; retain single JSON POST requests, authentication before body extraction, GraphQL 400 request errors and 200 execution responses, and all middleware credential/cookie behavior.
+The endpoint uses Juniper and retains single JSON POST requests, authentication before body extraction, GraphQL 400 request errors and 200 execution responses, and all middleware credential/cookie behavior.
