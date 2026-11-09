@@ -82,7 +82,7 @@ Variables `{"id":"42:7","input":{"name":"Model operator"}}` preserve the descrip
 
 ## Authorization and Rust integration
 
-- Organize query and mutation implementations by domain and expose flat roots whose methods delegate to domain functions. DI supplies shared Core services, and the HTTP adapter combines them with verified caller identity in a typed `GraphqlContext`. Resolvers receive `&GraphqlContext`; they do not call global DI or construct services. Follow the [resolver dependency contract](https://github.com/Midwess/compallm/wiki/API-reference#resolver-dependencies).
+- Organize query and mutation implementations by domain and expose flat roots whose methods delegate to domain functions. The HTTP adapter combines a reference to the existing DI container with verified caller identity in a typed `GraphqlContext`. Juniper `FromContext` projections supply individual service/access parameters marked `#[graphql(context)]`. Resolvers do not receive DI, call global DI, or construct services. Follow the [resolver dependency contract](https://github.com/Midwess/compallm/wiki/API-reference#resolver-dependencies).
 
 - Authenticate before protected execution and reuse trusted actor context. Preserve the primary freshness lookup and renewal rules in [versioned sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions).
 - Core enforces Cedar actions and actual resource scope for every protected root, relationship, field, and internal entry point. Check both assignment endpoints. Preserve [public profile and account boundaries](https://github.com/Midwess/compallm/wiki/Authorization-core-schema); client capabilities describe server decisions, never grant authority.

@@ -12,7 +12,7 @@ Implementation: Rust input/output types and the authenticated `POST /api/graphql
 
 Define GraphQL objects, inputs, queries, mutations, and resolvers under `api/src/graphql`. The schema file is generated from Rust; it is never maintained independently. Frontend operation documents select the fields each consumer needs rather than redefining the schema.
 
-The type foundation uses Juniper 0.18 and juniper_axum 0.4 with optional default features disabled and keeps GraphQL dependencies in the API crate. Mutation inputs are separate Rust `GraphQLInputObject` structs deriving Validify. Shared email-code request/confirmation shapes reuse `EmailInput` and `EmailCodeInput`; cookie delivery is the default and token delivery must be explicit. Call `validify()` after GraphQL coercion and before invoking Core: deriving the trait does not execute it. Use the existing Rust email parser and normalization; confirmation trims the six-ASCII-digit code. Never trace submitted input values or derive Debug on credential inputs; Keep credential input values out of tracing and debug output.
+The type foundation uses Juniper 0.18 and juniper_axum 0.4 with optional default features disabled and keeps GraphQL dependencies in the API crate. Mutation inputs are separate Rust `GraphQLInputObject` structs deriving Validify. Shared email-code request/confirmation shapes reuse `EmailInput` and `EmailCodeInput`; cookie delivery is the default and token delivery must be explicit. Call `validify()` after GraphQL coercion and before invoking Core: deriving the trait does not execute it. Use the existing Rust email parser and normalization; confirmation trims the six-ASCII-digit code. Never trace submitted input values or derive Debug on credential inputs.
 
 Output objects are thin newtypes around Core User, Organization, Session, Provider, and ProviderModel entities, with `From` conversions and explicit field resolvers. IDs serialize as strings. Public identity projections expose only identity/display fields; provider projections initially contain safe metadata rather than connections, headers, credentials, or costs. Session output contains scoped identity, not token material or permission source. These objects do not prove authorization: future operation resolvers must establish actual resource scope and permissions before returning them.
 
@@ -26,26 +26,30 @@ Generation runs without starting the server, contacting the database, executing 
 
 The application hook `before_routes` registers `POST /api/graphql` explicitly, attaches the shared Axum authentication middleware and JSON body limit, and supplies the schema as handler state. DI retains the shared schema and authentication dependencies separately. Configuration remains under the existing `settings.graphql` keys.
 
-`api/src/graphql` owns schema construction, domain operations, and input/output definitions. The small Axum adapter lives in `api/src/handlers/graphql.rs`: extract `State<ApplicationSchema>`, shared services, and `Extension<VerifiedAccess>`, construct typed GraphqlContext, execute, and adapt HTTP errors/responses. No GraphQL-owned router or Transport wrapper is needed. This composition is implemented; operation behavior and authentication contracts are preserved.
+`api/src/graphql` owns schema construction, domain operations, and input/output definitions. The small Axum adapter lives in `api/src/handlers/graphql.rs`: extract `State<ApplicationSchema>`, the shared DI reference, and `Extension<VerifiedAccess>`, construct typed GraphqlContext, execute, and adapt HTTP errors/responses. No GraphQL-owned router or Transport wrapper is needed. This composition is implemented; operation behavior and authentication contracts are preserved.
 
 ## Resolver dependencies
 
-DI constructs Core services once and retains an `Arc<Services>` separately from the shared `Arc<RootNode<...>>` schema. Axum supplies services through an extension and the schema through handler state. The request adapter combines the service handle and middleware-produced VerifiedAccess in `GraphqlContext`, which implements `juniper::Context`. Resolvers declare this context type and receive `&GraphqlContext` directly; they do not call global DI, construct services, or look up dependencies by type.
+DI owns and constructs the shared Core services once. Expose the existing `Di` and its mailing-worker dependency from the API library so HTTP delivery and GraphQL can reference that same container. Axum supplies `&Di` as an extension and the schema as handler state. Remove the separate Services container. The request adapter constructs GraphqlContext from the permanent DI reference and middleware-produced VerifiedAccess; caller identity is never stored in DI or the schema.
 
-Caller identity is request-only. Never store it in the schema, shared service container, or root objects. The handler passes `&context` to Juniper request execution; concurrent requests use independent contexts. Clients submit credentials, never trusted context values.
-
-For resolver dependency access:
+Resolvers request individual dependencies through Juniper's native `#[graphql(context)]` parameter attribute. Implement `FromContext<Di> for AuthService` to borrow the initialized service, and `FromContext<GraphqlContext> for AuthService` to delegate to DI. Implement the equivalent request projection for VerifiedAccess. Resolvers and domain functions receive only the service/access types they need; they do not receive DI, call global DI, or construct services. The session resolver requests only VerifiedAccess and performs no service lookup or additional freshness read.
 
 ```rust
-fn session(context: &GraphqlContext) -> Session {
-    context.access().access().session.clone().into()
+impl FromContext<Di> for AuthService {
+    fn from(di: &Di) -> &Self { di.auth_service() }
 }
-// A business operation uses context.services() and the verified caller.
+
+// Inside the root's #[graphql_object(context = GraphqlContext)] implementation:
+fn session(#[graphql(context)] access: &VerifiedAccess) -> Session {
+    access.access().session.clone().into()
+}
 ```
+
+FromContext is an infallible synchronous borrow, not a resource factory or authentication guard. Dependencies retain their owner's lifetime: shared services use the existing permanent DI lifecycle; request-local values stay in the request context; operation-local resources stay in the business operation. Projection does not require extra copies or a separate dependency registry. The endpoint still requires verified user access; public/OTP/refresh credential policies remain separate work. Concurrent requests keep independent identity.
 
 Keep operation implementations in their domain modules. One explicit `#[graphql_object(context = GraphqlContext)]` Query root delegates to domain functions, including auth's session projection. Add a Mutation root only when an implemented mutation exists; use EmptyMutation/EmptySubscription for absent capabilities. Inputs derive GraphQLInputObject and Validify, enums derive GraphQLEnum, and output wrappers use graphql_object. Call Validify explicitly before Core; Core owns business invariants/resource authorization and PostgreSQL owns SeaORM access. Queries and nested fields perform no business writes. Request-local loaders remain scoped by caller and organization.
 
-The Juniper foundation is implemented. Verification covers mock-backed authentication and renewal behavior and concurrent identity isolation, with compilation/Clippy/format checks. Public login, management operations, and generation remain pending. Juniper is selected for current maintainer activity and explicit typed context; repository popularity is not a correctness or performance guarantee.
+The Juniper foundation is implemented; DI service projections are planned. Verification covers mock-backed authentication and renewal behavior and concurrent identity isolation, with compilation/Clippy/format checks. Public login, management operations, and generation remain pending. Juniper is selected for current maintainer activity and explicit typed context; repository popularity is not a correctness or performance guarantee.
 
 ## Authorization and delivery
 
