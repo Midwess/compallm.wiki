@@ -6,7 +6,7 @@
 
 Accepted architecture: embedded Cedar, custom roles and groups, signed access-token
 permission snapshots, and an authoritative session-version check. Implement this
-foundation end to end before expanding other features. Core session validation and initial GraphQL cookie renewal are implemented. The authenticated session query is exposed; Cedar business enforcement and management operations remain planned. The permission matrix and
+foundation end to end before expanding other features. Core session validation and GraphQL cookie renewal are implemented. A request-scoped authorization-context boundary is planned after authentication; Cedar business enforcement and management operations remain planned. The permission matrix and
 remaining policy gates below must be settled in the first relevant subtask.
 
 [Cedar RBAC guidance](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide)
@@ -25,7 +25,7 @@ actor context. Domain services authorize before acting, including internal and
 background entry points. PostgreSQL owns memberships, custom roles, groups, grants,
 sessions, scoped queries, and concurrency guards. Shared Axum route middleware authenticates credentials, checks freshness,
 transports replacements, and supplies verified identity through request extensions.
-GraphQL translates that identity into schema context; Core and resolvers retain action/resource checks. Portal consumes server capabilities; it cannot grant
+A stateless authorization middleware projects the verified identity into a request-local context after authentication. GraphQL and ordinary handlers can access it; Core services own authoritative action/resource checks. Portal consumes server capabilities; it cannot grant
 access. Provider entities remain business input, with actor context separate.
 
 The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
@@ -44,6 +44,12 @@ define the signed Cedar bundle and its transport bounds. Session restrictions ca
 merging additional Cedar permits must not expand authority. Deny missing grants,
 foreign-organization resources, invalid policies, and unavailable authorization
 state. Management permissions do not expose provider credentials.
+
+The authorization context borrows the already verified user access and its signed snapshot through shared request identity. It remains anonymous or carries the authentication failure until a consumer requests user authority. Construction performs no Cedar evaluation, policy parsing, role lookup, extra database query, or credential/cookie action. It is request-local, contains no global actor state, and does not itself grant permission.
+
+A planned Core checker will accept verified actor information, a typed action and the actual scoped resource, build the required Cedar entities from verified organization scope, and enforce before protected reads/writes. Creation targets its trusted parent organization; individual operations target the actual resource; lists enforce visibility and tenant scope before pagination. Shared private helpers may reuse an established decision. Public session/authentication operations retain their own credential contract. A GraphQL field may delegate a field-specific check to the same Core boundary. Missing grants, foreign scope, malformed policies and Cedar evaluation diagnostics must not become permits; fail closed. Do not trust client-supplied scope or fabricate a default role matrix. Machine actors and all business service integrations require their own accepted contracts.
+
+For performance, reuse one authentication freshness lookup and the verified snapshot throughout the request. Build/parse policy and entity data lazily when the first actual authorization check requires it; reuse it within the request. Any later bounded cross-request cache must key verified source and schema compatibility, never cache freshness/authorization decisions across requests. Measure parsing, evaluations, query counts, and latency before asserting budgets. The context projection alone does not implement enforcement.
 
 ## Request flow
 
