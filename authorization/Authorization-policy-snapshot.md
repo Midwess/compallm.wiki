@@ -17,7 +17,7 @@ PolicySnapshot packs an already-loaded OrganizationMember without length checks 
 Effective roles include direct and group-assigned roles. Construction preserves each distinct role/source pair without interpreting it; empty groups remain represented. Role/group metadata and display names are omitted.
 
 User ID, organization ID, revocation, and the u32 authorization_version remain in
-Session and are not duplicated in this bundle. Serialized token variants and their nested claim fields use short Serde keys to reduce wire size; Rust retains descriptive field names. The compressed wrapper uses v for dictionary version and d for data. The JWT library retains its exp, iat, and data envelope keys. Empty relationship collections may
+Session and are not duplicated in this bundle. Serialized token variants and their nested claim fields use short Serde keys to reduce wire size; Rust retains descriptive field names. The compressed wrapper uses v for dictionary version and d for data. The CWT envelope uses the standard integer claim keys 4 (expiry) and 6 (issued-at), with a private claim for the encoded token. Empty relationship collections may
 be omitted; unknown snapshot fields are rejected on deserialization. No persisted
 role/group revisions or extra snapshot version counter are introduced.
 
@@ -31,7 +31,7 @@ Construction uses infallible `PolicySnapshot::new(&OrganizationMember)` or `From
 
 Compress every complete serialized authentication-token variant with the current shared LZ4 dictionary; never split, truncate, or replace authority with a reference token. Snapshot construction has no independent size limits; the codec and final signed-token limits still apply.
 
-The final signed token limit is 3,800 bytes for cookie and bearer modes alike.
+The final Base64URL-encoded CWT limit is 3,800 bytes for cookie and bearer modes alike.
 Encode/decode reject larger credentials with a typed size error; API delivery
 returns 422 without credential material. Access tokens contain policy_snapshot alongside the embedded Session, with no
 legacy role label. Token constructors require the snapshot explicitly, with
@@ -62,7 +62,7 @@ The `lz4_dictionary` table stores human-reviewable dictionary items, one UTF-8 T
 
 For a requested version, read all items of that type with version less than or equal to it, ordered by version. Concatenate their UTF-8 bytes to form an LZ4 external dictionary. LZ4 has a 64 KiB match window, so only the most recent 64 KiB of the concatenated bytes can be referenced. Keep items and their ordering immutable; later versions do not change older dictionaries. LZ4 does not have dictionary training. Items contain no user or organization secrets.
 
-Core DCompression uses lz4_flex block compression with an external dictionary, enabling its optimized unsafe implementation and checked decoding. Async compression and decompression execute on Tokio’s blocking pool. Encoded data includes the dictionary SHA-256 fingerprint, the uncompressed size, and an LZ4 block, with 256 KiB input/output bounds. Verify JWT signatures before loading or decompressing tokens; the fingerprint is not authentication or a secret.
+Core DCompression uses lz4_flex block compression with an external dictionary, enabling its optimized unsafe implementation and checked decoding. Async compression and decompression execute on Tokio’s blocking pool. Compressed token payloads carry raw bytes containing the dictionary SHA-256 fingerprint, uncompressed size, and LZ4 block, with 256 KiB input/output bounds. They are encoded as CBOR byte strings, not Base64 within the CWT. Verify the COSE MAC before loading or decompressing tokens; the fingerprint is not authentication or a secret.
 
 The concrete PostgreSQL repository caches immutable dictionaries by (type, version)
 and returns references tied to its lifetime. Cache misses query the primary once and
@@ -74,7 +74,7 @@ the latest; exact-version entries stay cached. Latest selection is not cached ac
 requests, so newly committed versions are visible on the next lookup. Append-only/monotonic database writes
 must be enforced before dictionary publication; editing an existing version breaks
 correctness. Manually maintained dictionary migrations insert separate human-readable TEXT items for compact authentication keys, Cedar vocabulary, and representative compact default policies. New items use a new sequence-generated version; published versions remain unchanged. Future changes append
-new migrations; there is no automatic vocabulary detection. AccessToken::compress consumes a token and wraps its serialized, dictionary-compressed form in the Compressed(CompressedToken) variant. AccessToken::encode signs that variant; AccessToken::decode first verifies the JWT, then decompresses a Compressed variant using its referenced dictionary, decrypts an Encrypted variant, or validates a user or refresh variant directly. AuthService selects the latest committed dictionary and calls compress before encoding. Short keys are part of the signed token format; old token encodings are not accepted after a coordinated cutover. OTP tokens are encrypted before compression; token encryption is async and runs its cryptographic work on Tokio’s blocking pool. Nested compression and plaintext OTP issuance are rejected. Verify the JWT signature and expiry before loading the exact dictionary and decompressing; missing or invalid dictionaries fail closed. Previously published versions remain available for the lifetime of every issued token, including refresh tokens. OTP claims remain encrypted. No other token transport path performs compression or decompression. Decompression retains the 256 KiB bound. Fetch the latest dictionary before signup’s own write transaction; an enclosing caller transaction uses the separate committed dictionary connection. Never put uncommitted dictionary data in the cache. Dictionary activation performance benchmarks remain separate.
+new migrations; there is no automatic vocabulary detection. AccessToken::compress consumes a token and wraps its serialized, dictionary-compressed form in the Compressed(CompressedToken) variant. AccessToken::encode authenticates the CBOR claims as a COSE_Mac0 CWT with HMAC-SHA-256 and Base64URL-encodes it for HTTP; AccessToken::decode first verifies the COSE MAC, then decompresses a Compressed variant using its referenced dictionary, decrypts an Encrypted variant, or validates a user or refresh variant directly. AuthService selects the latest committed dictionary and calls compress before encoding. Short keys are part of the signed token format; old token encodings are not accepted after a coordinated cutover. OTP tokens are encrypted before compression; token encryption is async and runs its cryptographic work on Tokio’s blocking pool. Nested compression and plaintext OTP issuance are rejected. Verify the COSE MAC and CWT expiry before loading the exact dictionary and decompressing; missing or invalid dictionaries fail closed. Previously published versions remain available for the lifetime of every issued token, including refresh tokens. OTP claims remain encrypted. No other token transport path performs compression or decompression. Decompression retains the 256 KiB bound. Fetch the latest dictionary before signup’s own write transaction; an enclosing caller transaction uses the separate committed dictionary connection. Never put uncommitted dictionary data in the cache. Dictionary activation performance benchmarks remain separate.
 
 ## Issuance
 
@@ -95,7 +95,7 @@ Unchanged fields cannot overwrite a concurrent version increment. Full coordinat
 of newly created/switched sessions with future role/group invalidation writers still
 requires concurrency guards before complete end-to-end permission enforcement.
 
-Issuance uses the versioned compressed wrapper. Decoding also accepts valid signed uncompressed user or refresh tokens and encrypted OTP tokens. A valid compressed refresh JWT remains snapshot-free and can rebuild access authority when its session and permissions fit. Renewal/issuance do not yet add
+Issuance uses the versioned compressed wrapper. Decoding also accepts valid signed uncompressed user or refresh tokens and encrypted OTP tokens. A valid compressed refresh CWT remains snapshot-free and can rebuild access authority when its session and permissions fit. Renewal/issuance do not yet add
 per-request Cedar enforcement or permission-version freshness checks. The snapshot
 is signed plaintext and is not secret. Current-user responses keep their existing
 projection and do not expose the script separately.

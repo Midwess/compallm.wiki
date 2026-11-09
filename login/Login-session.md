@@ -4,7 +4,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Login](https://github.com/Midwess/compallm/wiki/Login) → Browser sessions
 
-A session records one successful signup or signin. Core authentication persists sessions, renews JWTs without database writes, and changes organization through a separate operation. Signup confirmation groups account, organization and first-session writes atomically;
+A session records one successful signup or signin. Core authentication persists sessions, renews CWTs without database writes, and changes organization through a separate operation. Signup confirmation groups account, organization and first-session writes atomically;
 invalid or oversized snapshot/token construction rolls them back. Signup/signin
 confirmation supports cookie and JSON token delivery. Protected APIs accept access cookies or Bearer access tokens, with automatic cookie renewal. Signout is implemented; OAuth remains planned. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) explains the decisions behind this flow.
 
@@ -22,7 +22,7 @@ clients refresh explicitly. Cookie renewal stays inside the request.
 
 Session::new(user_id, organization_id, organization_name) asynchronously generates
 its own distributed ID; callers do not allocate it. PostgreSQL rehydration preserves
-the stored ID. A second login creates another session; refreshing credentials keeps the same session. Each record identifies its organization, owner, and revocation state. Expiry comes from the signed JWT; normal refresh does not write an activity timestamp or expiry to the database. No creation or update timestamp is stored, so sessions do not provide login-time history.
+the stored ID. A second login creates another session; refreshing credentials keeps the same session. Each record identifies its organization, owner, and revocation state. Expiry comes from the signed CWT; normal refresh does not write an activity timestamp or expiry to the database. No creation or update timestamp is stored, so sessions do not provide login-time history.
 
 Device information is optional. A browser description or user-provided label may eventually help recognize a session, but neither proves which physical device or person is using it. Authentication does not require device fingerprinting.
 
@@ -32,19 +32,19 @@ without incrementing it; version mismatch is not part of identity matching.
 Credentials missing this required field require signin again. Middleware checks session freshness and renews stale claims. Cedar enforcement
 remains planned.
 
-Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access claims require a policy_snapshot containing merged Cedar and role/group relationships. Refresh claims contain no snapshot. Authentication tokens use short Serde keys and a signed, versioned compression wrapper. Earlier token-key formats are not accepted; coordinated deployment requires users to sign in again. A signed snapshot does not replace the database record: refresh and organization switching load the current session to enforce revocation and organization changes. The complete JWT is not stored. Every lookup, renewal, and revocation uses the organization and user together, supported by a compound organization/user index.
+Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access claims require a policy_snapshot containing merged Cedar and role/group relationships. Refresh claims contain no snapshot. Authentication tokens use short Serde keys and a authenticated, versioned compression wrapper. Earlier token-key formats are not accepted; coordinated deployment requires users to sign in again. A signed snapshot does not replace the database record: refresh and organization switching load the current session to enforce revocation and organization changes. The complete CWT is not stored. Every lookup, renewal, and revocation uses the organization and user together, supported by a compound organization/user index.
 
 The PostgreSQL session lookup joins the organization to hydrate its current name without storing a duplicate name column in `user_sessions`. Membership queries return the organization with its member record for login, renewal, and switching. Organization names are display metadata: they do not participate in session identity matching or conditional update guards. Tokens without the required name field require signin again.
 
-Repository lookups accept the token's Session instance directly and match its ID, organization, and owner. Validation compares those identity fields against the current record and rejects revoked sessions. No separate session-reference type is needed. The session schema and JWT payload omit generic creation/update timestamps and separate refresh credential identifiers.
+Repository lookups accept the token's Session instance directly and match its ID, organization, and owner. Validation compares those identity fields against the current record and rejects revoked sessions. No separate session-reference type is needed. The session schema and CWT payload omit generic creation/update timestamps and separate refresh credential identifiers.
 
 ## Read-only renewal
 
-Normal refresh validates the signed JWT, loads its organization/user-scoped session, rejects revocation or an organization mismatch, and checks the active user and current membership. It issues new JWTs for the same session and organization, with a new 30-day refresh expiry.
+Normal refresh validates the signed CWT, loads its organization/user-scoped session, rejects revocation or an organization mismatch, and checks the active user and current membership. It issues new CWTs for the same session and organization, with a new 30-day refresh expiry.
 
-There is no database update, credential consumption, automatic revocation, or transaction started by renewal. It can run inside an existing transaction. Expired JWTs are already invalid and do not require revoking the session.
+There is no database update, credential consumption, automatic revocation, or transaction started by renewal. It can run inside an existing transaction. Expired CWTs are already invalid and do not require revoking the session.
 
-Previously issued refresh JWTs in the current compressed format remain usable until their own expiry. Each valid renewal starts another 30-day JWT lifetime, so continued use can extend beyond 30 days from the original login without a fixed database deadline. A holder, including someone with a copied JWT, can keep renewing before expiry until explicit revocation or a session change.
+Previously issued refresh CWTs in the current compressed format remain usable until their own expiry. Each valid renewal starts another 30-day CWT lifetime, so continued use can extend beyond 30 days from the original login without a fixed database deadline. A holder, including someone with a copied CWT, can keep renewing before expiry until explicit revocation or a session change.
 
 ## Protected API requests
 
@@ -65,7 +65,7 @@ User access is signature-verified and checked against the primary session versio
 once per request. Matching versions reuse signed claims. Stale cookie access uses
 a valid matching refresh cookie to rebuild current claims with Origin protection.
 Stale bearer access returns the expired-token response (401); clients call
-POST /api/auth/refresh with their refresh JWT in Authorization: Bearer, update
+POST /api/auth/refresh with their refresh CWT in Authorization: Bearer, update
 both tokens from JSON and retry. This endpoint accepts no cookie-only credentials,
 returns lifetime metadata, and never sets cookies. If access is missing or expired, validate the refresh cookie through Core, use the new access claims for the current request, and set both replacement cookies on the response. The access cookie may contain a user or email-OTP access token; middleware inserts the actual verified type. An OTP access cookie needs no refresh token, never grants user access, and is not renewed. Invalid signatures, refresh tokens in the access-cookie slot, or ambiguous access cookies are rejected. With valid cookie access, a valid refresh cookie is also inserted as `RefreshToken` only when it matches that access token's session. Invalid or unrelated refresh cookies do not affect valid access, but cannot satisfy refresh extraction. After automatic renewal, both new token types are inserted. Bearer mode never adds cookie credentials. Refresh performs the existing database session/user/membership checks without a write. Cookie-mode authentication failures clear both cookies, except temporary
 session/authority storage failures: these return 503 and preserve credentials. Bearer-mode errors leave browser cookies untouched. Failed renewal does not revoke sessions.
@@ -74,11 +74,11 @@ Cookie-authenticated mutations require an allowed Origin. Automatic renewal also
 
 ## Organization switching
 
-Switching is a separate operation. Verify the current refresh credential and target membership, change the session organization, save conditionally, and return both replacement tokens after commit. Signin selects the lowest-ID active organization membership, independent of roles. Refresh tokens for a different organization are rejected; already-issued access JWTs retain the short-expiry limitation described below.
+Switching is a separate operation. Verify the current refresh credential and target membership, change the session organization, save conditionally, and return both replacement tokens after commit. Signin selects the lowest-ID active organization membership, independent of roles. Refresh tokens for a different organization are rejected; already-issued access CWTs retain the short-expiry limitation described below.
 
 Old-organization credentials no longer resolve the moved session. Switching to the same organization preserves existing tokens. Switching A → B → A allows unexpired tokens for A again. Conditional saves reject a switch when the stored organization or revocation state no longer matches the loaded state; a losing request is rejected without revoking the winner.
 
-Ordinary renewal never changes organizations. It uses the current role when issuing an access JWT.
+Ordinary renewal never changes organizations. It uses the current role when issuing an access CWT.
 
 ## Logout and revocation
 
@@ -86,11 +86,11 @@ POST `/api/auth/signout` requires a user access token, revokes its organization/
 fails middleware freshness validation with 401. Cookie requests require a trusted Origin. Bearer requests revoke only the selected session and leave browser cookies unchanged. Other login sessions remain independent. Persistence failures return an error rather than claiming success.
 
 Every user access request checks the primary session version. Revoked sessions
-are rejected; stale permission snapshots are rebuilt before handling. Failed renewal or switching does not automatically revoke a session, and invalid signatures or expired JWTs never authorize changes.
+are rejected; stale permission snapshots are rebuilt before handling. Failed renewal or switching does not automatically revoke a session, and invalid signatures or expired CWTs never authorize changes.
 
 ## Credential size
 
-Core caps assembled JWTs at 3,800 bytes for both delivery modes and rejects larger
+Core caps assembled CWTs at 3,800 bytes for both delivery modes and rejects larger
 input before decoding. Cookie delivery also rejects a serialized Set-Cookie value
 over 4,096 bytes, counting name/value/attributes. Limits apply to OTP and refresh
 credentials too. Nothing is truncated or split. Snapshot transport and its preflight
@@ -100,7 +100,7 @@ Authentication token variants use the versioned compression described in the sna
 
 ## Credential delivery
 
-Signup/signin code requests and confirmation each accept optional `delivery` in JSON, defaulting to `cookie`. Confirmation requires the OTP access cookie or Bearer challenge. Code requests deliver the OTP access token only after email admission succeeds. Confirmation delivers user credentials only after Core authentication succeeds and the session commits. The mode is never stored in Session or JWT claims.
+Signup/signin code requests and confirmation each accept optional `delivery` in JSON, defaulting to `cookie`. Confirmation requires the OTP access cookie or Bearer challenge. Code requests deliver the OTP access token only after email admission succeeds. Confirmation delivers user credentials only after Core authentication succeeds and the session commits. The mode is never stored in Session or CWT claims.
 
 - `cookie`: return lifetime metadata with no token values. A code request sets a ten-minute OTP access cookie and clears the refresh cookie; confirmation replaces it with a user access cookie and sets the refresh cookie. Starting a new cookie login replaces any current browser credentials but does not revoke the previous database session.
 - `token`: code requests return `{ "token": "…" }`; confirmation returns `{ "accessToken": "…", "refreshToken": "…" }`. Neither sets cookies. This does not clear an existing browser session.
