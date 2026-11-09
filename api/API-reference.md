@@ -6,7 +6,7 @@
 
 The application API uses a Rust-owned GraphQL schema with `async-graphql` and its Axum integration. Core owns business rules and Cedar authorization; PostgreSQL owns SeaORM queries and persistence. Follow the [GraphQL guidelines](https://github.com/Midwess/compallm/wiki/GraphQL-guidelines).
 
-Implementation: the initial GraphQL input/output type foundation is implemented. Application endpoints, transport-specific controllers/middleware, generated network clients, and the previous generation toolchain are removed. No GraphQL endpoint is available yet. Core authentication, session/token behavior, domain validation, persistence, and offline component previews remain. Portal authentication operations and session restoration report unavailable transport; they cannot simulate successful authentication.
+Implementation: Rust input/output types and the authenticated `POST /api/graphql` session query are implemented. The previous REST endpoints, controllers/middleware, generated network clients, and generation toolchain are removed. Public authentication and management operations remain pending. Core authentication, session/token behavior, domain validation, persistence, and offline component previews remain. Portal authentication operations and session restoration report unavailable transport; they cannot simulate successful authentication.
 
 ## Rust-owned schema and one generation command
 
@@ -24,7 +24,7 @@ Generation runs without starting the server, contacting the database, executing 
 
 ## Authorization and delivery
 
-GraphQL request context will carry verified identity, credential kind, and organization scope. Public email-code requests, OTP confirmations, access requests, and explicit refresh have distinct credential requirements. Core services remain authoritative on direct and nested entry points; schema guards cannot replace them.
+The initial GraphQL request context carries verified user access claims and organization scope. Public email-code requests, OTP confirmations, access requests, and explicit refresh have distinct credential requirements. Core services remain authoritative on direct and nested entry points; schema guards cannot replace them.
 
 Preserve the signed permission snapshot, authoritative session-version lookup, automatic cookie renewal, explicit Bearer refresh, Origin protection, and secret-free cookie-mode responses. Keep writes and affected-session invalidation atomic. Resolve combined authority-changing mutations, safe retry behavior, error mapping, scalar coercion, input normalization/export, pagination adapters, and execution budgets before exposing operations.
 

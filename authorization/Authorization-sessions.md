@@ -8,7 +8,7 @@ Accepted architecture: one authoritative session-version lookup per protected
 request and automatic revalidation when permissions change. Version storage,
 explicit AuthService invalidation, and coherent snapshot preparation are implemented.
 Snapshot-bearing access issuance is implemented. Automatic invalidation callers
-remain planned; replacement request middleware and stale-token renewal remain planned. Cedar action/resource enforcement remains separate. Current runtime behavior is documented in
+remain planned. The initial GraphQL session endpoint implements request freshness and stale-cookie renewal; explicit Bearer refresh remains pending. Cedar action/resource enforcement remains separate. Current runtime behavior is documented in
 [browser sessions](https://github.com/Midwess/compallm/wiki/Login-session).
 
 ## Stored and signed state
@@ -93,7 +93,7 @@ freshness cache belongs in this fast path. Missing/revoked/foreign state fails
 closed; database failure is retriable and never permits token-only fallback.
 AuthService::validate_access checks expiry and the current non-revoked session
 version with one scoped primary query. Equal means reuse the signed snapshot;
-ahead-of-storage, missing or revoked means reject. Replacement middleware must run this only for
+ahead-of-storage, missing or revoked means reject. The GraphQL transport runs this only for
 UserAccessToken, never to elevate refresh/OTP variants. No cross-request cache.
 Session/authority database failures return 503 and preserve browser cookies.
 

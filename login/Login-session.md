@@ -5,7 +5,7 @@
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Login](https://github.com/Midwess/compallm/wiki/Login) → Browser sessions
 
 A session records one successful signup or signin. Core authentication persists sessions, renews CWTs without database writes, and changes organization through a separate operation. Signup confirmation groups account, organization and first-session writes atomically;
-invalid or oversized snapshot/token construction rolls them back. Core signout is implemented; OAuth remains planned. Application transport, cookie delivery, protected request middleware, and automatic request renewal are unavailable until GraphQL integration lands. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) explains the decisions behind this flow.
+invalid or oversized snapshot/token construction rolls them back. Core signout is implemented; OAuth remains planned. The initial GraphQL session endpoint implements protected access checks and automatic cookie renewal. Public login, signout, switching, and explicit refresh operations remain pending. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) explains the decisions behind this flow.
 
 ## Accepted authorization integration
 
@@ -13,7 +13,7 @@ The [permission architecture](https://github.com/Midwess/compallm/wiki/Authoriza
 and [versioned-session contract](https://github.com/Midwess/compallm/wiki/Authorization-sessions)
 require one authoritative session-version lookup on protected access requests and
 server-side permission revalidation on mismatch. Custom roles and groups are in
-scope. Core freshness checks are implemented; replacement request middleware remains planned;
+scope. Core freshness checks and initial GraphQL request renewal are implemented;
 Cedar permission enforcement remains planned. Stale bearer access returns 401;
 clients refresh explicitly. Cookie renewal stays inside the request.
 
@@ -28,7 +28,7 @@ Device information is optional. A browser description or user-provided label may
 Both token types embed the same Session struct, including its required u32
 authorization_version (initially 1). Renewal copies the current database version
 without incrementing it; version mismatch is not part of identity matching.
-Credentials missing this required field require signin again. Replacement request middleware must check session freshness and renew stale claims. Cedar enforcement
+Credentials missing this required field require signin again. The GraphQL transport checks session freshness and renews eligible stale cookie claims. Cedar enforcement
 remains planned.
 
 Both token types embed the same Session struct. Session owns its ID, organization ID and name, user ID, and revocation state; these fields are not repeated at the token level. Access claims require a policy_snapshot containing merged Cedar and role/group relationships. Refresh claims contain no snapshot. Authentication tokens use short Serde keys and a authenticated, versioned compression wrapper. Earlier token-key formats are not accepted; coordinated deployment requires users to sign in again. A signed snapshot does not replace the database record: refresh and organization switching load the current session to enforce revocation and organization changes. The complete CWT is not stored. Every lookup, renewal, and revocation uses the organization and user together, supported by a compound organization/user index.
@@ -47,9 +47,9 @@ Previously issued refresh CWTs in the current compressed format remain usable un
 
 ## Protected request contract
 
-Request integration is planned after API cleanup. Public email-code requests, encrypted OTP confirmation, user access, and explicit refresh require distinct credential kinds. Only verified access can authorize protected operations. Bearer credentials take precedence and never fall back to cookies. Cookie renewal requires matching refresh authority and trusted Origin. The request checks primary session freshness before protected business effects, reuses matching signed snapshots, and rebuilds stale authority only with valid renewal credentials.
+The initial `POST /api/graphql` session query implements protected request integration. Public login and explicit refresh operations remain pending. Public email-code requests, encrypted OTP confirmation, user access, and explicit refresh require distinct credential kinds. Only verified access can authorize protected operations. Bearer credentials take precedence and never fall back to cookies. Cookie renewal requires matching refresh authority and trusted Origin. The request checks primary session freshness before protected business effects, reuses matching signed snapshots, and rebuilds stale authority only with valid renewal credentials.
 
-The replacement must preserve revocation, tenant isolation, no-store responses, safe errors, explicit refresh for stale Bearer access, and automatic cookie renewal without replaying mutations. No transport middleware or authentication endpoint is currently exposed. Core authentication/session methods remain implemented. See [application API](https://github.com/Midwess/compallm/wiki/API-reference).
+The transport preserves revocation, tenant isolation, no-store responses, safe errors, stale Bearer rejection, and automatic cookie renewal before execution. It exposes only the authenticated session query; no mutation can be replayed. Core authentication/session methods remain implemented. See [GraphQL transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport).
 
 ## Organization switching
 
@@ -79,7 +79,7 @@ Authentication token variants use the versioned compression described in the sna
 
 ## Credential delivery
 
-This is the target transport contract; cookie delivery and its settings are not currently wired to application endpoints.
+Login delivery below is the target contract for pending authentication mutations. Cookie settings and renewal are already wired to the initial GraphQL session endpoint.
 
 Signup/signin code requests and confirmation each accept optional `delivery` in JSON, defaulting to `cookie`. Confirmation requires the OTP access cookie or Bearer challenge. Code requests deliver the OTP access token only after email admission succeeds. Confirmation delivers user credentials only after Core authentication succeeds and the session commits. The mode is never stored in Session or CWT claims.
 
