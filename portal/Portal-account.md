@@ -47,20 +47,20 @@ Preference groups have the following planned members and defaults:
 | Group | Members | Default |
 | --- | --- | --- |
 | `navigation` | Home destination: chat, models, or providers | Chat |
-| `sidebar` | Ordered item identifiers, collapsed section identifiers, and personal styling | Application default order; no collapsed sections; default styling |
+| `sidebar` | Ordered items with visibility and a default badge style | Providers, Models, Notebooks, Plugins; always show; dot badges |
 | `member_display` | Full name or username | Full name |
-| `calendar` | First day: Monday, Sunday, or Saturday | Monday |
+| `calendar` | First day: any day of the week | Monday |
 | `theme` | Visual mode and light/dark palettes | System mode; light and dark palettes |
 | `typography` | Interface font family and size | Default interface font and default size |
-| `accessibility` | Underline links; reduce motion | False; true |
+| `accessibility` | Underline links; reduce motion; pointer cursors | False; true; false |
 | `message_composition` | Convert emoticons; send shortcut | True; modifier+Enter |
 | `code_appearance` | Code theme choice, font family and size | Linear Dark; default code font; 12px |
 
-The interface supports small, default, and large text sizes; light and pure light palettes; and dark and classic dark palettes. Code supports Linear Dark, Linear Light, and system appearance, with a separate follow-interface option; it uses a theme choice rather than separate palette fields. Code fonts support default and monospace families, and sizes 12, 13, 14, and 16 pixels. The shared `Font` groups family and size. `Visual` groups mode and light/dark `ColorPalette` identifiers where their semantics are shared; supported choices can differ between interface and code. Code appearance can follow the interface appearance, independently of the interface's system mode. Modifier+Enter means Command+Enter on macOS and Control+Enter elsewhere. Sidebar ordering and styling are personal; sidebar preferences have no organization scope and do not grant organization access.
+The interface supports smaller, small, default, large, and larger text sizes; light and pure light palettes; and dark, magic blue, and classic dark palettes. Code supports Linear Dark, Linear Light, and system appearance, with a separate follow-interface option; it uses a theme choice rather than separate palette fields. Code fonts support default and monospace families, and sizes 12, 13, 14, and 16 pixels. The shared `Font` groups family and size. `Visual` groups mode and light/dark `ColorPalette` identifiers where their semantics are shared; supported choices can differ between interface and code. Code appearance can follow the interface appearance, independently of the interface's system mode. Modifier+Enter means Command+Enter on macOS and Control+Enter elsewhere. Sidebar ordering and styling are personal; sidebar preferences have no organization scope and do not grant organization access. Sidebar items can always be shown, shown only when badged, or hidden. Badge style is dot or count. An item with no available badge remains hidden under the badged-only setting.
 
 Partial updates preserve omitted fields and reject explicit null. Reset explicitly restores the documented default. Concurrent updates to different fields preserve one another; for the same field, the last accepted update wins. Acceptance requires contract parity between Rust and Portal, validated ownership-scoped writes, persisted readback, preserved unrelated fields, and denial or validation failures without side effects.
 
-Before defining the remaining concrete contracts, specify stable sidebar item identifiers, supported styling and default order; and the exact reset representation. These details are not implied by prototype values.
+Before defining the remaining concrete contracts, specify sidebar ordering and visibility update interactions; and the exact reset representation. These details are not implied by prototype values.
 
 ## Profile and direct avatar uploads
 
