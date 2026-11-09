@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [API reference](https://github.com/Midwess/compallm/wiki/API-reference) → GraphQL guidelines
 
-These conventions govern Compallm GraphQL design. The backend uses Juniper; GraphQL Code Generator will produce frontend artifacts through one Cargo command. The authenticated session endpoint is implemented; broader operations and replacement generation remain planned. Examples illustrate contract shapes, not implemented endpoints or newly accepted discovery permissions.
+These conventions govern Compallm GraphQL design. The backend uses Juniper; GraphQL Code Generator produces frontend artifacts through one Cargo command. The authenticated session endpoint is implemented; broader operations and frontend network integration remain planned. Examples illustrate contract shapes, not implemented endpoints or newly accepted discovery permissions.
 
 ## Schema conventions
 

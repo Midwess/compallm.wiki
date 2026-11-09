@@ -22,4 +22,4 @@ Ownership, permissions, uniqueness in persistent storage, tenant scope, and upst
 
 ## Verification
 
-The replacement pipeline is planned. Verify generation from missing generated artifacts, deterministic repeat generation, and that a temporary Rust rule change affects generated constraints and browser behavior before restoring it. Run the existing offline contract checks and frontend lint/type checks/builds. Keep tests in the shared test suite; add no Storybook test runner. Leave Storybook available for manual validation. Backend startup and migration execution are excluded.
+The pipeline is implemented. Generation was verified from missing artifacts, with byte-identical repeated output. A temporary Rust OTP-length change propagated to the generated Zod validator and Storybook adapter, then the six-digit rule was restored. Existing offline checks and frontend lint/type checks/builds pass. CI regenerates and rejects stale tracked artifacts. Keep tests in the shared test suite; add no Storybook test runner. Leave Storybook available for manual validation. Backend startup and migration execution are excluded.
