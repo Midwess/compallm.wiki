@@ -26,7 +26,7 @@ Generation runs without starting the server, contacting the database, executing 
 
 The application hook `before_routes` registers `POST /api/graphql` explicitly, attaches the shared Axum authentication middleware and JSON body limit, and supplies the schema as handler state. DI retains the shared schema and authentication dependencies separately. Configuration remains under the existing `settings.graphql` keys.
 
-`api/src/graphql` owns schema construction, domain operations, and input/output definitions. The small Axum adapter lives in `api/src/handlers/graphql.rs`: extract `State<ApplicationSchema>` and `Extension<VerifiedAccess>`, attach caller claims to request data, execute, and adapt HTTP errors/responses. No GraphQL-owned router or Transport wrapper is needed. This composition refactor is planned; operation behavior and authentication contracts are preserved.
+`api/src/graphql` owns schema construction, domain operations, and input/output definitions. The small Axum adapter lives in `api/src/handlers/graphql.rs`: extract `State<ApplicationSchema>` and `Extension<VerifiedAccess>`, attach caller claims to request data, execute, and adapt HTTP errors/responses. No GraphQL-owned router or Transport wrapper is needed. This composition is implemented; operation behavior and authentication contracts are preserved.
 
 ## Resolver dependencies
 
