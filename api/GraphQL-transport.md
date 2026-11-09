@@ -1,0 +1,39 @@
+# GraphQL HTTP transport
+
+[Home](https://github.com/Midwess/compallm/wiki/Home) → [Application API](https://github.com/Midwess/compallm/wiki/API-reference) → HTTP transport
+
+## Endpoint and initial scope
+
+Serve GraphQL at `POST /api/graphql` on the same origin as Portal. Mount the route explicitly before the `/api` not-found fallback and frontend serving. Unsupported HTTP methods are rejected. Accept one JSON GraphQL request with `query`, optional `variables`, and optional `operationName`; transport batches, GET, subscriptions, and an embedded browser IDE are not enabled in this increment.
+
+The initial schema exposes only the authenticated identity query:
+
+```graphql
+query CurrentSession {
+  session { id userId organizationId organizationName }
+}
+```
+
+The query returns verified access-session claims with string IDs and no credentials, Cedar source, or permission-version internals. It is a personal session capability independent of organization roles. It performs no user/organization hydration query. Introspection uses the same authenticated endpoint. Mutation roots and management operations remain absent until their credential and Core authorization contracts are implemented.
+
+## Request context and freshness
+
+One shared schema and reusable Core AuthService serve requests. Run authentication and schema execution inside the existing scoped DbContext without opening a transaction. Only transport-verified access claims can construct the private request context. Nested/aliased session fields reuse that context; matching access performs one primary scoped session-version lookup per request.
+
+An explicit Authorization header selects Bearer mode, even when malformed. Require one valid user access CWT. Missing, revoked, foreign, invalid, refresh/OTP, or ahead-of-storage access fails before execution. Stale or expired Bearer access returns 401 with `WWW-Authenticate: Bearer error="invalid_token"`; it cannot renew or fall back to cookies. Explicit Bearer refresh remains a separate future operation.
+
+Cookie mode requires trusted Origin for this POST endpoint. Use `AUTH_PUBLIC_ORIGIN` for exact comparison. Secure cookie mode requires an explicit HTTPS public origin. Nonsecure local development may use an empty configured origin only for a loopback HTTP Origin whose authority matches Host; forwarded headers do not determine trust.
+
+Fresh cookie access requires no refresh credential. Missing/expired access or a stale version may renew through valid refresh authority before query execution. A stale access/refresh pair must identify the same session, user, and organization. Malformed, wrong-kind, invalid-signature, revoked, or ahead-of-storage access does not trigger renewal. Rebuild permissions once through Core and attach replacement HttpOnly cookies to the original response; never replay an executed operation.
+
+Production names are `__Host-access` and `__Host-refresh`, with Secure, HttpOnly, SameSite=Lax, Path=/, and no Domain. Nonsecure local names are `compallm-access` and `compallm-refresh`. Expiration follows issued token validity; serialized cookies stay within 4,096 bytes. Authentication failures in cookie mode clear invalid credentials; Origin rejection and temporary state failures preserve them. Bearer mode never changes cookies.
+
+## Responses and bounded work
+
+Return GraphQL response JSON with `Cache-Control: no-store`. Authentication is an HTTP 401 before execution; untrusted Origin is 403; temporary session/authority storage failure is 503. Preserve cookies on transient errors and never fall back to token-only authorization. Use safe machine codes and static messages; submitted credentials and internal diagnostics are not echoed.
+
+Malformed JSON/GraphQL and schema-validation failures return 400, oversized bodies 413, and unsupported content types retain their HTTP rejection status. Resolver errors use GraphQL execution semantics. Credential-size failures remain explicit. No business mutation exists in this initial schema.
+
+Initial configurable safeguards are a 65,536-byte JSON body, depth 16, and complexity 256. Configure them through `settings.graphql.max_body_bytes`, `max_depth`, and `max_complexity`; require positive values. These constrain the small initial schema and are not measured throughput/latency budgets. Review list-aware cost, rate limits, deadlines, and subscription renewal before exposing wider operations.
+
+Implementation is planned in this increment. Verify fresh/revoked/wrong-kind credentials, one freshness read despite aliases, stale Bearer rejection, scoped cookie renewal, transient failure without cookie loss, and no database writes during renewal using mock-backed Core tests. Application startup and migration execution are excluded from verification.

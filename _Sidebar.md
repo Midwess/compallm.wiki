@@ -37,6 +37,7 @@
 
 - [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema)
 - [Application API](https://github.com/Midwess/compallm/wiki/API-reference)
+  - [GraphQL HTTP transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport)
   - [GraphQL guidelines](https://github.com/Midwess/compallm/wiki/GraphQL-guidelines)
 
 [Project board](https://github.com/orgs/Midwess/projects/7) · [Source code](https://github.com/Midwess/compallm)
