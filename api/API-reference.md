@@ -28,9 +28,17 @@ DI constructs Core services once and passes a typed `Services` container into th
 
 Verified caller claims belong only to request data: middleware inserts `VerifiedAccess` into Axum extensions, the HTTP handler extracts it, and `schema.execute(request.data(access))` makes it available through `ctx.data::<VerifiedAccess>()`. Never register caller identity in shared schema data or root-object state. Schema data shares dependencies, not caller authority; concurrent requests retain independent identities.
 
+For resolver dependency access:
+
+```rust
+let services = ctx.data::<Services>()?;
+let access = ctx.data::<VerifiedAccess>()?;
+// Pass access.access() to the Core operation requiring caller authority.
+```
+
 Keep operation implementations in their domain modules. The auth query module owns `session`; the schema module composes domain query objects with `MergedObject` into one flat Query root. Add a Mutation root only when an implemented mutation exists. Resolvers normalize inputs with Validify when applicable, call Core with verified access, and convert outputs/errors. Core owns business invariants and resource authorization; PostgreSQL owns SeaORM access. Queries and nested fields perform no business writes. Scope and invalidate request-local loaders before adding them to relationship reads.
 
-The service-injection and domain-query wiring is planned. Verify it with workspace compilation/lint and mock-backed authentication requests, including concurrent sessions through one shared schema. Public login, management operations, and generation remain pending.
+The service-injection and domain-query wiring is implemented. Mock-backed authentication requests verify the middleware bridge and concurrent sessions through one shared schema. Public login, management operations, and generation remain pending.
 
 ## Authorization and delivery
 
