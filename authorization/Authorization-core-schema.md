@@ -16,7 +16,7 @@ implementation in `auth/policy.rs`. Its Cedar resource is `UserAuthentication`;
 it is not a persisted credential record. Keep User identity/profile, private
 authentication state, and account deletion distinct.
 
-Static fragments are parsed once with LazyLock and cloned on return. Invalid
+Each domain uses its typed `Policy::new(EntityType::...)` definition, converted once into a Cedar JSON schema fragment and cached with LazyLock. Invalid
 application-owned declarations fail initialization. `authorization::all_policies()`
 assembles and caches the complete schema, rejecting duplicate/unresolved definitions.
 Untrusted role source remains separately fallible. Role management services, runtime
@@ -25,7 +25,7 @@ separate work. This increment defines the schema and entity conversions only.
 
 ## Typed policy vocabulary
 
-Core defines a Rust `Policy` model covering each current Cedar entity and action, with typed resource and principal kinds, parent relationships, attributes and required action context. Convert it to Cedar JSON and `SchemaFragment` using `cedar-policy`; the same action values convert to Cedar action IDs for permission checks. Enum values cover the existing schema exactly and never create grants. `SystemPolicy` remains authoritative until its domain fragments are migrated and semantic schema parity has been verified. The typed model and conversion are defined for review; existing permit/forbid role source remains separately parsed and schema-validated. Keep role source editable and preserve policy IDs, ownership boundaries and contextual assignment safeguards.
+Core defines a Rust `Policy` model covering each current Cedar entity and action, with typed resource and principal kinds, parent relationships, attributes and required action context. Convert it to Cedar JSON and `SchemaFragment` using `cedar-policy`; the same action values convert to Cedar action IDs for permission checks. Enum values cover the existing schema exactly and never create grants. `SystemPolicy` domain implementations use these typed definitions as their sole schema source; semantic parity with the earlier schema is verified before migration. existing permit/forbid role source remains separately parsed and schema-validated. Keep role source editable and preserve policy IDs, ownership boundaries and contextual assignment safeguards.
 
 ## Protected actions
 

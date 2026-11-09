@@ -45,7 +45,7 @@ merging additional Cedar permits must not expand authority. Deny missing grants,
 foreign-organization resources, invalid policies, and unavailable authorization
 state. Management permissions do not expose provider credentials.
 
-Core defines MemberPermission as the planned organization-bound checking object. A typed Rust policy vocabulary is being defined for the existing Cedar schema, including entity ancestry, attributes, action targets and required context. The same action values can later construct Cedar checks without repeating identifiers. The existing schema fragments remain authoritative until typed schema parity and integration are complete. Authentication and session freshness must be verified before permission data is trusted. Core service enforcement, middleware and resource-specific checks remain planned; see the [Core schema](https://github.com/Midwess/compallm/wiki/Authorization-core-schema).
+Core defines MemberPermission as the planned organization-bound checking object. A typed Rust policy vocabulary defines Cedar entity ancestry, attributes, action targets and required context. Domain SystemPolicy implementations convert these definitions into Cedar schema fragments. The same action values construct Cedar checks without repeating identifiers. Authentication and session freshness must be verified before permission data is trusted. Core service enforcement, middleware and resource-specific checks remain planned; see the [Core schema](https://github.com/Midwess/compallm/wiki/Authorization-core-schema).
 
 ## Request flow
 
