@@ -22,7 +22,7 @@ The single `cargo run -p compallm-api -- generate` entry point is implemented. I
 
 See [shared validation](https://github.com/Midwess/compallm/wiki/Portal-validation) for generation ownership, supported-rule handling and verification. The command never starts the app, accesses the database, runs migrations, or publishes Wiki pages. Existing safe response/catalog display snapshots remain until their operations are defined. Generated artifacts are checked in and verified by CI; runtime input and operation definitions remain Rust-owned.
 
-API model types are generated exclusively by Genql. Validation generation emits runtime rules and inferred form-value aliases, not a second set of API interfaces. Its schema-compatibility gate checks definitions exposed in SDL and reports unexposed form-only inputs. Temporary UI/type snapshots use the explicit contract/preview export. See [type ownership](https://github.com/Midwess/compallm/wiki/Portal-validation#type-ownership); this cleanup is planned.
+API model types are generated exclusively by Genql. Validation generation emits runtime rules and inferred form-value aliases, not a second set of API interfaces. Its schema-compatibility gate checks definitions exposed in SDL and reports unexposed form-only inputs. Temporary UI/type snapshots use the explicit contract/preview export. See [type ownership](https://github.com/Midwess/compallm/wiki/Portal-validation#type-ownership); this cleanup is implemented.
 
 ## Frontend query authoring
 

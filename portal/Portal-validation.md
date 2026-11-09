@@ -22,7 +22,7 @@ Before emitting validation artifacts, compare metadata definitions that exist in
 
 Retain existing provider and safe response/type snapshots behind an explicitly named `@compallm/contract/preview` export. The preview barrel is static compatibility code, not generated API types. Portal and Storybook may use it while their operations remain pending; migrate each usage to Genql-selected data or actual GraphQL inputs as those contracts are exposed. Do not recreate the generic contract/types API. Schema and API-validation structure remain Rust-owned; snapshot exceptions remain explicit.
 
-The type-ownership cleanup and compatibility gate are planned. Verify that old generated declarations and compiled files disappear, generation from missing artifacts and repeat generation work, compatibility diagnostics reject contract drift, and current consumer checks/previews still work. No operations or business validation behavior are added in this cleanup.
+The type-ownership cleanup and compatibility gate are implemented. Old generated declarations and compiled files are removed. Missing generated artifacts recreate byte-identically, compatibility diagnostics reject contract drift in a local schema fixture, and consumer checks/builds pass. Current auth metadata is explicitly reported as form-only until its operations expose the input types. No operations or business validation behavior are added in this cleanup.
 
 ## Runtime boundaries
 
