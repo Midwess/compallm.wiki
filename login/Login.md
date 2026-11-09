@@ -12,7 +12,7 @@ Email login accepts valid addresses without an organization-domain allowlist and
 
 Each session belongs to one user and organization. Signed access and refresh CWTs embed Session, including its identity, organization-name snapshot, and u32 authorization version. Only access credentials carry the bounded permission snapshot. Store session state rather than signed credentials; organization names never establish authority.
 
-An encrypted OTP challenge can confirm a code but cannot authorize protected user operations. Public email-code requests, OTP confirmation, user access, and explicit refresh require distinct credential handling. The GraphQL credential-policy middleware preserves these boundaries and Core authorization on internal entry points.
+An encrypted OTP challenge can confirm a code but cannot authorize protected user operations. Public email-code requests, OTP confirmation, user access, and explicit refresh require distinct credential handling. Shared middleware populates separate verified credential slots. Resolvers require the appropriate slot before effects; Core authorization remains authoritative on internal entry points.
 
 ## Renewal and delivery
 
@@ -28,4 +28,4 @@ Signout revokes only the selected session through Core. Cookie delivery clears c
 
 Core owns identity, memberships, sessions, and business validation. PostgreSQL owns scoped reads, conditional writes, and concurrency guards. Axum and GraphQL own transport and verified request context. Portal owns form state, cancellation, and navigation; components cannot grant access.
 
-The [GraphQL transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport) defines operation/error contracts and rejects combined authentication mutation roots. Provider discovery visibility and Cedar business operations remain separate. OAuth linking, sensitive-operation reauthentication, and single-use OTP enforcement remain separate decisions. See [application API](https://github.com/Midwess/compallm/wiki/API-reference), [email login](https://github.com/Midwess/compallm/wiki/Login-email), and [authentication integration](https://github.com/Midwess/compallm/wiki/Login-interface).
+The [GraphQL transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport) defines operation/error contracts and enforces a generic single-root mutation limit at the endpoint. Provider discovery visibility and Cedar business operations remain separate. OAuth linking, sensitive-operation reauthentication, and single-use OTP enforcement remain separate decisions. See [application API](https://github.com/Midwess/compallm/wiki/API-reference), [email login](https://github.com/Midwess/compallm/wiki/Login-email), and [authentication integration](https://github.com/Midwess/compallm/wiki/Login-interface).

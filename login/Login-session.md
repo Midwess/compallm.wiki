@@ -14,7 +14,7 @@ and [versioned-session contract](https://github.com/Midwess/compallm/wiki/Author
 require one authoritative session-version lookup on protected access requests and
 server-side permission revalidation on mismatch. Custom roles and groups are in
 scope. Core freshness checks and initial GraphQL request renewal are implemented;
-Cedar permission enforcement remains planned. Stale bearer access returns 401;
+Cedar permission enforcement remains planned. Stale bearer access produces an authentication failure with status 401;
 clients refresh explicitly. Cookie renewal stays inside the request.
 
 ## What a session represents
@@ -47,7 +47,7 @@ Previously issued refresh CWTs in the current compressed format remain usable un
 
 ## Protected request contract
 
-The initial `POST /api/graphql` session query implements protected request integration. Public email login and explicit Bearer refresh use their own operation credential policies. Public email-code requests, encrypted OTP confirmation, user access, and explicit refresh require distinct credential kinds. Only verified access can authorize protected operations. Bearer credentials take precedence and never fall back to cookies. Cookie renewal requires matching refresh authority and trusted Origin. The request checks primary session freshness before protected business effects, reuses matching signed snapshots, and rebuilds stale authority only with valid renewal credentials.
+The initial `POST /api/graphql` session query implements protected request integration. Public email login and explicit Bearer refresh require their own verified credential slots in the resolver. Public email-code requests, encrypted OTP confirmation, user access, and explicit refresh require distinct credential kinds. Only verified access can authorize protected operations. Bearer credentials take precedence and never fall back to cookies. Cookie renewal requires matching refresh authority and trusted Origin. The request checks primary session freshness before protected business effects, reuses matching signed snapshots, and rebuilds stale authority only with valid renewal credentials.
 
 The transport preserves revocation, tenant isolation, no-store responses, safe errors, stale Bearer rejection, and automatic cookie renewal before execution. Authentication mutations share this endpoint and permit only one root action per operation; no business write is automatically replayed. Core authentication/session methods remain implemented. See [GraphQL transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport).
 
@@ -62,7 +62,7 @@ Ordinary renewal never changes organizations. It uses the current role when issu
 ## Logout and revocation
 
 The signout operation requires a user access token, revokes its organization/user-scoped session, and clears both authentication cookies for cookie requests. Core revocation is idempotent; a repeated HTTP signout with the revoked session
-fails middleware freshness validation with 401. Cookie requests require a trusted Origin. Bearer requests revoke only the selected session and leave browser cookies unchanged. Other login sessions remain independent. Persistence failures return an error rather than claiming success.
+fails the resolver credential check with a GraphQL error carrying status 401. Cookie requests require a trusted Origin. Bearer requests revoke only the selected session and leave browser cookies unchanged. Other login sessions remain independent. Persistence failures return an error rather than claiming success.
 
 Every user access request checks the primary session version. Revoked sessions
 are rejected; stale permission snapshots are rebuilt before handling. Failed renewal or switching does not automatically revoke a session, and invalid signatures or expired CWTs never authorize changes.

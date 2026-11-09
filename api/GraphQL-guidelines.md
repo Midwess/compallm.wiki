@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [API reference](https://github.com/Midwess/compallm/wiki/API-reference) → GraphQL guidelines
 
-These conventions govern Compallm GraphQL design. The backend uses Juniper; Genql generates a typed TypeScript query builder from Rust-exported SDL through one Cargo command. The authenticated session endpoint is implemented; broader operations and frontend network integration remain planned. Examples illustrate contract shapes, not implemented endpoints or newly accepted discovery permissions.
+These conventions govern Compallm GraphQL design. The backend uses Juniper; Genql generates a typed TypeScript query builder from Rust-exported SDL through one Cargo command. Email authentication, session identity, refresh, signout and Portal integration are implemented; provider runtime operations remain planned. Examples illustrate contract shapes, not implemented endpoints or newly accepted discovery permissions.
 
 ## Schema conventions
 
@@ -84,7 +84,7 @@ Variables `{"id":"42:7","input":{"name":"Model operator"}}` preserve the descrip
 
 - Organize query and mutation implementations by domain and expose flat roots whose methods delegate to domain functions. The HTTP adapter combines a reference to the existing DI container with verified caller identity in a typed `GraphqlContext`. Juniper `FromContext` projections supply individual service/access parameters marked `#[graphql(context)]`. Resolvers do not receive DI, call global DI, or construct services. Follow the [resolver dependency contract](https://github.com/Midwess/compallm/wiki/API-reference#resolver-dependencies).
 
-- Authenticate before protected execution and reuse trusted actor context. Preserve the primary freshness lookup and renewal rules in [versioned sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions).
+- Middleware verifies supplied credentials and populates request-local facts without parsing operations or maintaining resolver-name policies. Each protected resolver checks its required verified slot before business effects; public resolvers require none. Keep generic document/execution constraints in the GraphQL endpoint. Authenticate before protected execution and reuse trusted actor context. Preserve the primary freshness lookup and renewal rules in [versioned sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions).
 - Core enforces Cedar actions and actual resource scope for every protected root, relationship, field, and internal entry point. Check both assignment endpoints. Preserve [public profile and account boundaries](https://github.com/Midwess/compallm/wiki/Authorization-core-schema); client capabilities describe server decisions, never grant authority.
 - Policy-write inputs carry canonical Cedar source strings validated by Rust. Preserve forbid semantics and Owner safeguards. Commit grant changes and affected-session invalidation together. Define revalidation for combined authority-changing roots or reject those combinations. Subscriptions revalidate before protected delivery.
 - Rust/Validify owns normalization and validation. Preserve [shared rules](https://github.com/Midwess/compallm/wiki/Portal-validation) in generated contracts; GraphQL typing alone cannot express them all.
@@ -96,7 +96,7 @@ Variables `{"id":"42:7","input":{"name":"Model operator"}}` preserve the descrip
 - Bound document/variable sizes, pages, depth, nested lists, aliases, breadth, batches, concurrency, timeouts, and response bytes. Rate-limit by identity and work. Reuse concrete upstream clients and pools, support cancellation, and cache authenticated responses privately or use `no-store`.
 - Serial root mutations are not an atomic transaction. Keep dependent writes in short scoped transactions; external calls stay outside. Define concurrency/idempotency. A lost response or failed result field does not prove rollback; never replay writes automatically.
 - Use JSON POST and GraphQL response media types; GET is query-only if enabled. Preserve cookie Origin protections and explicit Bearer refresh. Keep credentials out of URLs, persistent browser storage, and logs. Use signed storage transfers for files.
-- Inspect partial data and errors. Distinguish authentication, denial, conflict, and unavailable state with safe codes; mask internal details. Preserve HTTP authentication failures before execution; describe expected business failures in operation contracts.
+- Inspect partial data and errors. Distinguish authentication, denial, conflict, and unavailable state with safe codes; mask internal details. Use safe GraphQL authentication errors for resolver-level credential requirements; strict ordinary HTTP endpoints may reject before execution; describe expected business failures in operation contracts.
 - Evolve additively; deprecate with replacement guidance. Check stored operations for field, enum, nullability, input, permission, and scalar changes. Measure latency percentiles, errors/denials, database calls, batch sizes, upstream work, and response bytes. Verify tenant isolation and denial without side effects.
 
 Before runtime exposure, settle numerical limits, transport/error mappings, scalar encoding, discovery visibility, pagination adapters, trusted-document policy, and subscription/batch renewal contracts.
