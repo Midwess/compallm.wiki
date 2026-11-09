@@ -77,13 +77,13 @@ Expiry still requires normal refresh. Existing browser Origin protections apply.
 Cookie requests renew automatically using a valid refresh cookie, without a
 separate browser refresh request or interactive login. Stale bearer access returns
 401 as expired: clients explicitly call POST /api/auth/refresh with a valid refresh
-JWT, store returned credentials, and retry. No bearer replacement response headers
+CWT, store returned credentials, and retry. No bearer replacement response headers
 or cookie fallback are used. A stale permission version on a refresh token alone
 does not revoke its renewal authority.
 
 ## Version and consistency
 
-Use one `authorization_version: u32` per session, initially 1. Both JWT types keep
+Use one `authorization_version: u32` per session, initially 1. Both CWT types keep
 embedding Session; do not duplicate its version elsewhere in the claims. Store
 PostgreSQL BIGINT constrained to `1..4294967295`, preserving the full Rust u32
 range. Increment atomically on authority changes; never decrement or wrap. No

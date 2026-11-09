@@ -15,7 +15,7 @@ are implemented. Cedar action/resource enforcement remains separate. Current run
 ## Stored and signed state
 
 Session owns session/user/organization IDs, revocation, and authorization_version:
-Rust u32, initially 1. Both JWT types embed Session; never duplicate its version as
+Rust u32, initially 1. Both CWT types embed Session; never duplicate its version as
 a separate claim. PostgreSQL uses BIGINT constrained to 1..4294967295, preserving
 the full u32 range. Checked persistence conversions reject invalid storage values.
 No generic timestamps or role/group revision counters are added.
@@ -91,7 +91,7 @@ After signature/type verification, one primary lookup matches session, user, and
 organization, projecting only version and active/revocation state. No display-name
 join, role traversal, lock, write, transaction, read replica, or cross-request
 freshness cache belongs in this fast path. Missing/revoked/foreign state fails
-closed; database failure is retriable and never permits JWT-only fallback.
+closed; database failure is retriable and never permits token-only fallback.
 AuthService::validate_access checks expiry and the current non-revoked session
 version with one scoped primary query. Equal means reuse the signed snapshot;
 ahead-of-storage, missing or revoked means reject. Middleware runs this only for
@@ -110,7 +110,7 @@ then sets replacement cookies without browser refresh calls or interactive login
 Stale or expired bearer access returns 401 with WWW-Authenticate: Bearer
 error="invalid_token" and an expiration message. Middleware does not rebuild bearer
 claims, issue replacements, or fall back to cookies. The original handler does not
-run. The client explicitly calls POST /api/auth/refresh using its valid refresh JWT
+run. The client explicitly calls POST /api/auth/refresh using its valid refresh CWT
 in Authorization: Bearer, receives accessToken/refreshToken and lifetime metadata
 in JSON, then retries the original request. The endpoint accepts only the refresh
 variant and requires an explicit Authorization header; cookie-only calls fail.
