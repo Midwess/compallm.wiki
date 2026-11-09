@@ -22,9 +22,15 @@ The planned `cargo run -p compallm-api -- generate` command exports the schema a
 
 Generation runs without starting the server, contacting the database, executing migrations, or publishing documentation. The command and frontend generation configuration are not implemented in the cleanup stage; startup and builds do not invoke a missing generator. Runtime Zod schemas and UI types still used by offline forms remain interim snapshots until the replacement exporter is implemented. The network-client export is removed. No new independent frontend validation rules are introduced.
 
+## HTTP composition
+
+The application hook `before_routes` registers `POST /api/graphql` explicitly, attaches the shared Axum authentication middleware and JSON body limit, and supplies the schema as handler state. DI retains the shared schema and authentication dependencies separately. Configuration remains under the existing `settings.graphql` keys.
+
+`api/src/graphql` owns schema construction, domain operations, and input/output definitions. The small Axum adapter lives in `api/src/handlers/graphql.rs`: extract `State<ApplicationSchema>` and `Extension<VerifiedAccess>`, attach caller claims to request data, execute, and adapt HTTP errors/responses. No GraphQL-owned router or Transport wrapper is needed. This composition refactor is planned; operation behavior and authentication contracts are preserved.
+
 ## Resolver dependencies
 
-DI constructs Core services once and passes a typed `Services` container into the GraphQL transport. Register that container with `Schema::build(...).data(services)`. The initial container holds the existing AuthService reference; add concrete services when their operations require them. Resolver code reads `ctx.data::<Services>()?` rather than calling global DI or constructing services. The API library does not depend on the binary's DI container.
+DI constructs Core services once and passes a typed `Services` container to the schema builder. Register that container with `Schema::build(...).data(services)`. The initial container holds the existing AuthService reference; add concrete services when their operations require them. Resolver code reads `ctx.data::<Services>()?` rather than calling global DI or constructing services. The API library does not depend on the binary's DI container.
 
 Verified caller claims belong only to request data: middleware inserts `VerifiedAccess` into Axum extensions, the HTTP handler extracts it, and `schema.execute(request.data(access))` makes it available through `ctx.data::<VerifiedAccess>()`. Never register caller identity in shared schema data or root-object state. Schema data shares dependencies, not caller authority; concurrent requests retain independent identities.
 

@@ -4,7 +4,7 @@
 
 ## Endpoint and initial scope
 
-Serve GraphQL at `POST /api/graphql` on the same origin as Portal. Mount the route explicitly before the `/api` not-found fallback and frontend serving. Unsupported HTTP methods are rejected. Accept one JSON GraphQL request with `query`, optional `variables`, and optional `operationName`; transport batches, GET, subscriptions, and an embedded browser IDE are not enabled in this increment.
+Serve GraphQL at `POST /api/graphql` on the same origin as Portal. Register the route explicitly in the application `before_routes` hook, before the `/api` not-found fallback and frontend serving. DI supplies the schema and authentication middleware separately; the GraphQL module owns no router or Transport wrapper. The Axum adapter under `handlers/graphql.rs` receives the schema as state. This composition refactor is planned. Unsupported HTTP methods are rejected. Accept one JSON GraphQL request with `query`, optional `variables`, and optional `operationName`; transport batches, GET, subscriptions, and an embedded browser IDE are not enabled in this increment.
 
 The initial schema exposes only the authenticated identity query:
 
