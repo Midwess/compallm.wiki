@@ -14,7 +14,7 @@ These conventions govern Compallm GraphQL design. The backend uses Juniper; Genq
 - Define separate create/update inputs. Keep target IDs separate for updates; relationship inputs identify both endpoints. Omission preserves values, null clears only permitted fields, and supplied values replace. Distinguish collection replacement from add/remove.
 - Prefer typed fields, enums, and documented scalars. Reserve JSON for flexible content. Preserve exact price/integer precision. Choose nullability deliberately: non-null field errors propagate to the nearest nullable parent.
 - Return changed objects when clients need them, Boolean for acknowledgements, or payloads for additional metadata. Output permissions apply independently of write permissions. Never return secrets because an input accepted them.
-- Describe purpose, scope, defaults, limits, ordering, errors, and side effects. Generate schema and operation types, preserving descriptions and scalar mappings.
+- Describe purpose, scope, defaults, limits, ordering, errors, and side effects. Genql owns generated API types; validation export supplies runtime rules and inferred form values without an independent API interface renderer. Preserve descriptions and scalar mappings.
 
 ## Query composition and pagination
 
