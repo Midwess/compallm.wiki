@@ -24,6 +24,7 @@
 
 **Reference**
 
+- [GraphQL guidelines](https://github.com/Midwess/compallm/wiki/GraphQL-guidelines)
 - [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema)
 
 [Project board](https://github.com/orgs/Midwess/projects/7)

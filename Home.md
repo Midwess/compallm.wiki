@@ -27,6 +27,7 @@ Compallm is an organization workspace for using LLMs across providers, governing
 | Understand reusable provider defaults | [Provider templates](https://github.com/Midwess/compallm/wiki/Provider-templates) |
 | Refresh bearer credentials explicitly | [Refresh API](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-refresh) |
 | Integrate with the application | [API reference](https://github.com/Midwess/compallm/wiki/API-reference) |
+| Design efficient GraphQL contracts and operations | [GraphQL guidelines](https://github.com/Midwess/compallm/wiki/GraphQL-guidelines) |
 | Explore tables and relationships | [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema) |
 
 ## Read implementation status
