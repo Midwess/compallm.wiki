@@ -4,7 +4,7 @@
 
 ## Contract and implementation
 
-The root `AuthControllerContext` owns in-memory identity and authentication-form state. Reusable components receive controller interfaces and never own network transport or persistent credentials. Organization controllers receive verified identity through explicit dependencies.
+The root `AuthControllerContext` owns in-memory identity and authentication-form state. Reusable components receive controller interfaces and never own network transport or persistent credentials. Organization controllers receive verified identity through explicit dependencies. The AuthUser type selects id, userId, organizationId, and organizationName from the generated GraphQL Session type; all identities are strings.
 
 Application transport is unavailable during the [API cleanup](https://github.com/Midwess/compallm/wiki/API-reference). Public authentication pages can render, but code requests, confirmation, signout, and session restoration report unavailable transport without network calls or simulated success. A missing transport is an error, not proof that an existing credential was revoked or a session signed out. Protected organization routes fail closed until a verified identity can be loaded.
 
