@@ -4,7 +4,7 @@
 
 ## Scope and contracts
 
-The adapter has separate request encoder/decoder pairs for Chat Completions and Responses, using the existing text-message event vocabulary. This first increment is planned. Response JSON/SSE codecs, tools, media, and complete provider compatibility remain outside scope. Provider calls, model resolution, and HTTP handling remain caller responsibilities.
+The adapter implements separate request encoder/decoder pairs for Chat Completions and Responses using the existing text-message event vocabulary. Response JSON/SSE codecs, tools, media, and complete provider compatibility remain outside scope. Provider calls, model resolution, and HTTP handling remain caller responsibilities.
 
 Public types in `adapter::t2t::openai::request` are `ChatCompletionsRequestDecoder`, `ChatCompletionsRequestEncoder`, `ResponsesRequestDecoder`, and `ResponsesRequestEncoder`. Each implements the existing request codec trait and works with the translator's setters and next/translate/flush steps. Nothing is serialized to replay storage.
 
@@ -29,11 +29,11 @@ Decoded TextFragment events own bounded Bytes payloads because the neutral event
 
 ## Encoding and model selection
 
-Encoder `new(model, fragment_bytes)` returns a configuration result; the model must be nonempty and the fragment bound positive. The caller supplies the resolved target model, overriding the source logical model deliberately. Decoders validate but do not expose the source model in content events. Each new provider attempt uses a fresh configured encoder.
+Encoder `new(model, fragment_bytes)` returns a configuration result; the model must be nonempty and the fragment bound positive. It borrows the model string for validation before copying at most 1024 bytes into owned configuration storage. Its fragment allowance must cover the decoder's emitted fragments; transport buffer size does not limit codec-event size. The caller supplies the resolved target model, overriding the source logical model deliberately. Decoders validate but do not expose the source model in content events. Each new provider attempt uses a fresh configured encoder.
 
-Emit canonical JSON with the configured model, stream false, and an array of role/string-content messages (`messages` for Chat, `input` with message type for Responses). Preserve message order. Accept one text part per message; reject malformed event ordering, a second text part, oversized fragments, incomplete UTF-8 at TextEnded, or invalid finalization. Request completion requires at least one completed message.
+Emit canonical JSON with the configured model, stream false, and an array of role/string-content messages (`messages` for Chat, `input` with message type for Responses). Preserve message order. Accept one text part per message; reject malformed event ordering, a second text part, oversized fragments, incomplete UTF-8 at TextEnded, or invalid finalization. Request completion requires at least one completed message. Other provider defaults are not normalized; preserving text is not a claim of complete cross-API behavior equivalence.
 
-Escape text/model bytes directly into caller output slices, including slices one byte long. Retain at most one bounded event and constant-size syntax/escape progress; never collect a complete encoded message/body or allocate a serialized copy of it. UTF-8 fragments may split a scalar; validate incrementally across events. Late input validation can follow partial target output, so callers must discard failed attempts rather than treat partial bytes as a complete request.
+Escape text/model bytes directly into caller output slices, including slices one byte long. Accept retains one bounded fragment without scanning it; advance validates UTF-8 while emitting at most 4096 output bytes per call. Retain constant-size syntax/escape progress, never a complete encoded message/body or serialized copy. UTF-8 fragments may split a scalar across events. NeedEvent must actually be observed before accept/finish. Errors are terminal. Late validation can follow partial target output; discard failed attempts rather than treating partial bytes as a complete request.
 
 ## Verification and references
 
