@@ -47,7 +47,7 @@ The single Cargo command runs Genql locally against SDL without endpoint introsp
 
 The application hook before_routes registers POST /api/graphql explicitly with body limits and shared optional authentication middleware. Middleware collects verified credential slots and failures without reading GraphQL documents or knowing operation names. Each resolver requires the appropriate slot. Public operations require no credential; protected fields reject missing authority through GraphQL execution errors. See the [transport contract](https://github.com/Midwess/compallm/wiki/GraphQL-transport).
 
-The endpoint at api/src/graphql/endpoint.rs extracts bounded JSON, RequestIdentity, CookieDelivery, schema state and the existing DI reference. It enforces the generic one-root mutation limit, constructs GraphqlContext and executes Juniper. Remove graphql/request.rs and its credential-policy registry. Shared strict authentication remains available to ordinary protected HTTP routes; cookie response handling stays in the shared HTTP boundary.
+The endpoint at api/src/graphql/endpoint.rs extracts bounded JSON, RequestIdentity, CookieDelivery, schema state and the existing DI reference. It enforces the generic one-root mutation limit, constructs GraphqlContext and executes Juniper. There is no GraphQL-specific authentication middleware or credential-policy registry. Shared strict authentication remains available to ordinary protected HTTP routes; cookie response handling stays in the shared HTTP boundary.
 
 ## Resolver dependencies
 

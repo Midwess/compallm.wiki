@@ -4,7 +4,7 @@
 
 ## Endpoint and operations
 
-Use one POST /api/graphql endpoint with a single JSON request: query, optional variables, and optional operationName. Application before_routes owns routing, middleware and body limits; endpoint.rs only executes Juniper and adapts the response. GET, transport batches, subscriptions and a browser IDE remain disabled.
+Use one POST /api/graphql endpoint with a single JSON request: query, optional variables, and optional operationName. Application before_routes owns routing, middleware and body limits; endpoint.rs handles bounded JSON, generic execution constraints, Juniper execution and the response. GET, transport batches, subscriptions and a browser IDE remain disabled.
 
 Restore the seven previously mounted authentication capabilities:
 
@@ -22,7 +22,7 @@ Provider endpoints previously had documentation declarations but no mounted hand
 
 ## Credential selection and context
 
-Shared Axum middleware is independent of GraphQL documents and operation names. It reads standard Authorization/Cookie/Origin headers, verifies supplied credentials and session freshness, and populates request-local user-access, OTP and explicit-refresh slots. Missing, wrong-kind and failed verification results remain in those slots. A supplied Authorization header takes precedence and never falls back to cookies. The middleware retains only shared service/configuration dependencies between requests and wraps execution in scoped DbContext without a transaction.
+Shared Axum middleware is independent of GraphQL documents and operation names. It reads standard Authorization/Cookie/Origin headers, verifies supplied credentials and session freshness, and populates request-local user-access, OTP and refresh slots with their credential source. Missing, wrong-kind and failed verification results remain in those slots. A supplied Authorization header takes precedence and never falls back to cookies. The middleware retains only shared service/configuration dependencies between requests and wraps execution in scoped DbContext without a transaction.
 
 Each resolver declares its own requirement by reading the appropriate verified slot before Core effects. Public email-code requests require none; confirmation requires OTP; session identity/revocation require current user access; explicit refresh requires refresh Bearer authority. Cookie authority requires trusted Origin. Anonymous introspection needs no credential because protected fields enforce their own requirements. Adding a resolver does not require adding a middleware operation-name entry.
 
