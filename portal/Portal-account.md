@@ -42,7 +42,25 @@ Core owns the schemas and preference update service. Writes pass through that se
 
 Rust/OpenAPI exports the reusable preference schemas and input constraints into the shared API/TypeScript contract. Portal consumes those generated entities and validation rules rather than redefining them. Descriptions remain in generated JSDoc. Stateful checks remain authoritative on the server, following [shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation).
 
-Implementation must specify concrete schema members and allowed values, field defaults, omission/null/reset semantics, update-conflict behavior, and whether particular sidebar entries require organization scope before exposing the corresponding operations. The accepted architecture does not choose these remaining field-level policies. Acceptance requires contract parity between Rust and Portal, validated ownership-scoped writes, preserved unrelated fields, persisted readback, and denial or validation failures without side effects.
+Preference groups have the following planned members and defaults:
+
+| Group | Members | Default |
+| --- | --- | --- |
+| `navigation` | Home destination: chat, models, or providers | Chat |
+| `sidebar` | Ordered item identifiers, collapsed section identifiers, and personal styling | Application default order; no collapsed sections; default styling |
+| `member_display` | Full name or username | Full name |
+| `calendar` | First day: Monday, Sunday, or Saturday | Monday |
+| `theme` | Visual mode and light/dark palettes | System mode; light and dark palettes |
+| `typography` | Interface font family and size | Default interface font and default size |
+| `accessibility` | Underline links; reduce motion | False; true |
+| `message_composition` | Convert emoticons; send shortcut | True; modifier+Enter |
+| `code_appearance` | Visual mode, light/dark palettes, font family and size | Linear Dark; default code font; 12px |
+
+The interface supports small, default, and large text sizes; light and pure light palettes; and dark and classic dark palettes. Code supports Linear Dark, Linear Light, and system appearance, with a separate follow-interface option. Code fonts support default and monospace families, and sizes 12, 13, 14, and 16 pixels. The shared `Font` groups family and size. `Visual` groups mode and light/dark `ColorPalette` identifiers where their semantics are shared; supported choices can differ between interface and code. Code appearance can follow the interface appearance, independently of the interface's system mode. Modifier+Enter means Command+Enter on macOS and Control+Enter elsewhere. Sidebar ordering and styling are personal; sidebar preferences have no organization scope and do not grant organization access.
+
+Partial updates preserve omitted fields and reject explicit null. Reset explicitly restores the documented default. Concurrent updates to different fields preserve one another; for the same field, the last accepted update wins. Acceptance requires contract parity between Rust and Portal, validated ownership-scoped writes, persisted readback, preserved unrelated fields, and denial or validation failures without side effects.
+
+Before defining the remaining concrete contracts, specify stable sidebar item identifiers, supported styling and default order; and the exact reset representation. These details are not implied by prototype values.
 
 ## Profile and direct avatar uploads
 
