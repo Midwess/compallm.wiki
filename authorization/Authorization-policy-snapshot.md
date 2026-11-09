@@ -21,6 +21,8 @@ Session and are not duplicated in this bundle. Serialized token variants and the
 be omitted; unknown snapshot fields are rejected on deserialization. No persisted
 role/group revisions or extra snapshot version counter are introduced.
 
+`MemberPermission` is a Core value that binds user ID, organization ID and the complete effective snapshot into one immutable service parameter. `From<UserAccessToken>` moves the snapshot and copies IDs from the token's embedded Session. It does not establish authentication, validity, freshness, membership or authorization; callers must use only verified, freshness-checked access at the trusted boundary. The type does not parse or evaluate Cedar, expose a `require` operation, reconstruct full `Role`/`Group` records, perform database access, or implement a cache. The permission checker and the trust boundary for internal and worker callers remain to be designed before any service relies on it. No token serialization format changes.
+
 IDs are organization-local. Consumers must reconstruct principal entities using
 verified Session scope and supply current resource ownership/availability/context.
 This payload alone is not an authorization entry point.
