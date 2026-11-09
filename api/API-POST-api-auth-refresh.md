@@ -4,11 +4,11 @@
 
 Explicitly refresh bearer credentials.
 
-Send the unexpired refresh JWT as Authorization: Bearer. No request body is
+Send the unexpired refresh CWT as Authorization: Bearer. No request body is
 required. Access/OTP credentials and cookie-only requests are rejected.
 Revalidates current session/user/membership and rebuilds the permission snapshot.
-Returns both JWTs and lifetime metadata in JSON; no cookies are set or cleared.
-A stale authorization version on the refresh JWT is allowed; revoked, expired,
+Returns both CWTs and lifetime metadata in JSON; no cookies are set or cleared.
+A stale authorization version on the refresh CWT is allowed; revoked, expired,
 foreign or removed credentials cannot renew. Save both credentials and retry
 the original request after stale/expired access returns 401.
 
@@ -18,13 +18,13 @@ Satisfy one of these alternatives (schemes within one alternative are all requir
 
 - `{"refreshToken":[]}`
 
-Refresh JWT sent explicitly as Authorization: Bearer to POST /api/auth/refresh. Access and OTP tokens are rejected; cookie-only credentials cannot renew through this endpoint.
+Refresh CWT sent explicitly as Authorization: Bearer to POST /api/auth/refresh. Access and OTP tokens are rejected; cookie-only credentials cannot renew through this endpoint.
 
 ```json
 {
   "type": "http",
   "scheme": "bearer",
-  "description": "Refresh JWT sent explicitly as Authorization: Bearer to POST /api/auth/refresh. Access and OTP tokens are rejected; cookie-only credentials cannot renew through this endpoint."
+  "description": "Refresh CWT sent explicitly as Authorization: Bearer to POST /api/auth/refresh. Access and OTP tokens are rejected; cookie-only credentials cannot renew through this endpoint."
 }
 ```
 
@@ -40,7 +40,7 @@ Replace URL parameters and supply any required query values and authentication d
 
 ### 200
 
-Current access and refresh JWTs with lifetime metadata; no Set-Cookie
+Current access and refresh CWTs with lifetime metadata; no Set-Cookie
 
 Content type: `application/json`.
 
@@ -49,9 +49,9 @@ Both delivery modes return validity metadata; only token delivery includes crede
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | accessLifetime | object | true | Public timing metadata; contains no token claims or credentials. |
-| accessToken | ["string","null"] | false | Access JWT, present only when delivery is token. |
+| accessToken | ["string","null"] | false | Access CWT, present only when delivery is token. |
 | refreshLifetime | object | true | Public timing metadata; contains no token claims or credentials. |
-| refreshToken | ["string","null"] | false | Refresh JWT, present only when delivery is token. |
+| refreshToken | ["string","null"] | false | Refresh CWT, present only when delivery is token. |
 
 <details>
 <summary>JSON schema</summary>
@@ -107,7 +107,7 @@ Both delivery modes return validity metadata; only token delivery includes crede
         "string",
         "null"
       ],
-      "description": "Access JWT, present only when delivery is token."
+      "description": "Access CWT, present only when delivery is token."
     },
     "refreshLifetime": {
       "type": "object",
@@ -151,7 +151,7 @@ Both delivery modes return validity metadata; only token delivery includes crede
         "string",
         "null"
       ],
-      "description": "Refresh JWT, present only when delivery is token."
+      "description": "Refresh CWT, present only when delivery is token."
     }
   }
 }
