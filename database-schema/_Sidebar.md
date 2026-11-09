@@ -16,6 +16,6 @@
 
 **Reference**
 
-- [API reference](https://github.com/Midwess/compallm/wiki/API-reference)
+- [Application API](https://github.com/Midwess/compallm/wiki/API-reference)
 
 [Project board](https://github.com/orgs/Midwess/projects/7)

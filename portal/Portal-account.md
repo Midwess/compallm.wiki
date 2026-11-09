@@ -4,7 +4,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Portal](https://github.com/Midwess/compallm/wiki/Portal) → Account settings
 
-Account-management actions remain planned. Personal settings cover preferences, profile information, and account management. Profile edits require an explicit save. Signout follows the implemented session revocation and cookie-clearing behavior in [Login](https://github.com/Midwess/compallm/wiki/Login).
+Account-management actions remain planned. Personal settings cover preferences, profile information, and account management. Profile edits require an explicit save. Signout must preserve the Core session revocation and planned cookie-clearing behavior in [Login](https://github.com/Midwess/compallm/wiki/Login).
 
 The proposed account-deletion flow requires explicit confirmation identifying the signed-in account. The confirmation phrase is `I want to delete <account email>`; deletion cannot proceed until it matches. Opening or cancelling confirmation does not delete data. Account-deletion APIs are not implemented.
 
@@ -20,7 +20,7 @@ This integration is UI-only. The controller supplies empty collections and libra
 
 Decision: accepted. Implementation: planned.
 
-Profile fields remain in `users`; `PATCH /api/users/me` edits the approved user profile fields. Portal preferences belong in a separate `user_preferences` table, with one row identified by `user_id` referencing `users`. Preference updates use a separate resource under `/api/users/me`; the planned read/update methods are `GET` and `PATCH /api/users/me/preferences`.
+Profile fields remain in `users`. Preferences belong in a separate `user_preferences` table keyed by user ID. Planned GraphQL operations keep profile and preference updates separate.
 
 Use focused JSONB columns rather than a general settings document:
 
@@ -40,7 +40,7 @@ These columns compose reusable Rust schemas such as `Visual`, `ColorPalette`, an
 
 Core owns the schemas and preference update service. Writes pass through that service to enforce ownership, validation, and applicable business rules. Authorized reads may return directly from the repository without an otherwise empty read service. PostgreSQL owns JSONB serialization, persistence conversions, queries, and atomic partial updates that preserve unrelated preference fields. Profile and preference storage remain separate.
 
-Rust/OpenAPI exports the reusable preference schemas and input constraints into the shared API/TypeScript contract. Portal consumes those generated entities and validation rules rather than redefining them. Descriptions remain in generated JSDoc. Stateful checks remain authoritative on the server, following [shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation).
+Rust-owned contracts exports the reusable preference schemas and input constraints into the shared API/TypeScript contract. Portal consumes those generated entities and validation rules rather than redefining them. Descriptions remain in generated JSDoc. Stateful checks remain authoritative on the server, following [shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation).
 
 Preference groups have the following planned members and defaults:
 
@@ -66,13 +66,13 @@ Before defining the remaining concrete contracts, specify the exact reset repres
 
 Decision: accepted. Implementation: planned.
 
-Profile data stays in `users`, edited through `PATCH /api/users/me`. Store the avatar as a nullable absolute delivery-URL string in that table. The stored URL is stable and contains no expiring upload signature; avatar metadata does not require a JSONB object.
+Profile data stays in `users`, edited through a planned ownership-scoped GraphQL operation. Store the avatar as a nullable absolute delivery-URL string in that table. The stored URL is stable and contains no expiring upload signature; avatar metadata does not require a JSONB object.
 
 The browser uploads image bytes directly to S3-compatible storage. Compallm authenticates the user and issues a short-lived presigned POST authorization containing the upload URL and signed form fields. The signed policy constrains the destination key and includes `content-length-range` so storage enforces the configured size bounds. Declared content type does not prove image validity. Only an authorized upload belonging to the current user may be attached to their profile; the server verifies completion before persisting its delivery URL. Image bytes do not pass through the profile API, and storage calls occur outside database transactions.
 
 Use the concrete `hero::s3::S3Client` from the owned Midwess Hero repository. Extend Hero with reusable presigned POST-policy support returning the destination URL and signed form fields; Compallm supplies avatar-specific limits, keys, and expiration. Hero 1.0.1 currently exposes presigned PUT and multipart helpers, but no POST-policy helper. Its existing `head_object` wrapper only reports existence; metadata verification requires its underlying client or a metadata-returning extension. Publish and consume the needed Hero capability before integrating direct uploads.
 
-Acceptance covers direct browser-to-storage upload, storage rejection outside signed size bounds, expired-policy rejection, ownership and completion checks, stable absolute URL persistence/readback, and failed replacement preserving the current avatar. Rust owns request/response schemas and validation, exported through OpenAPI to Portal.
+Acceptance covers direct browser-to-storage upload, storage rejection outside signed size bounds, expired-policy rejection, ownership and completion checks, stable absolute URL persistence/readback, and failed replacement preserving the current avatar. Rust owns request/response schemas and validation, exported through the planned GraphQL generation pipeline to Portal.
 
 The exact size/type limits, expiration, profile-field editability and email-change verification, image-processing/publication strategy, avatar removal and abandoned/replaced-object cleanup remain to be specified before implementing those operations. The earlier upload-limit and processing suggestions are not accepted product rules.
 

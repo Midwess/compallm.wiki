@@ -8,8 +8,7 @@ Accepted architecture: one authoritative session-version lookup per protected
 request and automatic revalidation when permissions change. Version storage,
 explicit AuthService invalidation, and coherent snapshot preparation are implemented.
 Snapshot-bearing access issuance is implemented. Automatic invalidation callers
-remain planned; middleware session validation and automatic stale-token renewal
-are implemented. Cedar action/resource enforcement remains separate. Current runtime behavior is documented in
+remain planned; replacement request middleware and stale-token renewal remain planned. Cedar action/resource enforcement remains separate. Current runtime behavior is documented in
 [browser sessions](https://github.com/Midwess/compallm/wiki/Login-session).
 
 ## Stored and signed state
@@ -110,7 +109,7 @@ then sets replacement cookies without browser refresh calls or interactive login
 Stale or expired bearer access returns 401 with WWW-Authenticate: Bearer
 error="invalid_token" and an expiration message. Middleware does not rebuild bearer
 claims, issue replacements, or fall back to cookies. The original handler does not
-run. The client explicitly calls POST /api/auth/refresh using its valid refresh CWT
+run. The client explicitly calls the explicit refresh operation using its valid refresh CWT
 in Authorization: Bearer, receives accessToken/refreshToken and lifetime metadata
 in JSON, then retries the original request. The endpoint accepts only the refresh
 variant and requires an explicit Authorization header; cookie-only calls fail.

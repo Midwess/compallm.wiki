@@ -149,4 +149,4 @@ safe errors and own cancellation. The existing portal reports unavailable
 backend operations rather than simulating production success. Its URL controller
 owns workflow addresses and non-secret draft restoration; API keys, header
 values, and avatar files remain memory-only. See [URL state](https://github.com/Midwess/compallm/wiki/Portal-url-state) and
-[the planned API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract).
+[the planned API contract](https://github.com/Midwess/compallm/wiki/Provider-contract).

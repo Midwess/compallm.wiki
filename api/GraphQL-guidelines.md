@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [API reference](https://github.com/Midwess/compallm/wiki/API-reference) → GraphQL guidelines
 
-These conventions govern Compallm GraphQL design. Runtime integration is planned; migration scope, libraries, and numerical budgets remain open. Existing HTTP/OpenAPI contracts remain authoritative. Examples illustrate contract shapes, not implemented endpoints or newly accepted discovery permissions.
+These conventions govern Compallm GraphQL design. The backend uses async-graphql; GraphQL Code Generator will produce frontend artifacts through one Cargo command. Runtime and replacement generation remain planned after endpoint cleanup. Examples illustrate contract shapes, not implemented endpoints or newly accepted discovery permissions.
 
 ## Schema conventions
 

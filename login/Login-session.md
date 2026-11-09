@@ -14,7 +14,7 @@ The [permission architecture](https://github.com/Midwess/compallm/wiki/Authoriza
 and [versioned-session contract](https://github.com/Midwess/compallm/wiki/Authorization-sessions)
 require one authoritative session-version lookup on protected access requests and
 server-side permission revalidation on mismatch. Custom roles and groups are in
-scope. Middleware session freshness and stale-token renewal are implemented;
+scope. Core freshness checks are implemented; replacement request middleware remains planned;
 Cedar permission enforcement remains planned. Stale bearer access returns 401;
 clients refresh explicitly. Cookie renewal stays inside the request.
 
@@ -46,31 +46,11 @@ There is no database update, credential consumption, automatic revocation, or tr
 
 Previously issued refresh CWTs in the current compressed format remain usable until their own expiry. Each valid renewal starts another 30-day CWT lifetime, so continued use can extend beyond 30 days from the original login without a fixed database deadline. A holder, including someone with a copied CWT, can keep renewing before expiry until explicit revocation or a session change.
 
-## Protected API requests
+## Protected request contract
 
-Public signup/signin code-request routes require no credentials. Their confirmation routes require an email-OTP access token from cookie or Bearer. Middleware verifies the selected credential and inserts its concrete type as a request extension: `UserAccessToken`, `RefreshToken`, or decrypted `EmailOtpAccessToken`. Handlers declare `RequireToken<T>` to require exactly that type; an absent type returns 401. Raw request access uses `extensions().get::<T>()`. User-token extraction exposes organization/role guards returning 403. A route on the authenticated router must explicitly require the token type appropriate for its operation. `GET /api/auth/me` returns session ID, user ID, organization ID, `organizationName`, without a legacy role label or credentials. It returns the organization name snapshot from verified claims after middleware
-performs one scoped session-version lookup. Organization renames and membership changes become visible on renewal or a new login; organization switching issues the target organization name.
+Request integration is planned after API cleanup. Public email-code requests, encrypted OTP confirmation, user access, and explicit refresh require distinct credential kinds. Only verified access can authorize protected operations. Bearer credentials take precedence and never fall back to cookies. Cookie renewal requires matching refresh authority and trusted Origin. The request checks primary session freshness before protected business effects, reuses matching signed snapshots, and rebuilds stale authority only with valid renewal credentials.
 
-```rust
-async fn handler(RequireToken(token): RequireToken<UserAccessToken>) {
-    // A verified user access token is present; refresh/OTP tokens cannot satisfy this.
-}
-```
-
-The concrete token is also available through `request.extensions().get::<UserAccessToken>()`. Middleware replaces token extensions on each request so the selected Bearer/cookie identity cannot inherit another credential type from an earlier layer.
-
-An explicit Authorization header takes precedence over cookies. Require one signed, unexpired Bearer token; malformed, expired, or duplicate credentials return 401 without cookie fallback or renewal. Only its actual verified type is inserted. A refresh or OTP token cannot satisfy `RequireToken<UserAccessToken>`. Refresh extraction verifies the signed claims, not current database state; renewal and switching still use Core's session checks. OTP extraction verifies the encrypted challenge, not email ownership; confirmation must still match the emailed code. Confirmation handlers require `RequireToken<EmailOtpAccessToken>` and pass the verified claims to Core; JSON contains only the code and delivery selection. Token values in the JSON body are rejected.
-
-User access is signature-verified and checked against the primary session version
-once per request. Matching versions reuse signed claims. Stale cookie access uses
-a valid matching refresh cookie to rebuild current claims with Origin protection.
-Stale bearer access returns the expired-token response (401); clients call
-POST /api/auth/refresh with their refresh CWT in Authorization: Bearer, update
-both tokens from JSON and retry. This endpoint accepts no cookie-only credentials,
-returns lifetime metadata, and never sets cookies. If access is missing or expired, validate the refresh cookie through Core, use the new access claims for the current request, and set both replacement cookies on the response. The access cookie may contain a user or email-OTP access token; middleware inserts the actual verified type. An OTP access cookie needs no refresh token, never grants user access, and is not renewed. Invalid signatures, refresh tokens in the access-cookie slot, or ambiguous access cookies are rejected. With valid cookie access, a valid refresh cookie is also inserted as `RefreshToken` only when it matches that access token's session. Invalid or unrelated refresh cookies do not affect valid access, but cannot satisfy refresh extraction. After automatic renewal, both new token types are inserted. Bearer mode never adds cookie credentials. Refresh performs the existing database session/user/membership checks without a write. Cookie-mode authentication failures clear both cookies, except temporary
-session/authority storage failures: these return 503 and preserve credentials. Bearer-mode errors leave browser cookies untouched. Failed renewal does not revoke sessions.
-
-Cookie-authenticated mutations require an allowed Origin. Automatic renewal also requires an allowed Origin, or, for safe GET/HEAD requests without Origin, the browser's `Sec-Fetch-Site: same-origin`. This supports ordinary same-origin GET fetches without allowing cross-site requests to renew cookies. Bearer-only authentication does not use ambient cookies and does not require browser Origin validation. Protected responses use `Cache-Control: no-store`; 401 responses advertise Bearer authentication. Frontend assets and public routes never trigger automatic renewal.
+The replacement must preserve revocation, tenant isolation, no-store responses, safe errors, explicit refresh for stale Bearer access, and automatic cookie renewal without replaying mutations. No transport middleware or authentication endpoint is currently exposed. Core authentication/session methods remain implemented. See [application API](https://github.com/Midwess/compallm/wiki/API-reference).
 
 ## Organization switching
 
@@ -82,7 +62,7 @@ Ordinary renewal never changes organizations. It uses the current role when issu
 
 ## Logout and revocation
 
-POST `/api/auth/signout` requires a user access token, revokes its organization/user-scoped session, and clears both authentication cookies for cookie requests. Core revocation is idempotent; a repeated HTTP signout with the revoked session
+The signout operation requires a user access token, revokes its organization/user-scoped session, and clears both authentication cookies for cookie requests. Core revocation is idempotent; a repeated HTTP signout with the revoked session
 fails middleware freshness validation with 401. Cookie requests require a trusted Origin. Bearer requests revoke only the selected session and leave browser cookies unchanged. Other login sessions remain independent. Persistence failures return an error rather than claiming success.
 
 Every user access request checks the primary session version. Revoked sessions

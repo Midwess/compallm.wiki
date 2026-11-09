@@ -6,8 +6,7 @@
 
 Accepted architecture: embedded Cedar, custom roles and groups, signed access-token
 permission snapshots, and an authoritative session-version check. Implement this
-foundation end to end before expanding other features. Session validation and
-automatic stale-claim renewal are implemented; Cedar enforcement remains planned;
+foundation end to end before expanding other features. Core session validation is implemented; replacement request renewal is planned; Cedar enforcement remains planned;
 existing role guards do not yet provide this behavior. The permission matrix and
 remaining policy gates below must be settled in the first relevant subtask.
 
@@ -76,7 +75,7 @@ Expiry still requires normal refresh. Existing browser Origin protections apply.
 
 Cookie requests renew automatically using a valid refresh cookie, without a
 separate browser refresh request or interactive login. Stale bearer access returns
-401 as expired: clients explicitly call POST /api/auth/refresh with a valid refresh
+401 as expired: clients explicitly call the explicit refresh operation with a valid refresh
 CWT, store returned credentials, and retry. No bearer replacement response headers
 or cookie fallback are used. A stale permission version on a refresh token alone
 does not revoke its renewal authority.

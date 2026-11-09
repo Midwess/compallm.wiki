@@ -4,14 +4,14 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Login](https://github.com/Midwess/compallm/wiki/Login) → Email login
 
-Queued SMTP delivery and signup/signin confirmation with cookie or token delivery are implemented; protected APIs support cookie/Bearer authentication and automatic cookie renewal. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) defines the shared authentication decisions.
+Queued SMTP delivery and Core signup/signin confirmation are implemented. Application transport is unavailable during API cleanup; cookie/Bearer delivery and protected execution require replacement integration. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) defines the shared authentication decisions.
 
 ## Flow
 
 1. The user enters a valid email address from any domain. There is no organization email-domain allowlist and no password.
 2. Before queueing mail, signup checks for an existing normalized email and signin checks for an existing active user. Signup rejects an existing account with 409 and a signin link. Signin rejects an unknown email with 404 and a signup link, or a disabled user with 403. Rejected requests issue no challenge, send no email, and leave cookies unchanged. Successful admission sets the encrypted OTP cookie or returns the token according to delivery selection, with lifetime metadata in either mode. Cookie delivery clears the refresh cookie. Queue acceptance does not guarantee delivery; the challenge cannot authorize normal API requests.
 3. The browser automatically sends the OTP access cookie; a token-mode client sends `Authorization: Bearer <challenge>`. The user submits only the received code and delivery selection in JSON. The server verifies them before establishing a session. Signup derives the display name from the email; the user can edit it later.
-4. Signup confirmation (`POST /api/auth/signup/email/confirmation/otp`) creates the user; signin confirmation (`POST /api/auth/signin/email/confirmation/otp`) requires an existing active user. Both require `RequireToken<EmailOtpAccessToken>` from middleware and accept only `code` and `delivery: "cookie" | "token"` in JSON, defaulting to cookies. Code requests use the corresponding `/signup/email` or `/signin/email` endpoint. Both steps independently choose delivery; the selection is not stored in a token. Cookie mode requires an allowed Origin at both steps.
+4. Core signup confirmation creates the user; signin confirmation requires an existing active user. Replacement transport must verify the encrypted OTP challenge and pass the code to Core. Cookie/token delivery remains a transport concern, with trusted Origin required for cookie writes.
 5. Cookie confirmation requires the browser Origin and sets both HttpOnly cookies, returning lifetime metadata. Token mode returns both credentials with `accessLifetime` and `refreshLifetime` in JSON without setting cookies. See [credential delivery](https://github.com/Midwess/compallm/wiki/Login-session#credential-delivery) for security settings and compatibility.
 
 The stateless challenge allows reuse until its 10-minute expiry. Single-use enforcement remains unresolved. See the [mailing ADR](https://github.com/Midwess/compallm/wiki/Mailing) for queue limits. Duplicate recipients are throttled while pending and for the configured cooldown after SMTP acceptance (30 seconds by default); the API returns 429 without issuing a replacement challenge.
@@ -20,9 +20,9 @@ Signup confirmation repeats the uniqueness check, backed by the database constra
 
 ## Input normalization and validation
 
-Signup and signin requests use Validify during extraction. Email addresses are trimmed, ASCII-lowercased, and validated using `compallm_utils::email::validate_email`; its sibling `validate_email_contract` exports the same parser policy for browser consumers. Registration prepares the User through the same domain rules; repositories persist that canonical email unchanged. Confirmation trims surrounding code whitespace and requires exactly six ASCII digits. The OTP access token, from cookie or Bearer, is verified and decrypted by middleware; it is not accepted in JSON or normalized. Missing, expired, or wrong-type credentials return 401 before the handler. A valid OTP access cookie requires no refresh cookie and is never automatically renewed. Delivery remains an enum.
+Signup and signin requests use Validify during extraction. Email addresses are trimmed, ASCII-lowercased, and validated using `compallm_utils::email::validate_email`; replacement generation must export the same parser policy for browser consumers. Registration prepares the User through the same domain rules; repositories persist that canonical email unchanged. Confirmation trims surrounding code whitespace and requires exactly six ASCII digits. The OTP access token, from cookie or Bearer, is verified and decrypted by middleware; it is not accepted in JSON or normalized. Missing, expired, or wrong-type credentials return 401 before the handler. A valid OTP access cookie requires no refresh cookie and is never automatically renewed. Delivery remains an enum.
 
-With a valid OTP credential, malformed JSON, unknown body fields (including the legacy `token` field), or invalid field formats return 400 before persistence is called. Invalid email-code request fields return 400 before mailing. A well-formed but incorrect code, expired challenge, or invalid signature still returns 401 through Core authentication. Validation errors do not echo emails, codes, or token values. Request rules are also described in the generated API guide and TypeScript hover documentation.
+With a valid OTP credential, malformed JSON, unknown body fields (including the legacy `token` field), or invalid field formats return 400 before persistence is called. Invalid email-code request fields return 400 before mailing. A well-formed but incorrect code, expired challenge, or invalid signature still returns 401 through Core authentication. Validation errors do not echo emails, codes, or token values. Request adapters and replacement generation must preserve these rules.
 
 Signup, signin, resend, and confirmation-route restoration consume the shared
 [Rust-derived contracts](https://github.com/Midwess/compallm/wiki/Portal-validation).
@@ -67,12 +67,5 @@ SMTP credentials are optional only when the server permits unauthenticated deliv
 - Single-use enforcement is not implemented.
 - A valid email is eligible regardless of its domain.
 - Admission failure returns no challenge. SMTP failure after admission does not establish a session or automatically retry; the user can request another code after the pending recipient reservation clears.
-
-## API reference
-
-- [Request a signup code](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signup-email).
-- [Confirm signup with the code](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signup-email-confirmation-otp).
-- [Request a signin code](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signin-email).
-- [Confirm signin with the code](https://github.com/Midwess/compallm/wiki/API-POST-api-auth-signin-email-confirmation-otp).
 
 See [GitHub login](https://github.com/Midwess/compallm/wiki/Login-github) and [GitLab login](https://github.com/Midwess/compallm/wiki/Login-gitlab) for the other login methods, and the [login ADR](https://github.com/Midwess/compallm/wiki/Login) for shared decisions.

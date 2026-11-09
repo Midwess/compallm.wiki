@@ -28,9 +28,9 @@ Acceptance authenticates the recipient and checks the verified email, invitation
 
 ## APIs and shared queries
 
-Planned member operations are GET `/api/organizations/{id}/members`, POST `/api/organizations/{id}/members/me/leave`, and POST `/api/organizations/{id}/members/{userId}/remove`. Invitation create/list/resend/revoke and authenticated acceptance contracts must be defined before implementation. Authorized read handlers can use scoped repositories directly; writes use Core services.
+Planned GraphQL operations cover member listing, voluntary leave, administrative removal, and invitation lifecycle. Their concrete contracts remain to be defined. Authorized read handlers can use scoped repositories directly; writes use Core services.
 
-Core's `repositories` module owns reusable `PageQuery` and `Page<T>` shared by paginated repository interfaces and exported through Rust/OpenAPI to Portal. HTTP parameters are flat: `page` defaults to 1 with minimum 1; `page_size` defaults to 20. Responses contain items, page, page_size and total. Member queries use 20 records per page. A configurable shared maximum of 100 remains a proposal. Compose feature search/status filters with the shared query, apply authorization and organization scope before counting/pagination, and use deterministic ordering with a unique tie-breaker. Pages beyond the matching range return empty items.
+Core repository pagination remains an internal contract. Future GraphQL collections use bounded cursor connections, scoped filtering before counts/pagination, deterministic ordering, and a unique tie-breaker. Define adapters and numerical limits before exposure.
 
 ## Remaining rules
 

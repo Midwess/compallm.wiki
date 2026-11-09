@@ -10,6 +10,6 @@
 **Reference**
 
 - [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema)
-- [API reference](https://github.com/Midwess/compallm/wiki/API-reference)
+- [Application API](https://github.com/Midwess/compallm/wiki/API-reference)
 
 [Project board](https://github.com/orgs/Midwess/projects/7)

@@ -1,0 +1,25 @@
+# Provider configuration contract
+
+[Home](https://github.com/Midwess/compallm/wiki/Home) → [Providers](https://github.com/Midwess/compallm/wiki/Provider) → Provider configuration contract
+
+Provider creation and persistence exist in Core/PostgreSQL. Runtime management and catalog queries are not exposed. Replacement GraphQL contracts remain planned under [application API](https://github.com/Midwess/compallm/wiki/API-reference). Existing offline form schemas preserve editable input behavior, not an active transport contract.
+
+## Scope and credentials
+
+Configured providers belong to the verified active organization. Core services enforce applicable Cedar permissions and actual resource scope. Reads never return API keys, secret-header values, credential hashes, or reusable previews. A replacement credential is write-only; omission preserves the existing encrypted value. Cloning copies non-secret configuration and prices and requires a new credential.
+
+Provider names are trimmed and case-preserved, nonblank, and at most 120 Unicode scalar values. Base URLs are absolute HTTP(S), at most 512 characters, and exclude whitespace, credentials, query, fragment, and backslash. Keys contain no whitespace and are at most 512 characters. Header names follow HTTP token syntax, are at most 128 characters, and are unique ignoring case. Server validation must not echo secrets.
+
+Configured text models require names, operation-specific endpoint paths, positive context limits, explicit input/output/cache-read decimal prices, availability, and applicable capabilities/effort mappings. Model names use 1–40 ASCII letters, digits, underscores, or hyphens and are unique within the connection. Paths begin with `/` and retain the shared safe-path rules and 40-character bound. Effort values use model-name characters with a 25-character limit. Prices remain exact nonnegative strings below one trillion USD per million tokens, with at most eight fractional digits. Zero is explicit free pricing; missing prices are never inferred. Context limits fit positive u32. At least one submitted model is enabled.
+
+## Relationships and writes
+
+Persisted identities are strings preserving u64 precision. New models receive new identities; updates retain only authorized identities belonging to the target provider and organization. Omitted update fields preserve their values; explicit-null and collection replacement semantics must be defined in GraphQL before exposure. Relationship removal cannot silently delete logical models or usage history.
+
+Creation accepts a nonempty batch for one organization, validates it before writes, and commits the entire batch atomically. It performs no upstream inference requests and never requires a prior successful connection test. Concrete clients perform optional tests outside transactions; probe, billing, admission, and cancellation rules remain unresolved.
+
+Catalog discovery reads global provider/model templates without organization ownership, credentials, upstream calls, or enabling models. Summaries do not require loading model rows. Detail loads the selected template's models. Catalog prices/limits may be unknown. Catalog provenance does not establish a foreign-key relationship to configured models.
+
+Request adapters must produce complete Core entities, protect credentials before persistence, and map safe output projections. Keep SeaORM conversions and queries in PostgreSQL. Rust/Validify owns canonical input rules; the replacement generator must preserve them in shared browser contracts. State-dependent authority, identity checks, and conflicts remain server work.
+
+Key provisioning/rotation, secret headers, model translation, runtime read/update/delete services, and numerical request/collection limits remain unresolved. See [provider management](https://github.com/Midwess/compallm/wiki/Provider-management) and [templates](https://github.com/Midwess/compallm/wiki/Provider-templates).

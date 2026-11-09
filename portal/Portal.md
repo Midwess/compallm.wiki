@@ -6,28 +6,17 @@
 
 The portal is a React application built with Vite. Axum serves it and the API from one origin, proxying Vite in development and serving built assets in production. API calls use relative URLs.
 
-The Rust build profile selects frontend serving. Debug builds (`cargo run -p compallm-api -- start`) generate shared contracts and start Vite with hot reload behind Axum on internal port `41868`. Release builds (`cargo run -r -p compallm-api -- start`) serve prebuilt files from `portal/dist` without starting Vite; build those assets before release startup. No application Cargo feature is needed to enable development mode. This selection is independent of the server runtime environment.
+The Rust build profile selects frontend serving. Debug builds (`cargo run -p compallm-api -- start`) start Vite with hot reload behind Axum on internal port `41868`. Release builds (`cargo run -r -p compallm-api -- start`) serve prebuilt files from `portal/dist` without starting Vite; build those assets before release startup. No application Cargo feature is needed to enable development mode. This selection is independent of the server runtime environment.
 
 ## UI library boundary
 
 `libs/storybook/` owns reusable React components, page compositions, fonts, and compiled styles. It publishes ESM JavaScript, TypeScript declarations, and stylesheet exports. React and React DOM are peer dependencies. The portal links `@compallm/storybook` through the npm file dependency `file:../libs/storybook` and consumes its public package exports. Vite development selects the `compallm-source` condition for source updates; production selects the compiled exports. Build the library with `npm --prefix libs/storybook run build` before production bundling or checking its published declarations. React and React DOM resolve from the portal in Vite to keep one runtime across the local link. The library does not import portal source.
 
-Storybook renders the same implementations with sample data and caller-supplied handlers. Previews run without Rust, PostgreSQL, authentication, or generated API clients. Library packaging, previews, and portal email authentication integration are implemented.
+Storybook renders the same implementations with sample data and caller-supplied handlers. Previews run without Rust, PostgreSQL, authentication, or generated API clients. Library packaging, previews, and offline authentication previews are implemented; Portal transport is unavailable during API cleanup.
 
-API contract generation exports OpenAPI and refreshes the TypeScript client,
-including descriptions in JSDoc. Shared input contracts generate runtime validators
-in the standalone `@compallm/contract` package under `libs/contract`. Portal and
-the component library consume the same package; neither imports the other’s source.
-Rust Validify rules own input constraints. A contract macro exports supported rules
-into OpenAPI without repeating validation constraints in schema attributes.
-Custom rules require explicit export support; unsupported rules fail generation.
-See [shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation). Public API-guide rendering is opt-in through
-the generator's `--docs-output` directory for subsequent Wiki publication.
-Ordinary generation and frontend development startup do not write documentation
-into the application repository. Documentation lives in the Compallm Wiki;
-this repository has no documentation-site build or deployment.
+The [application API](https://github.com/Midwess/compallm/wiki/API-reference) defines the planned Rust-owned GraphQL schema and single generation command. The previous network client and generation stack are removed. Shared offline form types and runtime validation remain in `@compallm/contract`; replacement generation is not implemented.
 
-The portal renders the library signup page at `/` and signin page at `/login`. A portal-owned controller calls the generated email authentication client using cookie delivery; credentials remain in HttpOnly cookies. After signup or signin confirmation, the portal requests `GET /api/auth/me`, stores its response in the root auth controller, and soft-navigates to `/:organizationName/chat` only after that succeeds. React Router Data Mode lazy-loads signup, signin, and the protected organization/chat routes. Vite splits those imports into route chunks; shared authentication code is reused. Internal account links navigate without reloading the document. Unknown routes show a not-found page. A shared route boundary handles loading failures, and pending navigation is announced while the current page remains visible. Direct visits still load the application HTML through the Axum frontend fallback. `npm run lint` applies ESLint fixes and Prettier formatting; `npm run lint:check` validates without editing. Generated API contracts are excluded from linting and formatting.
+The portal renders signup and signin pages with an unavailable-transport controller until GraphQL is integrated. No authentication operation reports simulated success. React Router Data Mode lazy-loads signup, signin, and the protected organization/chat routes. Vite splits those imports into route chunks; shared authentication code is reused. Internal account links navigate without reloading the document. Unknown routes show a not-found page. A shared route boundary handles loading failures, and pending navigation is announced while the current page remains visible. Direct visits still load the application HTML through the Axum frontend fallback. `npm run lint` applies ESLint fixes and Prettier formatting; `npm run lint:check` validates without editing. Shared contract snapshots are checked independently.
 
 ## Application integration
 
@@ -51,7 +40,7 @@ A single Sonner host is mounted outside the router, so notifications survive nav
 ## Session and workspace state
 
 The root authentication controller keeps current-user state in memory and restores
-it through `/api/auth/me`. Guest and organization routes recheck the session;
+it through the planned identity query. Guest and organization routes recheck the session;
 401 redirects to signin, while network failures remain recoverable errors.
 Organization names in routes are encoded path segments derived from the verified
 identity. A shared organization controller owns workspace state across child routes.

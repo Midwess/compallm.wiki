@@ -14,23 +14,17 @@ Add `organization_settings` with `organization_id BIGINT PRIMARY KEY REFERENCES 
 
 Reuse preference schemas from [account settings](https://github.com/Midwess/compallm/wiki/Portal-account#preference-storage-and-contracts) when semantics and validation match. `navigation` reuses `HomeDestination` and the applicable navigation schema. `reporting` composes reusable `FiscalCalendar` with a typed fiscal start month. `welcome` and `announcements` compose reusable `MessageContent` (enabled state and text), retaining their own delivery/publication rules. Reuse `Visual`, `ColorPalette` and `Font` for actual shared presentation fields when needed; do not introduce unused styling configuration or one generic object filled with optional fields.
 
-Rust owns named types, defaults, normalization, validation and domain invariants. Rust/OpenAPI exports shared named schemas and constraints into the API/TypeScript contract, retaining JSDoc. Portal consumes these generated types rather than repeating models or rules. PostgreSQL owns JSONB serialization, conversions, queries and concurrency guards.
+Rust owns named types, defaults, normalization, validation and domain invariants. Rust-owned contracts exports shared named schemas and constraints into the API/TypeScript contract, retaining JSDoc. Portal consumes these generated types rather than repeating models or rules. PostgreSQL owns JSONB serialization, conversions, queries and concurrency guards.
 
 ## API and responsibilities
 
 APIs address stable organization IDs; Portal URLs use the canonical slug.
 
-| Method | Endpoint | Contract |
-| --- | --- | --- |
-| GET | `/api/organizations/{id}` | Identity, logo URL and identity revision |
-| PATCH | `/api/organizations/{id}` | Update name, slug, or attach/remove an authorized logo |
-| GET | `/api/organizations/{id}/settings` | Settings, settings revision and read-only deployment information |
-| PATCH | `/api/organizations/{id}/settings` | Update supplied settings fields |
-| POST | `/api/organizations/{id}/logo/upload-authorization` | Return presigned POST URL, signed fields and upload reference |
+Planned GraphQL operations read/update organization identity and settings and authorize direct logo uploads. Concrete fields and inputs remain to be defined.
 
 Updates pass through Core services for permissions, business rules and validation. Read handlers may query the repository directly after establishing authorized organization scope; no otherwise-empty read service is required. Repositories enforce scope rather than trusting an arbitrary requested organization ID.
 
-PATCH requires the expected revision and conditionally writes the new revision. Concurrent conflicts return 409 without overwriting another update. Omitted fields remain unchanged; a null logo explicitly removes it. Return canonical saved values and the new revision. Final nested-null/reset semantics and field limits must be defined in Rust before implementation.
+An update requires the expected revision and conditionally writes the new revision. Concurrent conflicts return 409 without overwriting another update. Omitted fields remain unchanged; a null logo explicitly removes it. Return canonical saved values and the new revision. Final nested-null/reset semantics and field limits must be defined in Rust before implementation.
 
 Logo bytes upload directly to S3-compatible storage using the Hero presigned POST capability and size policy defined for [avatars](https://github.com/Midwess/compallm/wiki/Portal-account#profile-and-direct-avatar-uploads). Verify organization ownership, upload purpose and completion before attaching the URL. Test the storage integration against RustFS through the agreed mocker workflow. Preserve the current logo on failure, clean up abandoned/replaced objects, and keep storage calls outside database transactions.
 

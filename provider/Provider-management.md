@@ -50,10 +50,7 @@ Responses expose a safe test result without credentials or raw upstream bodies.
 The exact probe, possible usage charges, and supported endpoint modes must be
 defined before implementing the test API.
 
-The [API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract) defines registry discovery, provider reads,
-atomic batch creation, PUT replacement, PATCH updates, and deletion. Only schemas
-and generated clients exist; these operations have no runtime handlers.
-Connection testing, request limits, and the identified persistence gaps remain unresolved.
+The [configuration contract](https://github.com/Midwess/compallm/wiki/Provider-contract) owns canonical input and relationship rules; replacement GraphQL runtime integration remains planned.
 
 Each connection contains one or more upstream models. Each model requires
 explicit input, output, and cache-read prices. Catalog presets may prefill
@@ -204,7 +201,7 @@ bindings. Provider connections have no separate enabled flag.
 ## Related pages
 
 - [Provider management decisions](https://github.com/Midwess/compallm/wiki/Provider)
-- [Provider creation API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract)
+- [Provider configuration contract](https://github.com/Midwess/compallm/wiki/Provider-contract)
 - [Model management](https://github.com/Midwess/compallm/wiki/Model)
 - [Organization and membership](https://github.com/Midwess/compallm/wiki/Organization)
 - [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router)

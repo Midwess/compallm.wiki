@@ -78,12 +78,10 @@ organization/user ownership, availability state, or generic timestamps.
 
 ## Reads and relationship
 
-`GET /api/provider-registry` is planned to list provider template summaries
-without querying or embedding model rows. `GET /api/provider-registry/{registryId}`
-is planned to return one provider template and its model templates. Both read
+Planned catalog queries list provider template summaries without model rows and retrieve one selected template with its model templates. Both read
 from the same global tables; request organization does not filter their data.
 Authentication policy at the API boundary remains separate from data ownership.
-The existing schema-only access requirements remain until runtime integration.
+Resolve operation authorization before runtime integration.
 
 The model table references its provider template with cascade deletion. No
 organization-owned provider or model has a foreign key to templates, so removing
@@ -91,4 +89,4 @@ a template cannot remove a configured connection, model, binding, or usage recor
 Catalog references are provenance only. No template write API is introduced.
 
 See [table definitions](https://github.com/Midwess/compallm/wiki/Database-schema-Provider-templates)
-and the [API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract).
+and the [API contract](https://github.com/Midwess/compallm/wiki/Provider-contract).

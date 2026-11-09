@@ -102,17 +102,12 @@ Credential persistence maps the existing `ProviderApiKey` storage value to
 Deployment key provisioning, rotation, secret-header protection, and
 provider-specific integration behavior remain unresolved.
 
-The [API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract) defines registry list/detail and provider
-list/detail, batch creation, PUT replacement, PATCH updates, and deletion. Rust
-schemas and generated consumer contracts do not register runtime handlers.
-Connection testing, deployment key configuration, and request-size limits remain
-planned. A successful connection test is a result for the submitted configuration
-at that moment, not a requirement or guarantee for later creation or inference.
+The [configuration contract](https://github.com/Midwess/compallm/wiki/Provider-contract) owns input and relationship rules. Runtime GraphQL integration, connection testing, key configuration, and request limits remain planned.
 
 ## Related pages
 
 - [Managing providers](https://github.com/Midwess/compallm/wiki/Provider-management)
-- [Provider creation API contract](https://github.com/Midwess/compallm/wiki/Provider-api-contract)
+- [Provider configuration contract](https://github.com/Midwess/compallm/wiki/Provider-contract)
 - [Models and providers](https://github.com/Midwess/compallm/wiki/Model-models-and-providers)
 - [Model management](https://github.com/Midwess/compallm/wiki/Model)
 - [Organization and membership](https://github.com/Midwess/compallm/wiki/Organization)
