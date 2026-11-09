@@ -23,6 +23,10 @@ Untrusted role source remains separately fallible. Role management services, run
 authorization/publication checks, browser export, and token revalidation remain
 separate work. This increment defines the schema and entity conversions only.
 
+## Typed policy vocabulary
+
+Core defines a Rust `Policy` model covering each current Cedar entity and action, with typed resource and principal kinds, parent relationships, attributes and required action context. Convert it to Cedar JSON and `SchemaFragment` using `cedar-policy`; the same action values convert to Cedar action IDs for permission checks. Enum values cover the existing schema exactly and never create grants. `SystemPolicy` remains authoritative until its domain fragments are migrated and semantic schema parity has been verified. The typed model and conversion are planned; existing permit/forbid role source remains separately parsed and schema-validated. Keep role source editable and preserve policy IDs, ownership boundaries and contextual assignment safeguards.
+
 ## Protected actions
 
 All actions use namespace `Compallm` and principal type `User`. A declaration is
