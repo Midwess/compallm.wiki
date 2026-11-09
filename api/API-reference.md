@@ -49,7 +49,7 @@ FromContext is an infallible synchronous borrow, not a resource factory or authe
 
 Keep operation implementations in their domain modules. One explicit `#[graphql_object(context = GraphqlContext)]` Query root delegates to domain functions, including auth's session projection. Add a Mutation root only when an implemented mutation exists; use EmptyMutation/EmptySubscription for absent capabilities. Inputs derive GraphQLInputObject and Validify, enums derive GraphQLEnum, and output wrappers use graphql_object. Call Validify explicitly before Core; Core owns business invariants/resource authorization and PostgreSQL owns SeaORM access. Queries and nested fields perform no business writes. Request-local loaders remain scoped by caller and organization.
 
-The Juniper foundation is implemented; DI service projections are planned. Verification covers mock-backed authentication and renewal behavior and concurrent identity isolation, with compilation/Clippy/format checks. Public login, management operations, and generation remain pending. Juniper is selected for current maintainer activity and explicit typed context; repository popularity is not a correctness or performance guarantee.
+The Juniper foundation and DI service projections are implemented. Verification covers mock-backed authentication and renewal behavior and concurrent identity isolation, with compilation/Clippy/format checks. Public login, management operations, and generation remain pending. Juniper is selected for current maintainer activity and explicit typed context; repository popularity is not a correctness or performance guarantee.
 
 ## Authorization and delivery
 
