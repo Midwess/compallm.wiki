@@ -12,11 +12,11 @@ The Rust build profile selects frontend serving. Debug builds (`cargo run -p com
 
 `libs/storybook/` owns reusable React components, page compositions, fonts, and compiled styles. It publishes ESM JavaScript, TypeScript declarations, and stylesheet exports. React and React DOM are peer dependencies. The portal links `@compallm/storybook` through the npm file dependency `file:../libs/storybook` and consumes its public package exports. Vite development selects the `compallm-source` condition for source updates; production selects the compiled exports. Build the library with `npm --prefix libs/storybook run build` before production bundling or checking its published declarations. React and React DOM resolve from the portal in Vite to keep one runtime across the local link. The library does not import portal source.
 
-Storybook renders the same implementations with sample data and caller-supplied handlers. Previews run without a backend process, PostgreSQL, or authentication; forms use generated validators and types without making network calls. Library packaging, previews, and offline authentication previews are implemented; Portal transport is unavailable during API cleanup.
+Storybook renders the same implementations with sample data and caller-supplied handlers. Previews run without a backend process, PostgreSQL, or authentication; forms use generated validators and types without making network calls. Library packaging, previews, and offline authentication previews are implemented; Portal authentication uses the generated GraphQL client.
 
-The [application API](https://github.com/Midwess/compallm/wiki/API-reference) defines the Rust-owned GraphQL schema and implemented single generation command. Genql supplies all API types; Rust input definitions supply shared Zod validation in `@compallm/contract`. Components keep local draft state and compose generated fields without retaining API snapshots. Provider/public-auth operations and Portal network integration remain pending.
+The [application API](https://github.com/Midwess/compallm/wiki/API-reference) defines the Rust-owned GraphQL schema and implemented single generation command. Genql supplies all API types; Rust input definitions supply shared Zod validation in `@compallm/contract`. Components keep local draft state and compose generated fields without retaining API snapshots. Authentication network integration is implemented; provider operations remain pending.
 
-The portal renders signup and signin pages with an unavailable-transport controller until GraphQL is integrated. No authentication operation reports simulated success. React Router Data Mode lazy-loads signup, signin, and the protected organization/chat routes. Vite splits those imports into route chunks; shared authentication code is reused. Internal account links navigate without reloading the document. Unknown routes show a not-found page. A shared route boundary handles loading failures, and pending navigation is announced while the current page remains visible. Direct visits still load the application HTML through the Axum frontend fallback. `npm run lint` applies ESLint fixes and Prettier formatting; `npm run lint:check` validates without editing. Shared generated contracts and form behavior are checked independently.
+The portal renders signup and signin pages with a GraphQL controller. No authentication operation reports simulated success. React Router Data Mode lazy-loads signup, signin, and the protected organization/chat routes. Vite splits those imports into route chunks; shared authentication code is reused. Internal account links navigate without reloading the document. Unknown routes show a not-found page. A shared route boundary handles loading failures, and pending navigation is announced while the current page remains visible. Direct visits still load the application HTML through the Axum frontend fallback. `npm run lint` applies ESLint fixes and Prettier formatting; `npm run lint:check` validates without editing. Shared generated contracts and form behavior are checked independently.
 
 ## Application integration
 
@@ -39,10 +39,10 @@ A single Sonner host is mounted outside the router, so notifications survive nav
 
 ## Session and workspace state
 
-The following describes target GraphQL integration; current session restoration reports unavailable transport and protected routes fail closed.
+Session restoration uses Query.session and preserves protected-route access boundaries.
 
 The root authentication controller keeps current-user state in memory and restores
-it through the planned identity query. Guest and organization routes recheck the session;
+it through the authenticated identity query. Guest and organization routes recheck the session;
 401 redirects to signin, while network failures remain recoverable errors.
 Organization names in routes are encoded path segments derived from the verified
 identity. A shared organization controller owns workspace state across child routes.

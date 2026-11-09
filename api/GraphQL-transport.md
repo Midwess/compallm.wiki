@@ -18,7 +18,7 @@ Restore the seven previously mounted authentication capabilities:
 | Mutation.sessionRefresh | Explicit refresh Bearer only | Both credentials and lifetimes; no cookie changes |
 | Mutation.sessionRevoke | Current user access | Boolean acknowledgement; cookie-mode clears cookies after success |
 
-Provider endpoints previously had documentation declarations but no mounted handlers. Their Rust GraphQL contracts remain available for generation; provider runtime operations, organization switching and OAuth remain separate work. This restoration is planned until its implementation is verified.
+Provider endpoints previously had documentation declarations but no mounted handlers. Their Rust GraphQL contracts remain available for generation; provider runtime operations, organization switching and OAuth remain separate work. The restoration is implemented; backend verification uses mock-backed HTTP requests rather than a running database.
 
 ## Credential selection and context
 

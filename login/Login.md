@@ -4,7 +4,7 @@
 
 ## Contract and implementation
 
-Core implements email challenges, signup/signin, scoped sessions, read-only renewal, organization switching, revocation, compressed CWT issuance, and permission-snapshot validation. The agreed GraphQL restoration exposes email-code requests/confirmation, session identity, explicit Bearer refresh and signout through one endpoint. Portal uses typed Genql selections. Implementation and verification are pending; Core behavior is preserved. OAuth is planned separately.
+Core implements email challenges, signup/signin, scoped sessions, read-only renewal, organization switching, revocation, compressed CWT issuance, and permission-snapshot validation. The agreed GraphQL restoration exposes email-code requests/confirmation, session identity, explicit Bearer refresh and signout through one endpoint. Portal uses typed Genql selections. The operations and Portal controllers are implemented; Core behavior is preserved. OAuth is planned separately.
 
 ## Authentication and scope
 
@@ -18,11 +18,11 @@ An encrypted OTP challenge can confirm a code but cannot authorize protected use
 
 Access credentials expire after the configured short lifetime; refresh credentials remain usable for 30 days from issuance. Successful read-only renewal issues another refresh credential without updating session activity or incrementing authorization versions. Revoked or foreign sessions cannot renew. Organization switching validates target membership and conditionally saves the changed scope before returning credentials.
 
-The target browser adapter uses secure HttpOnly access/refresh cookies. Token delivery is an explicit transport choice returning credentials without changing cookies. Cookie mode returns timing metadata without secrets. Origin protections, Bearer precedence, credential size limits, and unavailable-state handling follow [browser sessions](https://github.com/Midwess/compallm/wiki/Login-session).
+The browser adapter uses secure HttpOnly access/refresh cookies. Token delivery is an explicit transport choice returning credentials without changing cookies. Cookie mode returns timing metadata without secrets. Origin protections, Bearer precedence, credential size limits, and unavailable-state handling follow [browser sessions](https://github.com/Midwess/compallm/wiki/Login-session).
 
-Protected requests check the primary session version once before business effects. Matching snapshots are reused; stale cookie authority renews with valid matching refresh authority, while stale Bearer access requires explicit refresh. The session request integration is implemented; restoration of public authentication mutations remains planned. See [authorization sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions).
+Protected requests check the primary session version once before business effects. Matching snapshots are reused; stale cookie authority renews with valid matching refresh authority, while stale Bearer access requires explicit refresh. The session request integration is implemented; public authentication mutations now use the same request boundary. See [authorization sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions).
 
-Signout revokes only the selected session through Core. Replacement cookie delivery must clear credentials only after the operation succeeds. Portal changes identity only after confirmed server success; transient failures remain retryable.
+Signout revokes only the selected session through Core. Cookie delivery clears credentials only after the operation succeeds. Portal changes identity only after confirmed server success; transient failures remain retryable.
 
 ## Responsibilities and open contracts
 

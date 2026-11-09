@@ -22,7 +22,7 @@ Before emitting validation artifacts, compare metadata definitions that exist in
 
 There is no contract/preview export or retained API snapshot. Use Genql input types and selected output projections, including string session/user/organization IDs. Remove unused REST response wrappers rather than recreating them. Provider draft enum labels may use lower-case values derived from generated enum types; convert to the schema's uppercase values at the submission boundary. Local helpers pick fields from generated schemas and retain only UI-specific draft handling.
 
-The preview export, provider/display snapshots, and obsolete auth request aliases are removed. Forms use the generated EmailInput/EmailCodeInput and provider input validators directly. Generation and consumer checks cover the registered schema contracts; no form-only metadata is accepted. Provider and public authentication operations remain unavailable. Before exposing updates, distinguish omitted values from explicit null in Juniper coercion; browser rejection alone cannot enforce the runtime contract.
+The preview export, provider/display snapshots, and obsolete auth request aliases are removed. Forms use the generated EmailInput/EmailCodeInput and provider input validators directly. Generation and consumer checks cover the registered schema contracts; no form-only metadata is accepted. Provider operations remain unavailable; public email authentication uses these generated inputs. Before exposing updates, distinguish omitted values from explicit null in Juniper coercion; browser rejection alone cannot enforce the runtime contract.
 
 ## Runtime boundaries
 

@@ -4,27 +4,27 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Login](https://github.com/Midwess/compallm/wiki/Login) → Email login
 
-Queued SMTP delivery and Core signup/signin confirmation are implemented. Application transport is unavailable during API cleanup; cookie/Bearer delivery and protected execution require replacement integration. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) defines the shared authentication decisions.
+Queued SMTP delivery and Core signup/signin confirmation are implemented. GraphQL email-code request/confirmation and cookie/Bearer delivery are implemented through the shared authentication boundary. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) defines the shared authentication decisions.
 
 ## Flow
 
-Credential delivery below is the target adapter contract; no application email-login operation is currently exposed. Core identity and SMTP behavior remain implemented.
+Credential delivery follows the [GraphQL operations](https://github.com/Midwess/compallm/wiki/GraphQL-transport). Core identity and SMTP behavior remain implemented.
 
 1. The user enters a valid email address from any domain. There is no organization email-domain allowlist and no password.
-2. Before queueing mail, signup checks for an existing normalized email and signin checks for an existing active user. Signup rejects an existing account with 409 and a signin link. Signin rejects an unknown email with 404 and a signup link, or a disabled user with 403. Rejected requests issue no challenge, send no email, and leave cookies unchanged. Successful admission sets the encrypted OTP cookie or returns the token according to delivery selection, with lifetime metadata in either mode. Cookie delivery clears the refresh cookie. Queue acceptance does not guarantee delivery; the challenge cannot authorize normal API requests.
+2. Before queueing mail, signup checks for an existing normalized email and signin checks for an existing active user. Signup rejects an existing account with EMAIL_REGISTERED (status 409) and a signin link. Signin rejects an unknown email with USER_NOT_FOUND (status 404) and a signup link, or a disabled user with FORBIDDEN (status 403). Rejected requests issue no challenge, send no email, and leave cookies unchanged. Successful admission sets the encrypted OTP cookie or returns the token according to delivery selection, with lifetime metadata in either mode. Cookie delivery clears the refresh cookie. Queue acceptance does not guarantee delivery; the challenge cannot authorize normal API requests.
 3. The browser automatically sends the OTP access cookie; a token-mode client sends `Authorization: Bearer <challenge>`. The user submits only the received code and delivery selection in JSON. The server verifies them before establishing a session. Signup derives the display name from the email; the user can edit it later.
 4. Core signup confirmation creates the user; signin confirmation requires an existing active user. Replacement transport must verify the encrypted OTP challenge and pass the code to Core. Cookie/token delivery remains a transport concern, with trusted Origin required for cookie writes.
 5. Cookie confirmation requires the browser Origin and sets both HttpOnly cookies, returning lifetime metadata. Token mode returns both credentials with `accessLifetime` and `refreshLifetime` in JSON without setting cookies. See [credential delivery](https://github.com/Midwess/compallm/wiki/Login-session#credential-delivery) for security settings and compatibility.
 
-The stateless challenge allows reuse until its 10-minute expiry. Single-use enforcement remains unresolved. See the [mailing ADR](https://github.com/Midwess/compallm/wiki/Mailing) for queue limits. Duplicate recipients are throttled while pending and for the configured cooldown after SMTP acceptance (30 seconds by default); the API returns 429 without issuing a replacement challenge.
+The stateless challenge allows reuse until its 10-minute expiry. Single-use enforcement remains unresolved. See the [mailing ADR](https://github.com/Midwess/compallm/wiki/Mailing) for queue limits. Duplicate recipients are throttled while pending and for the configured cooldown after SMTP acceptance (30 seconds by default); the GraphQL error carries THROTTLED with status 429 without issuing a replacement challenge.
 
 Signup confirmation repeats the uniqueness check, backed by the database constraint, so a competing registration cannot create a duplicate account. The preflight lookup finishes before mail admission; no transaction is held during email delivery.
 
 ## Input normalization and validation
 
-Replacement signup/signin inputs must use Validify before calling Core. Email addresses are trimmed, ASCII-lowercased, and validated using `compallm_utils::email::validate_email`; replacement generation must export the same parser policy for browser consumers. Registration prepares the User through the same domain rules; repositories persist that canonical email unchanged. Confirmation trims surrounding code whitespace and requires exactly six ASCII digits. The replacement adapter must verify and decrypt the OTP credential from cookie or Bearer; it is not accepted in JSON or normalized. Missing, expired, or wrong-type credentials return 401 before the handler. A valid OTP access cookie requires no refresh cookie and is never automatically renewed. Delivery remains an enum.
+Signup/signin inputs use Validify before calling Core. Email addresses are trimmed, ASCII-lowercased, and validated using `compallm_utils::email::validate_email`; generation exports the same parser policy for browser consumers. Registration prepares the User through the same domain rules; repositories persist that canonical email unchanged. Confirmation trims surrounding code whitespace and requires exactly six ASCII digits. The shared authentication boundary verifies and decrypts the OTP credential from cookie or Bearer; it is not accepted in JSON or normalized. Missing, expired, or wrong-type credentials return 401 before the handler. A valid OTP access cookie requires no refresh cookie and is never automatically renewed. Delivery remains an enum.
 
-With a valid OTP credential, malformed JSON, unknown body fields (including the legacy `token` field), or invalid field formats return 400 before persistence is called. Invalid email-code request fields return 400 before mailing. A well-formed but incorrect code, expired challenge, or invalid signature still returns 401 through Core authentication. Validation errors do not echo emails, codes, or token values. Request adapters and replacement generation must preserve these rules.
+With a valid OTP credential, malformed JSON, unknown body fields (including the legacy `token` field), or invalid field formats fail before persistence is called. Invalid email-code request fields fail before mailing. A well-formed but incorrect code, expired challenge, or invalid signature still fails through Core authentication, mapped to a safe GraphQL error and status 401. Validation errors do not echo emails, codes, or token values. Request adapters and replacement generation must preserve these rules.
 
 Signup, signin, resend, and confirmation-route restoration consume the shared
 [Rust-derived contracts](https://github.com/Midwess/compallm/wiki/Portal-validation).
@@ -32,8 +32,7 @@ The email adapter preserves the current Rust parser and normalization;
 it does not replace email syntax with a browser-specific rule. OTP entry uses
 exported length and character constraints, and controllers validate the complete
 request before submission. Storybook controllers reuse these contracts offline.
-Detailed field-error codes and messages remain deferred; the API error envelope
-and existing inline feedback are unchanged.
+Detailed field-error generation remains deferred; GraphQL errors carry safe operation codes and status for existing inline feedback.
 
 ## SMTP configuration
 

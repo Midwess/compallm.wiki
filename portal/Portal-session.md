@@ -6,7 +6,7 @@
 
 The root `AuthControllerContext` owns in-memory identity and authentication-form state. Reusable components receive controller interfaces and never own network transport or persistent credentials. Organization controllers receive verified identity through explicit dependencies. The AuthUser type selects id, userId, organizationId, and organizationName from the generated GraphQL Session type; all identities are strings.
 
-The agreed restoration uses Query.session and the six authentication mutations in the [transport contract](https://github.com/Midwess/compallm/wiki/GraphQL-transport). Controllers author Genql object selections checked with generated QueryGenqlSelection/MutationGenqlSelection. One consumer-owned client sends same-origin credentials and supports per-request abort signals. It handles HTTP failures and GraphQL execution errors/partial results through safe error codes/status; it never retries writes automatically. Implementation is pending verification.
+The agreed restoration uses Query.session and the six authentication mutations in the [transport contract](https://github.com/Midwess/compallm/wiki/GraphQL-transport). Controllers author Genql object selections checked with generated QueryGenqlSelection/MutationGenqlSelection. One consumer-owned client sends same-origin credentials and supports per-request abort signals. It handles HTTP failures and GraphQL execution errors/partial results through safe error codes/status; it never retries writes automatically. The integration is implemented and tested with mocked transport; no backend startup or migrations are required.
 
 ## Authentication integration
 

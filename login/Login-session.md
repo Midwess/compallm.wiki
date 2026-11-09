@@ -5,7 +5,7 @@
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Login](https://github.com/Midwess/compallm/wiki/Login) → Browser sessions
 
 A session records one successful signup or signin. Core authentication persists sessions, renews CWTs without database writes, and changes organization through a separate operation. Signup confirmation groups account, organization and first-session writes atomically;
-invalid or oversized snapshot/token construction rolls them back. Core signout is implemented; OAuth remains planned. The initial GraphQL session endpoint implements protected access checks and automatic cookie renewal. Public login, signout, switching, and explicit refresh operations remain pending. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) explains the decisions behind this flow.
+invalid or oversized snapshot/token construction rolls them back. Core signout is implemented; OAuth remains planned. The initial GraphQL session endpoint implements protected access checks and automatic cookie renewal. Public email login, signout and explicit Bearer refresh are restored; switching remains pending. The [login ADR](https://github.com/Midwess/compallm/wiki/Login) explains the decisions behind this flow.
 
 ## Accepted authorization integration
 
@@ -47,9 +47,9 @@ Previously issued refresh CWTs in the current compressed format remain usable un
 
 ## Protected request contract
 
-The initial `POST /api/graphql` session query implements protected request integration. Public login and explicit refresh operations remain pending. Public email-code requests, encrypted OTP confirmation, user access, and explicit refresh require distinct credential kinds. Only verified access can authorize protected operations. Bearer credentials take precedence and never fall back to cookies. Cookie renewal requires matching refresh authority and trusted Origin. The request checks primary session freshness before protected business effects, reuses matching signed snapshots, and rebuilds stale authority only with valid renewal credentials.
+The initial `POST /api/graphql` session query implements protected request integration. Public email login and explicit Bearer refresh use their own operation credential policies. Public email-code requests, encrypted OTP confirmation, user access, and explicit refresh require distinct credential kinds. Only verified access can authorize protected operations. Bearer credentials take precedence and never fall back to cookies. Cookie renewal requires matching refresh authority and trusted Origin. The request checks primary session freshness before protected business effects, reuses matching signed snapshots, and rebuilds stale authority only with valid renewal credentials.
 
-The transport preserves revocation, tenant isolation, no-store responses, safe errors, stale Bearer rejection, and automatic cookie renewal before execution. It exposes only the authenticated session query; no mutation can be replayed. Core authentication/session methods remain implemented. See [GraphQL transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport).
+The transport preserves revocation, tenant isolation, no-store responses, safe errors, stale Bearer rejection, and automatic cookie renewal before execution. Authentication mutations share this endpoint and permit only one root action per operation; no business write is automatically replayed. Core authentication/session methods remain implemented. See [GraphQL transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport).
 
 ## Organization switching
 
@@ -79,12 +79,12 @@ Authentication token variants use the versioned compression described in the sna
 
 ## Credential delivery
 
-Login delivery below is the target contract for pending authentication mutations. Cookie settings and renewal are already wired to the initial GraphQL session endpoint.
+Login delivery below is implemented by the authentication mutations. Cookie settings and renewal are already wired to the initial GraphQL session endpoint.
 
-Signup/signin code requests and confirmation each accept optional `delivery` in JSON, defaulting to `cookie`. Confirmation requires the OTP access cookie or Bearer challenge. Code requests deliver the OTP access token only after email admission succeeds. Confirmation delivers user credentials only after Core authentication succeeds and the session commits. The mode is never stored in Session or CWT claims.
+Signup/signin code requests and confirmation each accept optional `delivery` in JSON, defaulting to `COOKIE`. Confirmation requires the OTP access cookie or Bearer challenge. Code requests deliver the OTP access token only after email admission succeeds. Confirmation delivers user credentials only after Core authentication succeeds and the session commits. The mode is never stored in Session or CWT claims.
 
-- `cookie`: return lifetime metadata with no token values. A code request sets a ten-minute OTP access cookie and clears the refresh cookie; confirmation replaces it with a user access cookie and sets the refresh cookie. Starting a new cookie login replaces any current browser credentials but does not revoke the previous database session.
-- `token`: code requests return `{ "token": "…" }`; confirmation returns `{ "accessToken": "…", "refreshToken": "…" }`. Neither sets cookies. This does not clear an existing browser session.
+- `COOKIE`: return lifetime metadata with no token values. A code request sets a ten-minute OTP access cookie and clears the refresh cookie; confirmation replaces it with a user access cookie and sets the refresh cookie. Starting a new cookie login replaces any current browser credentials but does not revoke the previous database session.
+- `TOKEN`: code requests return `{ "token": "…" }`; confirmation returns `{ "accessToken": "…", "refreshToken": "…" }`. Neither sets cookies. This does not clear an existing browser session.
 
 Both require JSON input. Cookie delivery at either step requires an allowed Origin; token mode does not rely on browser cookies. Protected API middleware reads these cookies and renews them automatically when needed.
 
@@ -113,13 +113,15 @@ See [Email](https://github.com/Midwess/compallm/wiki/Login-email), [GitHub](http
 Every explicit token-issuing response includes timing metadata for either
 delivery mode. OTP requests return `lifetime`; confirmation returns
 `accessLifetime` and `refreshLifetime`. Each contains `issuedAt` and `expiresAt`
-(Unix seconds) and `expiresInSeconds` (remaining whole seconds when the response
+(Unix seconds encoded as exact decimal strings) and `expiresInSeconds` (remaining whole seconds when the response
 is prepared), plus `throttleSeconds` (minimum client wait before requesting
 another token). OTP responses set `throttleSeconds` to 30; access and refresh
 token metadata defaults to 0. Expiry is unchanged by this throttle. Values come from the issued token's validity, not a second client
 constant. Cookie delivery omits credentials only, retaining the metadata.
 Automatic cookie renewal on an unrelated protected endpoint preserves that
 endpoint's response contract; its browser cookies retain their expiry settings.
+
+GraphQL encodes every lifetime field as a decimal string to preserve Rust u64 precision.
 
 The portal uses `lifetime.throttleSeconds` for its resend countdown, independently
 of OTP expiry.
@@ -129,5 +131,4 @@ throttle time remains; the SMTP recipient throttle is an independent server rule
 Pending SMTP delivery or configured server cooldowns can still reject a resend;
 metadata does not guarantee admission. A new
 successful challenge replaces the deadline. Failed sends preserve it. Leaving
-authentication or completing verification disposes the timer. Credentials and
-OTP validity state remain in memory and never enter the URL.
+authentication or completing verification disposes the timer. Credentials and OTP codes remain in memory and never enter the URL; confirmation routes may retain non-secret email and timing hints.
