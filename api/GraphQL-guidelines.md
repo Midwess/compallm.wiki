@@ -54,7 +54,7 @@ type Mutation {
 }
 ```
 
-The following GraphQL examples describe operation semantics. Frontend controllers express selections through Genql typed objects; generated code handles query serialization and arguments. Select only needed fields and compose related data in one request:
+The following GraphQL examples describe operation semantics. Frontend controllers express selections through Genql typed objects checked with `satisfies QueryGenqlSelection` or the corresponding mutation type; generated code handles query serialization and arguments. Generic client inference alone does not reject every extra property. Select only needed fields and compose related data in one request:
 
 ```graphql
 query FindMembers($search: String!, $after: String) {

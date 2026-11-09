@@ -27,16 +27,19 @@ See [shared validation](https://github.com/Midwess/compallm/wiki/Portal-validati
 Genql generates TypeScript schema models, selection/argument types, result inference, query builders and client runtime from the Rust-exported SDL. Controllers select the needed fields using typed objects; they do not maintain operation strings or call generated per-operation SDK functions. Schema changes require regeneration; changing a valid field selection does not. TypeScript checks the selection and its inferred result against the generated schema. Preserve string IDs and descriptions in generated JSDoc.
 
 ```typescript
-import { createClient } from '@compallm/contract/graphql'
+import { createClient, type QueryGenqlSelection } from '@compallm/contract/graphql'
 const client = createClient({ url: '/api/graphql' })
-const result = await client.query({
+const selection = {
   session: { id: true, userId: true, organizationId: true, organizationName: true },
-})
+} satisfies QueryGenqlSelection
+const result = await client.query(selection)
 ```
+
+Require `satisfies QueryGenqlSelection` (or the corresponding mutation selection type) on controller selections. Genql's generic client methods alone can accept extra properties through TypeScript structural typing; explicit satisfies checks reject unknown nested fields without widening the inferred result. Do not use type assertions to suppress selection errors.
 
 The example shows consumer usage, not completed Portal authentication integration. Controllers own loading state, cancellation, errors and business flow; Zod still validates application input constraints beyond GraphQL typing. Query builders do not authorize access or validate responses at runtime. Keep network configuration in the consumer and credentials outside generated code and browser storage. The endpoint accepts single JSON POSTs; do not enable Genql transport batching or subscriptions without their contracts.
 
-The single Cargo command runs Genql locally against SDL without endpoint introspection or server startup, then builds the shared package. Remove obsolete GraphQL Code Generator plugins, typed-document artifacts, and the sample operations file. Generated relative imports must work in the shared package's ESM output. Verify generation from missing files, deterministic repeat output, valid/invalid field selection diagnostics, and existing consumer builds. The Genql migration and endpoint-file move are planned; broader Portal network integration and a playground remain separate work.
+The single Cargo command runs Genql locally against SDL without endpoint introspection or server startup, then builds the shared package. Remove obsolete GraphQL Code Generator plugins, typed-document artifacts, and the sample operations file. Generated relative imports must work in the shared package's ESM output. Verify generation from missing files, deterministic repeat output, valid/invalid field selection diagnostics, and existing consumer builds. Genql generation and the endpoint-file move are implemented. Missing artifacts regenerate byte-identically, ESM package imports execute, and explicit satisfies checks reject invalid selections. Broader Portal network integration and a playground remain separate work.
 
 ## HTTP composition
 
