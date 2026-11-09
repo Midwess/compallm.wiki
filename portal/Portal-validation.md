@@ -4,7 +4,7 @@
 
 Rust owns normalization and domain validation through Validify and the stateless helpers in `compallm-utils`. Core composes domain invariants; PostgreSQL owns state-dependent persistence and concurrency checks.
 
-Initial email request and confirmation DTOs are implemented. GraphQL input DTOs live under `api/src/graphql` and derive `InputObject` plus Validify. Resolvers explicitly call `validify()` on mutable inputs before Core execution, normalizing before validation. Share an input type when operations accept identical fields; create distinct inputs when the allowed fields or semantics differ. Core independently retains domain invariants for internal callers. Do not duplicate application rules in async-graphql's validator attributes.
+Initial email request and confirmation DTOs are implemented. GraphQL input DTOs live under `api/src/graphql` and derive `GraphQLInputObject` plus Validify. Resolvers explicitly call `validify()` on mutable inputs before Core execution, normalizing before validation. Share an input type when operations accept identical fields; create distinct inputs when the allowed fields or semantics differ. Core independently retains domain invariants for internal callers. Do not duplicate application rules in GraphQL-specific validator attributes.
 
 Input derives alone do not export validation attributes or invoke Validify. The metadata mechanism that produces matching TypeScript runtime rules remains an explicit generation requirement; this type foundation does not restore the retired derive or implement a replacement exporter. Update inputs requiring omitted/null/value distinctions must preserve those states through normalization and conversion before exposure.
 
