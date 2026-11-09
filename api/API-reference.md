@@ -22,6 +22,16 @@ The planned `cargo run -p compallm-api -- generate` command exports the schema a
 
 Generation runs without starting the server, contacting the database, executing migrations, or publishing documentation. The command and frontend generation configuration are not implemented in the cleanup stage; startup and builds do not invoke a missing generator. Runtime Zod schemas and UI types still used by offline forms remain interim snapshots until the replacement exporter is implemented. The network-client export is removed. No new independent frontend validation rules are introduced.
 
+## Resolver dependencies
+
+DI constructs Core services once and passes a typed `Services` container into the GraphQL transport. Register that container with `Schema::build(...).data(services)`. The initial container holds the existing AuthService reference; add concrete services when their operations require them. Resolver code reads `ctx.data::<Services>()?` rather than calling global DI or constructing services. The API library does not depend on the binary's DI container.
+
+Verified caller claims belong only to request data: middleware inserts `VerifiedAccess` into Axum extensions, the HTTP handler extracts it, and `schema.execute(request.data(access))` makes it available through `ctx.data::<VerifiedAccess>()`. Never register caller identity in shared schema data or root-object state. Schema data shares dependencies, not caller authority; concurrent requests retain independent identities.
+
+Keep operation implementations in their domain modules. The auth query module owns `session`; the schema module composes domain query objects with `MergedObject` into one flat Query root. Add a Mutation root only when an implemented mutation exists. Resolvers normalize inputs with Validify when applicable, call Core with verified access, and convert outputs/errors. Core owns business invariants and resource authorization; PostgreSQL owns SeaORM access. Queries and nested fields perform no business writes. Scope and invalidate request-local loaders before adding them to relationship reads.
+
+The service-injection and domain-query wiring is planned. Verify it with workspace compilation/lint and mock-backed authentication requests, including concurrent sessions through one shared schema. Public login, management operations, and generation remain pending.
+
 ## Authorization and delivery
 
 Shared Axum route middleware supplies verified user access claims and organization scope through request extensions; the GraphQL adapter copies them into schema context. The shared middleware is implemented and contains no GraphQL dependency. Public email-code requests, OTP confirmations, access requests, and explicit refresh have distinct credential requirements. Core services remain authoritative on direct and nested entry points; schema guards cannot replace them.

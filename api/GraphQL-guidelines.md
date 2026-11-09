@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [API reference](https://github.com/Midwess/compallm/wiki/API-reference) → GraphQL guidelines
 
-These conventions govern Compallm GraphQL design. The backend uses async-graphql; GraphQL Code Generator will produce frontend artifacts through one Cargo command. Runtime and replacement generation remain planned after endpoint cleanup. Examples illustrate contract shapes, not implemented endpoints or newly accepted discovery permissions.
+These conventions govern Compallm GraphQL design. The backend uses async-graphql; GraphQL Code Generator will produce frontend artifacts through one Cargo command. The authenticated session endpoint is implemented; broader operations and replacement generation remain planned. Examples illustrate contract shapes, not implemented endpoints or newly accepted discovery permissions.
 
 ## Schema conventions
 
@@ -81,6 +81,8 @@ mutation RenameRole($id: ID!, $input: RoleUpdateInput!) {
 Variables `{"id":"42:7","input":{"name":"Model operator"}}` preserve the description. The composite ID is illustrative. Reading the result requires permission even after an authorized write.
 
 ## Authorization and Rust integration
+
+- Organize query and mutation implementations by domain and compose flat roots with `MergedObject` as needed. Inject shared Core services into schema data, and verified caller identity into request data. Resolvers use `Context::data`; they do not call global DI or construct services. Follow the [resolver dependency contract](https://github.com/Midwess/compallm/wiki/API-reference#resolver-dependencies).
 
 - Authenticate before protected execution and reuse trusted actor context. Preserve the primary freshness lookup and renewal rules in [versioned sessions](https://github.com/Midwess/compallm/wiki/Authorization-sessions).
 - Core enforces Cedar actions and actual resource scope for every protected root, relationship, field, and internal entry point. Check both assignment endpoints. Preserve [public profile and account boundaries](https://github.com/Midwess/compallm/wiki/Authorization-core-schema); client capabilities describe server decisions, never grant authority.
