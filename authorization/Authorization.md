@@ -23,8 +23,9 @@ use infallible SystemPolicy fragments on existing entities, assembled once. Runt
 Core owns typed actions, organization/resource scope, Cedar evaluation, and trusted
 actor context. Domain services authorize before acting, including internal and
 background entry points. PostgreSQL owns memberships, custom roles, groups, grants,
-sessions, scoped queries, and concurrency guards. Axum authenticates credentials
-and transports replacements. Portal consumes server capabilities; it cannot grant
+sessions, scoped queries, and concurrency guards. Shared Axum route middleware authenticates credentials, checks freshness,
+transports replacements, and supplies verified identity through request extensions.
+GraphQL translates that identity into schema context; Core and resolvers retain action/resource checks. Portal consumes server capabilities; it cannot grant
 access. Provider entities remain business input, with actor context separate.
 
 The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)

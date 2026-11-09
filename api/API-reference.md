@@ -24,7 +24,7 @@ Generation runs without starting the server, contacting the database, executing 
 
 ## Authorization and delivery
 
-The initial GraphQL request context carries verified user access claims and organization scope. Public email-code requests, OTP confirmations, access requests, and explicit refresh have distinct credential requirements. Core services remain authoritative on direct and nested entry points; schema guards cannot replace them.
+Shared Axum route middleware supplies verified user access claims and organization scope through request extensions; the GraphQL adapter copies them into schema context. The shared-middleware refactor is planned. Public email-code requests, OTP confirmations, access requests, and explicit refresh have distinct credential requirements. Core services remain authoritative on direct and nested entry points; schema guards cannot replace them.
 
 Preserve the signed permission snapshot, authoritative session-version lookup, automatic cookie renewal, explicit Bearer refresh, Origin protection, and secret-free cookie-mode responses. Keep writes and affected-session invalidation atomic. Resolve combined authority-changing mutations, safe retry behavior, error mapping, scalar coercion, input normalization/export, pagination adapters, and execution budgets before exposing operations.
 

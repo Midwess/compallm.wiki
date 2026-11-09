@@ -18,7 +18,7 @@ The query returns verified access-session claims with string IDs and no credenti
 
 ## Request context and freshness
 
-One shared schema and reusable Core AuthService serve requests. Run authentication and schema execution inside the existing scoped DbContext without opening a transaction. Only transport-verified access claims can construct the private request context. Nested/aliased session fields reuse that context; matching access performs one primary scoped session-version lookup per request.
+One shared schema and reusable Core AuthService serve requests. Attach shared Axum session-authentication middleware to the protected POST route using `from_fn_with_state`. GraphQL uses standard Authorization, Cookie, and Origin headers. Middleware owns credential verification, freshness, renewal, response cookies, and no-store policy; it wraps the downstream handler in the existing scoped DbContext without opening a transaction. It inserts a verified-access extension whose value can only be constructed by the authentication boundary. The GraphQL handler extracts that extension and copies it into GraphQL request data; it does not invoke authentication. Other protected HTTP handlers can use the same middleware. Public authentication operations need their own credential policy before joining this endpoint. Nested/aliased session fields reuse that context; matching access performs one primary scoped session-version lookup per request.
 
 An explicit Authorization header selects Bearer mode, even when malformed. Require one valid user access CWT. Missing, revoked, foreign, invalid, refresh/OTP, or ahead-of-storage access fails before execution. Stale or expired Bearer access returns 401 with `WWW-Authenticate: Bearer error="invalid_token"`; it cannot renew or fall back to cookies. Explicit Bearer refresh remains a separate future operation.
 
@@ -32,8 +32,10 @@ Production names are `__Host-access` and `__Host-refresh`, with Secure, HttpOnly
 
 Return GraphQL response JSON with `Cache-Control: no-store`. Authentication is an HTTP 401 before execution; untrusted Origin is 403; temporary session/authority storage failure is 503. Preserve cookies on transient errors and never fall back to token-only authorization. Use safe machine codes and static messages; submitted credentials and internal diagnostics are not echoed.
 
-Malformed JSON/GraphQL and schema-validation failures return 400, oversized bodies 413, and unsupported content types retain their HTTP rejection status. Resolver errors use GraphQL execution semantics. Credential-size failures remain explicit. No business mutation exists in this initial schema.
+Authentication runs before protected-handler body extraction, so invalid credentials are rejected even when the body is malformed. After successful authentication, malformed JSON/GraphQL and schema-validation failures return 400, oversized bodies 413, and unsupported content types retain their HTTP rejection status. Resolver errors use GraphQL execution semantics. Credential-size failures remain explicit. No business mutation exists in this initial schema.
 
 Initial configurable safeguards are a 65,536-byte JSON body, depth 16, and complexity 256. Configure them through `settings.graphql.max_body_bytes`, `max_depth`, and `max_complexity`; require positive values. These constrain the small initial schema and are not measured throughput/latency budgets. Review list-aware cost, rate limits, deadlines, and subscription renewal before exposing wider operations.
 
 The initial endpoint and session query are implemented. Mock-backed Core/HTTP tests cover fresh/revoked/wrong-kind credentials, one freshness read despite aliases, stale Bearer rejection, scoped cookie renewal, transient failure without cookie loss, and no database writes during renewal. Application startup and migration execution are excluded from verification.
+
+The shared-middleware refactor is planned. Preserve the existing mock-backed HTTP authentication and renewal checks; verify the same boundary on a non-GraphQL handler and that rejected requests never reach it.
