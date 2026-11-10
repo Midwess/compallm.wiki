@@ -24,6 +24,8 @@ Source `max_tokens` is preserved through `RequestEvent::Configuration`, mapping 
 
 Emit canonical Messages JSON with target model, optional leading system, and role/string-content messages. Finalize max_tokens and stream after messages. Accept one leading system message and one text part per message. Require at least one completed user/assistant message. Reject misplaced system messages and invalid event order.
 
+Anthropic encoding omits TopP sampling events from other request decoders. Its native decoder still rejects sampling fields; no temperature, top_p, or top_k is sent to this target. Omitting a setting uses the provider's default and does not preserve a nondefault sampling effect.
+
 ## Bounds and verification
 
 Share incremental string unescaping, UTF-8 validation, JSON escaping, and message state machines with OpenAI. [State-only codecs](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation#adapter-contracts) put bounded fragments and role-late text in translator-owned scratch. Codecs retain constant-size parser/serializer state and borrow target model configuration; never collect whole messages, conversations, or event lists. Decoder advance consumes at most 4096 source bytes or emits one event. Encoder advance consumes a borrowed text suffix and emits at most 4096 bytes, supporting one-byte output slices. Fragments may split UTF-8 scalars.

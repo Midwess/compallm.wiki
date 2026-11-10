@@ -14,12 +14,16 @@ Public types in `adapter::t2t::openai::request` are `OpenAICompletionRequestDeco
 
 | Format | Accepted body |
 | --- | --- |
-| Chat Completions | Required nonempty string model; nonempty messages array with role/string content; optional stream boolean and stream_options.include_usage. |
-| Responses | Required nonempty string model; string input or nonempty role/string-content message array; optional message type:"message" and stream boolean. |
+| Chat Completions | Required nonempty string model; nonempty messages array with role/string content; optional stream boolean, stream_options.include_usage, and top_p. |
+| Responses | Required nonempty string model; string input or nonempty role/string-content message array; optional message type:"message", stream boolean, and top_p. |
 
 Roles are system, user, and assistant. Responses string input becomes one user message. Each string produces MessageStarted, TextStarted, bounded TextFragment events, TextEnded, and MessageEnded; empty strings still produce their boundaries. JSON object field order is unrestricted within the deferral limit below. Duplicate keys, missing fields, malformed/truncated JSON, invalid UTF-8 or Unicode escapes, invalid surrogate pairs, and trailing non-whitespace are rejected. Finished requires actual validated source EOF.
 
-Unknown fields and shapes fail explicitly. Developer/tool roles, content-part arrays, Responses instructions/references, tools, media, sampling, and stream:null remain unsupported. Output-token limits follow the contract below. [Streaming configuration](https://github.com/Midwess/compallm/wiki/Llm-router-request-streaming) independently maps stream and Chat usage options without implementing SSE responses.
+Unknown fields and shapes fail explicitly. Developer/tool roles, content-part arrays, Responses instructions/references, tools, media, other sampling controls, and stream:null remain unsupported. Output-token limits follow the contract below. [Streaming configuration](https://github.com/Midwess/compallm/wiki/Llm-router-request-streaming) independently maps stream and Chat usage options without implementing SSE responses.
+
+### Sampling
+
+Optional top_p accepts a finite number from zero through one; null normalizes to omission. Native decoders emit RequestEvent::TopP(f64) once outside messages, at the source field position. OpenAI encoders write supplied values during finalization; Anthropic targets omit them. Missing values remain absent, so provider defaults apply. Values use f64 precision and may be written in scientific notation. Number controls are bounded to 256 source bytes. Model support is caller-owned; the codec does not clamp values or substitute another sampling control. Standard OpenAI does not accept top_k.
 
 ## Streaming and bounds
 
