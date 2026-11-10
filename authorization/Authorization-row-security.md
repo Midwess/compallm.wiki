@@ -10,7 +10,7 @@ PostgreSQL Row-Level Security (RLS) will restrict protected reads. Cedar remains
 
 RLS migrations, roles, scoped settings and query integration are planned. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
 
-The initial scope covers the organization-wide `member.list`, `role.list`, `group.list`, `provider.list` and `model.list` actions. Install and enable their RLS policies together with the request-authority bridge. Existing sign-in, snapshot rebuilding and service writes must continue to operate under their own trusted database access; protected query callers must use an RLS-subject role.
+The initial scope covers the organization-wide `member.list`, `role.list`, `group.list`, `provider.list` and `model.list` actions. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
 
 ## Cedar to RLS
 
