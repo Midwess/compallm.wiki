@@ -8,7 +8,7 @@ Protected GraphQL reads may call repositories directly. Omitting a Cedar check o
 
 PostgreSQL Row-Level Security (RLS) will restrict protected reads. Cedar remains authoritative for actions, including Core service operations. For supported organization-wide reads, the backend will bind the Cedar decision and verified organization to the database context. RLS will filter rows before pagination and aggregation. Repositories use SeaORM in the PostgreSQL crate.
 
-The scoped PostgreSQL adapter and RLS migration are under development; HTTP request integration and restricted transactions remain incomplete. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
+The scoped PostgreSQL adapter and RLS migration are under development; HTTP request integration remains incomplete. Restricted transactions use transaction-local authority settings. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
 
 The initial scope covers the organization-wide `member.read`, `role.read`, `group.read`, `provider.read` and `model.read` actions. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
 
@@ -56,7 +56,7 @@ Each request enters its own Core `DbContext` scope once; a context and its clone
 
 Services obtain `DbContext::current()` when starting work instead of retaining a context in constructors. Nested calls and transactions retain the restriction. Explicitly scope background and spawned tasks. The PostgreSQL crate owns connections, settings, queries and cleanup; Core has no PostgreSQL types.
 
-Prepare authority once per request. Concurrent callers await the same loader; a cancelled waiter does not discard the loader's future. Run authentication and freshness reads using trusted internal database access, without recursively requesting the permission being loaded. Resolve permission before borrowing the protected-query connection. Evaluate its action, bind the resulting RLS scope, and return the connection after cleanup. Concurrent fields cannot change each other's action or organization scope.
+Prepare authority once per request. Concurrent callers await the same loader; a cancelled waiter does not discard the loader's future. Run authentication and freshness reads using trusted internal database access, without recursively requesting the permission being loaded. Resolve permission before borrowing the protected-query connection. Bind the resulting read decisions to its RLS scope. Concurrent fields cannot change each other's action or organization scope.
 
 Independent queries run concurrently on pool connections; excess work waits. A physical connection executes commands sequentially, so pending operations do not all execute simultaneously. [SeaORM connection pooling](https://www.sea-ql.org/SeaORM/docs/install-and-config/connection/)
 
