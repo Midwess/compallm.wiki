@@ -17,7 +17,7 @@ Public types in `adapter::t2t::openai::request` are `ChatCompletionsRequestDecod
 
 Roles are system, user, and assistant. Responses string input becomes one user message. Each string produces MessageStarted, TextStarted, bounded TextFragment events, TextEnded, and MessageEnded; empty strings still produce their boundaries. JSON object field order is unrestricted within the deferral limit below. Duplicate keys, missing fields, malformed/truncated JSON, invalid UTF-8 or Unicode escapes, invalid surrogate pairs, and trailing non-whitespace are rejected. Finished requires actual validated source EOF.
 
-Unknown fields and unsupported shapes fail explicitly, never silently disappear. This includes developer/tool roles, content-part arrays, Responses instructions and conversation references, previous responses, tool definitions/calls, media, sampling/token settings, and stream true/null. The vocabulary does not yet preserve their semantics. Supporting these requires focused event/schema decisions, not permissive field dropping.
+Unknown fields and unsupported shapes fail explicitly, never silently disappear. This includes developer/tool roles, content-part arrays, Responses instructions and conversation references, previous responses, tool definitions/calls, media, sampling settings, and stream true/null. Output-token limits follow the shared configuration contract below.
 
 ## Streaming and bounds
 
@@ -29,7 +29,15 @@ Decoded TextFragment events own bounded Bytes payloads because the neutral event
 
 ## Encoding and model selection
 
-Encoder `new(model, fragment_bytes)` returns a configuration result; the model must be nonempty and the fragment bound positive. It borrows the model string for validation before copying at most 1024 bytes into owned configuration storage. Its fragment allowance must cover the decoder's emitted fragments; transport buffer size does not limit codec-event size. The caller supplies the resolved target model, overriding the source logical model deliberately. Decoders validate but do not expose the source model in content events. Each new provider attempt uses a fresh configured encoder.
+Encoder `new(model, configuration, fragment_bytes)` returns a configuration result; the model must be nonempty and the fragment bound positive. All three provider encoders use this signature with `adapter::t2t::Text2TextTranslatorConfiguration`. It borrows the model string for validation before copying at most 1024 bytes into owned configuration storage. Its fragment allowance must cover the decoder's emitted fragments; transport buffer size does not limit codec-event size. The caller supplies the resolved target model, overriding the source logical model deliberately. Decoders validate but do not expose the source model in content events. Each new provider attempt uses a fresh configured encoder.
+
+### Output-token configuration
+
+The selected extension adds `Text2TextTranslatorConfiguration { max_output_tokens: u32 }`, with Default equal to 32768 tokens (32 * 1024). Values must be positive. This is a fallback, not a cap: an explicit source limit replaces the configured fallback without clamping. Model-specific provider limits remain caller responsibilities. Implementation of this extension is planned.
+
+Chat accepts optional `max_completion_tokens`, including deprecated `max_tokens` as an alias; Responses accepts optional `max_output_tokens`; Anthropic requires `max_tokens`. Reject zero, negative, fractional, exponential, null, nonnumeric, overflowing, duplicate, or conflicting alias values. Decode a supplied limit into `RequestEvent::Configuration` carrying the shared configuration. Configuration events occur only outside messages, at the source field's position, and at most once per request. Missing OpenAI limits leave the encoder's configured fallback intact.
+
+Encode the effective value as Chat `max_completion_tokens`, Responses `max_output_tokens`, or Anthropic `max_tokens`. Emit this field during finalization, after the message array, so source fields arriving after messages remain translatable without buffering content or writing duplicate keys. Preserve the numeric budget across providers; reasoning-token accounting and model capability equivalence are not guaranteed.
 
 Emit canonical JSON with the configured model, stream false, and an array of role/string-content messages (`messages` for Chat, `input` with message type for Responses). Preserve message order. Accept one text part per message; reject malformed event ordering, a second text part, oversized fragments, incomplete UTF-8 at TextEnded, or invalid finalization. Request completion requires at least one completed message. Other provider defaults are not normalized; preserving text is not a claim of complete cross-API behavior equivalence.
 

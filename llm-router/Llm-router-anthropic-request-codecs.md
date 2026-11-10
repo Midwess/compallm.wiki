@@ -18,9 +18,9 @@ Reject duplicate keys, missing fields, unknown fields, content-block arrays, mes
 
 ## Encoding and configuration
 
-Decoder `new(fragment_bytes, deferred_text_bytes)` requires positive fragment bound; zero deferral permits only empty content before role. Encoder `new(model, max_tokens, fragment_bytes)` requires nonempty target model, positive `max_tokens`, and positive fragment bound. Model identifiers are limited to 1024 UTF-8 bytes.
+Decoder `new(fragment_bytes, deferred_text_bytes)` requires positive fragment bound; zero deferral permits only empty content before role. Encoder `new(model, configuration, fragment_bytes)` takes `Text2TextTranslatorConfiguration`, matching both OpenAI encoders. Require nonempty target model, positive `configuration.max_output_tokens`, and positive fragment bound. Model identifiers are limited to 1024 UTF-8 bytes.
 
-The neutral vocabulary carries text and roles, not model or generation settings. Decoders validate source model and `max_tokens`; callers deliberately select target model and token budget through encoder configuration. Source `max_tokens` is not preserved automatically, including Anthropic-to-Anthropic translation. Callers needing preservation must supply the same value externally. OpenAI encoders have no token-budget setting, so Anthropic-to-OpenAI translation requires caller acceptance of that policy.
+The selected configuration extension preserves source `max_tokens` through `RequestEvent::Configuration`, mapping it to the target API's output-token field. `Text2TextTranslatorConfiguration.max_output_tokens` defaults to 32768 and supplies a fallback when an OpenAI source omits its limit; explicit source limits replace that fallback. Encode the budget after the messages array so late source fields need no conversation buffering. See [shared output-token configuration](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs#output-token-configuration) for validation, aliases, and event ordering. Implementation of this extension is planned. Source model is still validated and deliberately replaced by the target model.
 
 Emit canonical Messages JSON with configured model, `max_tokens`, `stream:false`, optional leading `system`, and role/string-content `messages`. Accept at most one system message before conversation messages, and one text part per message. Require at least one completed user/assistant message. Reject misplaced system messages and malformed event order.
 
@@ -30,6 +30,6 @@ Share incremental string unescaping, UTF-8 validation, JSON escaping, and messag
 
 NeedEvent must precede encoder accept/finish. Errors are terminal. Fresh attempts require fresh codecs. Transport buffers do not bound codec-owned fragments or reader-internal storage; total request limits remain caller responsibilities.
 
-Run `cargo test -p adapter --test anthropic_requests` for round trips, cross-provider translation, system handling, token-budget override, arbitrary boundaries, Unicode, malformed input, limits, and event-order failures. No HTTP calls, migrations, or startup required.
+Run `cargo test -p adapter --test anthropic_requests` for round trips, cross-provider translation, system handling, token-budget preservation and fallback, arbitrary boundaries, Unicode, malformed input, limits, and event-order failures. No HTTP calls, migrations, or startup required.
 
 Protocol reference: [Anthropic Messages API](https://platform.claude.com/docs/en/api/messages/create). The API supports more than this string-content subset.
