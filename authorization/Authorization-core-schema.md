@@ -20,7 +20,7 @@ Untrusted role source remains separately fallible. Role management services, run
 authorization/publication checks, browser export, and token revalidation remain
 separate work. This increment defines the schema and entity conversions only.
 
-Existing stored role source that refers to removed personal account or session actions is invalid under this schema. Inventory and agree on a reviewed policy migration before enabling enforcement; do not silently rewrite stored source or alter already-published token dictionary migrations.
+Existing stored role source that refers to removed list, detail-read, personal account or session actions is invalid under this schema. Inventory and agree on a reviewed policy migration before enabling enforcement; do not silently rewrite stored source or alter already-published token dictionary migrations.
 
 ## Typed policy vocabulary
 
@@ -34,13 +34,13 @@ owns the names. Creation/listing target existing containers.
 
 | Definition | Actions and target |
 | --- | --- |
-| Role | `role.list`, `role.create` target Organization; `role.metadata.read`, `role.policy.read/update`, `role.metadata.update`, `role.delete`, `role.assign/unassign` target Role |
-| Group | `group.list`, `group.create` target Organization; `group.metadata.read/update`, `group.member.add/remove`, `group.role.assign/unassign`, `group.delete` target Group |
+| Role | `role.read`, `role.create` target Organization; `role.policy.read/update`, `role.metadata.update`, `role.delete`, `role.assign/unassign` target Role |
+| Group | `group.read`, `group.create` target Organization; `group.metadata.update`, `group.member.add/remove`, `group.role.assign/unassign`, `group.delete` target Group |
 | Organization | `organization.settings.read`, `organization.settings.update`, `organization.delete` target Organization |
-| OrganizationMember | `member.list`, `member.invite` target Organization; `member.metadata.read`, `member.remove`, `member.role.assign`, `member.role.unassign` target Member |
-| Provider | `provider.list`, `provider.create`, `provider.connection.test` target Organization; `provider.configuration.read`, `provider.configuration.update`, `provider.delete`, `provider.credential.replace` target Provider |
-| ProviderModel | `provider.model.list`, `provider.model.create` target Provider; `provider.model.configuration.read`, `provider.model.configuration.update`, `provider.model.delete`, `provider.model.pricing.update` target ProviderModel |
-| Model | `model.list`, `model.create` target Organization; `model.metadata.read`, `model.configuration.update`, `model.delete`, `model.use`, `model.route.add`, `model.route.update`, `model.route.remove`, `model.pricing.update` target Model |
+| OrganizationMember | `member.read`, `member.invite` target Organization; `member.remove`, `member.role.assign`, `member.role.unassign` target Member |
+| Provider | `provider.read`, `provider.create`, `provider.connection.test` target Organization; `provider.configuration.update`, `provider.delete`, `provider.credential.replace` target Provider |
+| ProviderModel | `provider.model.read` targets Organization; `provider.model.create` targets Provider; configuration/pricing updates and delete target ProviderModel |
+| Model | `model.read`, `model.create` target Organization; configuration/pricing updates, delete, use and route changes target Model |
 
 Role assignment requires typed `context.role`; route changes require typed
 `context.providerModel`. References identify the other endpoint, not proof of
@@ -57,7 +57,7 @@ administration, and organization settings. An ID lookup supplies no access to
 those private operations. Public profile visibility does not grant enumeration,
 profile updates, account deletion, or authentication changes.
 
-Member listing and member.metadata.read protect membership enumeration and administration details such
+Member read protects membership enumeration and administration details such
 as assignments and state, not the public user profile. No friend-only profile rule
 is introduced. Application endpoint integration and precise public/private output
 contracts remain owning-feature work.

@@ -10,30 +10,30 @@ PostgreSQL Row-Level Security (RLS) will restrict protected reads. Cedar remains
 
 RLS migrations, roles, scoped settings and query integration are planned. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
 
-The initial scope covers the organization-wide `member.list`, `role.list`, `group.list`, `provider.list` and `model.list` actions. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
+The initial scope covers the organization-wide `member.read`, `role.read`, `group.read`, `provider.read` and `model.read` actions. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
 
 ## Cedar to RLS
 
-For an organization-wide `provider.list` operation:
+For an organization-wide `provider.read` operation:
 
 ```text
 Verified credentials and primary session freshness
   → prepare MemberPermission from the current signed snapshot
-  → Cedar evaluates provider.list for the member's organization
+  → Cedar evaluates provider.read for the member's organization
   → PostgreSQL connection receives trusted decision and organization
   → repository queries providers
   → RLS restricts visible provider rows
 ```
 
-Evaluate each required action once per request scope. Preserve explicit forbids; deny missing authority and policy preparation or evaluation failures. Frontend values and unchecked role names cannot grant access.
+Evaluate supported organization-wide read actions lazily once per request scope and bind their decisions to each protected connection. Callers do not select an action for individual reads. Preserve explicit forbids; deny missing authority and policy preparation or evaluation failures. Frontend values and unchecked role names cannot grant access.
 
-Rust could set `app.organization_id = 42` and `app.can_list_providers = true` on the connection. A migration would install a SQL policy that reads these temporary settings. PostgreSQL trusts the backend and cannot detect a deliberately false Cedar decision.
+Rust could set `app.organization_id = 42` and `app.can_read_providers = true` on the connection. A migration would install a SQL policy that reads these temporary settings. PostgreSQL trusts the backend and cannot detect a deliberately false Cedar decision.
 
 The conceptual provider SELECT predicate is:
 
 ```text
 row.organization_id equals verified organization
-AND trusted provider.list decision is true
+AND trusted provider.read decision is true
 ```
 
 PostgreSQL incorporates this condition into the query plan without evaluating Cedar per row. Check the plan for index use and repeated expression costs.
@@ -48,7 +48,7 @@ PostgreSQL incorporates this condition into the query plan without evaluating Ce
 
 Customer Cedar scripts stay in role records and snapshots, not RLS policies. Application roles differ from PostgreSQL connection roles. The [versioned-session contract](https://github.com/Midwess/compallm/wiki/Authorization-sessions) governs freshness after changes.
 
-PostgreSQL sees SELECT commands, while list, detail and nested fields may require different Cedar actions. Each read contract must specify permitted rows and fields without borrowing broader authority from another field.
+One resource read action covers listing and individual reads. PostgreSQL applies the resource’s SELECT policy to both; read contracts still define safe fields and organization scope.
 
 ## Connections and services
 

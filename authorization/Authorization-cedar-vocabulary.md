@@ -55,8 +55,7 @@ Human roles remain memberships of `User`, not entity types such as `AdminUser`.
 
 | Operation | Exact meaning |
 | --- | --- |
-| `list` | Enumerate resource summaries in a defined container. |
-| `read` | Inspect the explicitly named protected data, such as configuration or authentication metadata. |
+| `read` | List and inspect the protected resource data in its authorized scope. |
 | `create` | Create a resource within a destination container. |
 | `update` | Modify an existing resource's permitted configuration. |
 | `delete` | Delete the target resource. |
@@ -76,13 +75,13 @@ Use `read`, not `view` or `get`; `update`, not `edit`, `modify`, or `configure`.
 `use` and `execute` have different targets. `delete`, `remove`, `unassign`, and
 `revoke` describe distinct effects. Avoid a generic `manage`: define its individual
 operations and aggregate presentation separately. Do not infer permission implications:
-`update` does not automatically include `read`, nor `read` include `list`.
+`update` does not automatically include `read`, and no separate list action is defined.
 
 ## Names must state what they protect
 
 Use the narrowest meaningful object plus operation. A reviewer reading an action
 aloud must understand both its effect and protected data without opening code.
-Use provider.configuration.read for connection configuration and separate organization-scoped actions for protected resources. A method doc explains edge cases; it must not rescue an ambiguous name.
+Use provider.read for non-secret connection configuration and organization-scoped resource reads. A method doc explains edge cases; it must not rescue an ambiguous name.
 Separate configuration, pricing, credentials, public profiles, and private accounts.
 
 Personal user/profile, authentication and session actions are outside organization RBAC and use verified identity and ownership checks in their own services. Public user/organization profile reads have no RBAC action. Do not invent user.read,
@@ -112,7 +111,7 @@ and conditions rather than adding arbitrary scope suffixes to action names.
 ## Consistency and publication
 
 The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
-remains proposed. Reconcile legacy plural/scope/manage names and missing list
+remains proposed. Reconcile legacy plural/scope/manage names and resource read
 actions before schema publication; do not silently translate preview or persisted
 source. Identifier changes require reviewed schema/policy migration.
 

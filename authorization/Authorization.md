@@ -31,7 +31,7 @@ access. Provider entities remain business input, with actor context separate.
 The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
 proposes the enterprise action vocabulary across current business areas. It is
 review input for task #55, not an accepted built-in-role grant matrix.
-First-release model.metadata.read and model.use grants cover all models in the active
+First-release model.read and model.use grants cover all models in the active
 organization; individual-model grants are deferred.
 
 Cedar runs inside Rust without a separate server. The frontend builds editable
@@ -44,6 +44,8 @@ define the signed Cedar bundle and its transport bounds. Session restrictions ca
 merging additional Cedar permits must not expand authority. Deny missing grants,
 foreign-organization resources, invalid policies, and unavailable authorization
 state. Management permissions do not expose provider credentials.
+
+One organization-scoped resource read action covers both listing and individual reads. The initial RLS bridge can bind all supported read decisions without a per-query action argument. Field protections and individual-resource grants remain separate constraints.
 
 Core defines MemberPermission as the organization-bound checking object. Typed Rust definitions supply Cedar entity ancestry, attributes, actions and context. Domain SystemPolicy implementations generate schema fragments; the same actions construct checks without repeating identifiers. Lazy request preparation requires verified, fresh authentication. Service enforcement and resource-specific checks remain planned; see the [Core schema](https://github.com/Midwess/compallm/wiki/Authorization-core-schema).
 
