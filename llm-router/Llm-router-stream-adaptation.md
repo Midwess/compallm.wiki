@@ -12,7 +12,7 @@ Decoders receive `&mut &[u8]`, advance it to the unconsumed suffix, and return a
 
 Driver buffers do not bound reader-internal storage or codec-retained fragments, metadata, or deferred fields. [OpenAI request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs) bound fragments and role-late text deferral, rejecting overflow rather than spooling. Whole conversations, event collections, and large tool arguments must not be accumulated in RAM.
 
-The driver and minimal events are foundation work. OpenAI Chat Completions/Responses request codecs support an explicit text-only subset. [Anthropic Messages request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-anthropic-request-codecs) have a selected contract using the same machinery and explicit target token-budget configuration; implementation is planned. Response/SSE codecs, persistent backends, and HTTP fallback remain unimplemented. No general protocol-pair compatibility is promised. [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) retains original bytes independently of translation.
+The driver and minimal events are foundation work. OpenAI Chat Completions/Responses request codecs support an explicit text-only subset. [Anthropic Messages request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-anthropic-request-codecs) use the same bounded machinery and explicit target token-budget configuration. Response/SSE codecs, persistent backends, and HTTP fallback remain unimplemented. No general protocol-pair compatibility is promised. [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) retains original bytes independently of translation.
 
 ## Processing and replay ownership
 
