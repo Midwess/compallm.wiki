@@ -4,7 +4,7 @@
 
 ## Problem and decision
 
-Protected GraphQL reads may call repositories directly. If a caller omits a Cedar check or an organization filter, it can expose data. Filtering rows after fetching them also complicates pagination, counts and exports.
+Protected GraphQL reads may call repositories directly. Omitting a Cedar check or organization filter can expose data. Filtering fetched rows also complicates pagination, counts and exports.
 
 PostgreSQL Row-Level Security (RLS) will restrict protected reads. Cedar remains authoritative for actions, including Core service operations. For supported organization-wide reads, the backend will bind the Cedar decision and verified organization to the database context. RLS will filter rows before pagination and aggregation. Repositories use SeaORM in the PostgreSQL crate.
 
@@ -23,9 +23,9 @@ Verified credentials and primary session freshness
   → RLS restricts visible provider rows
 ```
 
-Evaluate each required action once per relevant request scope. Preserve explicit forbids, and deny access if authority is missing or policy preparation or evaluation fails. Do not use frontend values or unchecked role names as grants.
+Evaluate each required action once per request scope. Preserve explicit forbids; deny missing authority and policy preparation or evaluation failures. Frontend values and unchecked role names cannot grant access.
 
-For example, Rust could set `app.organization_id = 42` and `app.can_list_providers = true` on the connection. A migration would install a SQL policy that reads them. The settings are temporary; PostgreSQL trusts the backend and cannot detect a deliberately false Cedar decision.
+Rust could set `app.organization_id = 42` and `app.can_list_providers = true` on the connection. A migration would install a SQL policy that reads these temporary settings. PostgreSQL trusts the backend and cannot detect a deliberately false Cedar decision.
 
 The conceptual provider SELECT predicate is:
 
@@ -54,7 +54,7 @@ The PostgreSQL crate owns connections, settings, queries and failure cleanup. Co
 
 Prepare authority once per request. Borrow a pooled connection for a protected query or small compatible batch, then return it. Do not reserve one per user or entire HTTP/GraphQL request.
 
-Independent queries run concurrently on available pool connections; excess operations wait. A physical connection executes commands sequentially, so thousands of pending operations do not imply thousands executing at once. [SeaORM connection pooling](https://www.sea-ql.org/SeaORM/docs/install-and-config/connection/)
+Independent queries run concurrently on pool connections; excess operations wait. Each physical connection executes commands sequentially, so thousands of pending operations do not imply thousands executing at once. [SeaORM connection pooling](https://www.sea-ql.org/SeaORM/docs/install-and-config/connection/)
 
 The intended lifecycle is:
 
@@ -65,7 +65,7 @@ borrow pooled connection → bind verified authority → execute query/batch
 
 [PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) uses transaction-local settings that reset at completion. Options are a short transaction for context setup and the query/batch, or an explicitly acquired connection whose session context is reset before release. Errors and cancellation must never return a connection with another request's authority. The mechanism remains undecided.
 
-Both options preserve pool concurrency. Separate SET and SELECT calls through SeaORM's pooled DatabaseConnection may use different physical connections and cannot establish this scope. Measure setup/reset roundtrips, checkout duration and pool waits. Isolate connections used by nested or concurrent fields; never hold them across unrelated external calls. Transaction-local settings need an explicit decision against our write-grouping transaction convention; do not wrap the entire request in a transaction.
+Both options preserve pool concurrency. Separate SET and SELECT calls through SeaORM's pooled DatabaseConnection may use different connections and cannot establish this scope. Measure setup/reset roundtrips, checkout duration and pool waits. Isolate connections for nested or concurrent fields; never hold them across unrelated external calls. Transaction-local settings need a decision against our write-grouping transaction convention; do not wrap the entire request in a transaction.
 
 Give exposed protected tables explicit policies and document public access. Runtime roles must be subject to RLS: superusers and BYPASSRLS roles bypass it; owners normally bypass it unless FORCE RLS applies. Separate deployment privileges.
 
