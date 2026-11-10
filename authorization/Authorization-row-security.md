@@ -8,9 +8,9 @@ Protected GraphQL reads may call repositories directly. Omitting a Cedar check o
 
 PostgreSQL Row-Level Security (RLS) will restrict protected reads. Cedar remains authoritative for actions, including Core service operations. For supported organization-wide reads, the backend will bind the Cedar decision and verified organization to the database context. RLS will filter rows before pagination and aggregation. Repositories use SeaORM in the PostgreSQL crate.
 
-The scoped PostgreSQL adapter and RLS migration are under development; HTTP request integration remains incomplete. Transaction-local authority binding remains planned. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
+The scoped PostgreSQL adapter and RLS migration are under development; HTTP request integration remains incomplete. Restricted transactions bind authority with transaction-local settings. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
 
-The data-protection scope covers the application-defined read and write actions, resource IDs, enabled-model conditions, Owner-role exclusions and organization-scoped relationships. Service authorization is separate work. The PostgreSQL-owned `Rls` representation prepares every defined action; the migration is applied and verified locally, while connection enforcement and HTTP integration remain pending. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
+The data-protection scope covers the application-defined read and write actions, resource IDs, enabled-model conditions, Owner-role exclusions and organization-scoped relationships. Service authorization is separate work. The PostgreSQL-owned `Rls` representation prepares every defined action; the migration is applied and verified locally, and the PostgreSQL adapter applies its settings; HTTP request integration remains pending. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
 
 ## Cedar to RLS
 
@@ -53,7 +53,7 @@ Each request enters its own Core `DbContext` scope once; a context and its clone
 
 `PostgresConnection` contains the shared SeaORM pool, optional transaction state, and a once-initialized optional `Rls`. Creating a DbContext obtains a request-local adapter handle without acquiring a physical connection; independent contexts share the pool but have isolated restriction state. Restricting the context preserves that handle’s identity. `Rls` is a cloneable lazy handle owned by the PostgreSQL crate; Core stores no PostgreSQL types. Its first `get().await` loads membership and converts it to immutable `RlsSettings`, including serialization. Concurrent callers, context clones and nested transactions reuse the same prepared value or error. Cancellation of a waiter preserves the loader future. Registering a restriction does not acquire a physical connection or load permission.
 
-Restricted query execution currently loads the shared settings and returns an error because connection binding and cleanup are not yet implemented. It never falls back to trusted execution. Unrestricted contexts retain their ordinary pool and transaction behavior.
+For ordinary PostgreSQL queries, a private `ActiveConnection` guard acquires one physical connection after the lazy settings have loaded. It saves the prior role, marks the connection dirty before attempting any authority change, switches to `compallm_restricted`, and binds all settings in one parameterized batch. SeaORM statements and values execute on that same connection. Trusted queries use the guard without policy setup. Restricted queries on non-PostgreSQL executors reject instead of falling back to trusted execution.
 
 Services obtain `DbContext::current()` when starting work instead of retaining a context in constructors. Nested calls and transactions retain the restriction. Explicitly scope background and spawned tasks. The PostgreSQL crate owns connections, settings, queries and cleanup; Core has no PostgreSQL types.
 
@@ -61,14 +61,14 @@ Prepare authority once per request. Concurrent callers await the same loader; a 
 
 Independent queries run concurrently on pool connections; excess work waits. A physical connection executes commands sequentially, so pending operations do not all execute simultaneously. [SeaORM connection pooling](https://www.sea-ql.org/SeaORM/docs/install-and-config/connection/)
 
-The intended lifecycle is:
+The adapter lifecycle is:
 
 ```text
 borrow pooled connection → bind verified authority → execute query/batch
   → clear authority safely → return connection
 ```
 
-[PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) uses transaction-local settings that reset at completion. For protected reads, explicitly acquire a connection and set the verified request context without starting a read transaction. Connection binding and cleanup remain to be implemented. If setup or execution fails or is cancelled, the connection is discarded. Never return a connection carrying request authority to the pool.
+[PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) uses transaction-local settings that reset at completion. For protected reads, explicitly acquire a connection and set the verified request context without starting a read transaction. Successful queries explicitly await clearing the applied setting keys and restoring the prior role before pool reuse. `Drop` cannot await cleanup: while the dirty flag is set it calls SQLx `close_on_drop`, so setup errors, query errors, cleanup errors, panics and cancellation dispose of that connection. The flag clears only after successful cleanup with no further await. Explicit transactions apply the restricted role and settings once using transaction-local configuration; commit or rollback restores them. Never return a connection carrying request authority to the pool.
 
 Separate SET and SELECT calls through SeaORM's pooled DatabaseConnection may use different connections and cannot establish this scope. Measure setup/reset roundtrips, checkout duration and pool waits. Isolate connections for nested or concurrent fields; never hold them across unrelated external calls or reserve one for an entire request.
 
