@@ -112,6 +112,8 @@ Translation events remain transient. [Request replay](https://github.com/Midwess
 
 ## HTTP integration
 
+The selected [state-only request codec refactor](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation#adapter-contracts) moves fragment and role-late storage into translator-owned scratch. Decoder events describe scratch bytes; encoders consume borrowed text across partial output windows. Scratch remains stable while an event is pending, including canceled flushes. The next/translate/flush driver and response contracts remain unchanged. Refactor implementation is planned.
+
 The [Anthropic Messages request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-anthropic-request-codecs) implement bounded string-content translation using shared OpenAI JSON machinery and leading-only system text. Shared [output-token configuration](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs#output-token-configuration) uses `Text2TextTranslatorConfiguration.max_output_tokens`, default 32768, as fallback; source limits override it and map to each provider's field through configuration events. Encoders finalize the token field after messages to preserve late fields without buffering conversations. Target model remains explicitly configured. Response codecs and full provider compatibility remain outside this scope.
 
 HTTP integrations must supply a borrowed-write target compatible with AsyncWrite and own network cancellation and response commitment. No inference endpoint is provided by the adapter.

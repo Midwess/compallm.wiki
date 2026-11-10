@@ -26,7 +26,7 @@ Emit canonical Messages JSON with configured model, `max_tokens`, `stream:false`
 
 ## Bounds and verification
 
-Share incremental string unescaping, UTF-8 validation, JSON escaping, and message state machines with OpenAI. Retain bounded fragments, bounded role-late text, constant-size parser state, and bounded model configuration; never collect whole messages, conversations, or event lists. Decoder advance consumes at most 4096 source bytes or emits one event. Encoder advance emits at most 4096 bytes and supports one-byte output slices. Fragments may split UTF-8 scalars.
+Share incremental string unescaping, UTF-8 validation, JSON escaping, and message state machines with OpenAI. The selected [state-only codec refactor](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation#adapter-contracts) puts bounded fragments and role-late text in translator-owned scratch. Codecs retain constant-size parser/serializer state and borrow target model configuration; never collect whole messages, conversations, or event lists. Decoder advance consumes at most 4096 source bytes or emits one event. Encoder advance consumes a borrowed text suffix and emits at most 4096 bytes, supporting one-byte output slices. Fragments may split UTF-8 scalars. Implementation of this refactor is planned.
 
 NeedEvent must precede encoder accept/finish. Errors are terminal. Fresh attempts require fresh codecs. Transport buffers do not bound codec-owned fragments or reader-internal storage; total request limits remain caller responsibilities.
 
