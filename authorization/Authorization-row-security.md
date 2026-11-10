@@ -10,7 +10,7 @@ PostgreSQL Row-Level Security (RLS) will restrict protected reads. Cedar remains
 
 The scoped PostgreSQL adapter and RLS migration are under development; HTTP request integration remains incomplete. Restricted transactions use transaction-local authority settings. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
 
-The data-protection scope covers the application-defined read and write actions, resource IDs, enabled-model conditions, Owner-role exclusions and organization-scoped relationships. Service authorization is separate work. The PostgreSQL-owned `Rls` representation prepares every defined action; policy migrations and connection enforcement remain pending. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
+The data-protection scope covers the application-defined read and write actions, resource IDs, enabled-model conditions, Owner-role exclusions and organization-scoped relationships. Service authorization is separate work. The PostgreSQL-owned `Rls` representation prepares every defined action; the policy migration is defined, while database application, behavior verification and connection enforcement remain pending. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
 
 ## Cedar to RLS
 
@@ -31,9 +31,9 @@ Supported conditions cover resource identity and ancestry, entity type, organiza
 
 `settings()` returns `app.organization_id`, `app.rls_version = 1`, and `app.<action name>` entries containing JSON permit/forbid conditions. For example, `app.model.configuration.update` can preserve a grant restricted to `Compallm::Model::"42:17"`. Settings contain prepared data; PostgreSQL does not execute their text as SQL.
 
-Handwritten migrations own table policies, field/operation boundaries, and the SQL predicates consuming this versioned data. They must bind resource/context fields to actual rows and related records, require the active organization, combine permits with OR, and reject matching forbids. They must reject absent, invalid or unknown-version settings. The representation alone does not enforce database access. The existing draft boolean policies are incompatible with this settings format and must not be activated unchanged.
+Handwritten migrations own table policies, field/operation boundaries, and the SQL predicates consuming this versioned data. They must bind resource/context fields to actual rows and related records, require the active organization, combine permits with OR, and reject matching forbids. They must reject absent, invalid or unknown-version settings. The representation alone does not enforce database access. The registered migration installs a non-inherited restricted role, a private helper schema, permissive operation policies paired with restrictive guards, and explicit organization constraints on eleven tables. Updates check both row versions; column triggers separate configuration, pricing and credential changes and prevent identity or ownership changes. Role policy source is excluded from direct SELECT grants and exposed through a permission-checked helper. A separate helper evaluates model usability without hiding disabled models from ordinary discovery.
 
-Resolve request-dependent grants before acquiring a protected connection. Keep installed predicates planner-visible and index organization, resource and relationship keys. No SQL generator or per-row Cedar evaluator is required. Query plans, settings overhead and cleanup still require verification.
+Resolve request-dependent grants before acquiring a protected connection. Organization-wide read policies evaluate row-independent decisions through scalar subqueries. Resource-dependent writes interpret prepared conditions for candidate rows, and relationship checks use scoped indexed lookups. There is no per-row Cedar execution. This SQL interpretation can still be expensive; measure it before rollout, alongside query plans, settings overhead and cleanup.
 
 ## Migrations and role changes
 
@@ -64,7 +64,7 @@ borrow pooled connection → bind verified authority → execute query/batch
   → clear authority safely → return connection
 ```
 
-[PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) uses transaction-local settings that reset at completion. For protected reads, explicitly acquire a connection and set the verified request context without starting a read transaction. The current adapter closes each used connection on drop, including after successful queries; pool reuse remains to be implemented. If setup or execution fails or is cancelled, the connection is discarded. Never return a connection carrying request authority to the pool.
+[PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) uses transaction-local settings that reset at completion. For protected reads, explicitly acquire a connection and set the verified request context without starting a read transaction. Connection binding and cleanup remain to be implemented. If setup or execution fails or is cancelled, the connection is discarded. Never return a connection carrying request authority to the pool.
 
 Separate SET and SELECT calls through SeaORM's pooled DatabaseConnection may use different connections and cannot establish this scope. Measure setup/reset roundtrips, checkout duration and pool waits. Isolate connections for nested or concurrent fields; never hold them across unrelated external calls or reserve one for an entire request.
 
@@ -82,6 +82,6 @@ Provider read includes stored credentials and secret-header values. Role policy 
 
 ## Gates and verification
 
-Denied resource reads return an empty result through row filtering. Resolve service write interaction before exposing protected queries. Verify the prepared permission representation against database policies for both organization-wide and individual-resource access.
+Denied resource reads return an empty result through row filtering. Writes may also require SELECT permission under PostgreSQL policy composition. Relationship edits use insert/delete, while route edits preserve relationship identities. Verify the prepared permission representation against database policies for both organization-wide and individual-resource access.
 
 Verify that omitted filters cannot expose foreign rows, missing or denied context exposes nothing, and concurrent requests cannot share authority. Direct and group permits and forbids must agree with Cedar. Cover invalidation, errors/cancellation, nested reads, counts, pagination and mutation payloads. PostgreSQL combines permissive policies with OR and restrictive policies with AND. Review policy combinations so another policy cannot widen scope. [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)
