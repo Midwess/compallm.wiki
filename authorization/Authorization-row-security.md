@@ -8,7 +8,7 @@ Protected GraphQL reads may call repositories directly. Omitting a Cedar check o
 
 PostgreSQL Row-Level Security (RLS) will restrict protected reads. Cedar remains authoritative for actions, including Core service operations. For supported organization-wide reads, the backend will bind the Cedar decision and verified organization to the database context. RLS will filter rows before pagination and aggregation. Repositories use SeaORM in the PostgreSQL crate.
 
-RLS migrations, roles, scoped settings and query integration are planned. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
+The scoped PostgreSQL adapter and RLS migration are under development; HTTP request integration and restricted transactions remain incomplete. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
 
 The initial scope covers the organization-wide `member.read`, `role.read`, `group.read`, `provider.read` and `model.read` actions. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
 
@@ -67,13 +67,13 @@ borrow pooled connection → bind verified authority → execute query/batch
   → clear authority safely → return connection
 ```
 
-[PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) uses transaction-local settings that reset at completion. For protected reads, explicitly acquire a connection, set the verified request context and reset it before release without starting a read transaction. If setup, execution or reset fails or is cancelled, discard the connection unless cleanup has completed. Never return a connection carrying request authority to the pool.
+[PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) uses transaction-local settings that reset at completion. For protected reads, explicitly acquire a connection and set the verified request context without starting a read transaction. The current adapter closes each used connection on drop, including after successful queries; pool reuse remains to be implemented. If setup or execution fails or is cancelled, the connection is discarded. Never return a connection carrying request authority to the pool.
 
 Separate SET and SELECT calls through SeaORM's pooled DatabaseConnection may use different connections and cannot establish this scope. Measure setup/reset roundtrips, checkout duration and pool waits. Isolate connections for nested or concurrent fields; never hold them across unrelated external calls or reserve one for an entire request.
 
 Give exposed protected tables explicit policies and document public access. Runtime roles must be subject to RLS: superusers and BYPASSRLS roles bypass it; owners normally bypass it unless FORCE RLS applies. Separate deployment privileges.
 
-Credentials and private columns also need safe projections and database privileges; permissions may require separate relations. [SELECT policies affect some writes and RETURNING](https://www.postgresql.org/docs/current/sql-createpolicy.html), so settle service role/policy contracts before rollout. Core services must check Cedar before protected effects.
+Provider read includes stored credentials and secret-header values. Role policy source remains separately protected by database privileges. [SELECT policies affect some writes and RETURNING](https://www.postgresql.org/docs/current/sql-createpolicy.html), so settle service role/policy contracts before rollout. Core services must check Cedar before protected effects.
 
 ## Performance practices from PostGraphile
 
@@ -85,6 +85,6 @@ Credentials and private columns also need safe projections and database privileg
 
 ## Gates and verification
 
-Before exposing protected queries, resolve denied-read behavior (forbidden versus empty result), private-field boundaries and service write interaction. Organization-wide booleans cannot represent permits and forbids for individual resources. Those reads need a separately proven scope representation.
+Denied resource reads return an empty result through row filtering. Resolve service write interaction before exposing protected queries. Organization-wide booleans cannot represent permits and forbids for individual resources. Those reads need a separately proven scope representation.
 
 Verify that omitted filters cannot expose foreign rows, missing or denied context exposes nothing, and concurrent requests cannot share authority. Direct and group permits and forbids must agree with Cedar. Cover invalidation, errors/cancellation, nested reads, counts, pagination and mutation payloads. PostgreSQL combines permissive policies with OR and restrictive policies with AND. Review policy combinations so another policy cannot widen scope. [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)

@@ -64,8 +64,7 @@ contracts remain owning-feature work.
 
 Own-profile changes, authentication-method management, account deletion and session management must check verified ownership in their respective API/service workflows. Sensitive authentication changes additionally need the accepted reauthentication and recovery safeguards. Organization roles and customer Cedar policies do not grant or deny personal-account authority. Public profile projections remain separate from private account data.
 
-Provider configuration reads exclude credentials and secret-header values; updates
-exclude key replacement. Upstream model costs and organization-facing model prices
+Provider read includes credentials and secret-header values; updates exclude key replacement. Upstream model costs and organization-facing model prices
 use separate pricing actions. Complete replacements require every relevant action.
 Model metadata reads exclude internal routes/provider costs. Disabled models can
 be inspected/managed; invocation still checks availability, limits, and routing.

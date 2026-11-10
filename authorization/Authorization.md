@@ -43,7 +43,7 @@ defines bidirectional source editing and validation. [Policy snapshots](https://
 define the signed Cedar bundle and its transport bounds. Session restrictions can narrow grants;
 merging additional Cedar permits must not expand authority. Deny missing grants,
 foreign-organization resources, invalid policies, and unavailable authorization
-state. Management permissions do not expose provider credentials.
+state. Provider read exposes provider credentials and secret-header values.
 
 One organization-scoped resource read action covers both listing and individual reads. The initial RLS bridge can bind all supported read decisions without a per-query action argument. Field protections and individual-resource grants remain separate constraints.
 
