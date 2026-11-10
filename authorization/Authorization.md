@@ -6,7 +6,7 @@
 
 Accepted architecture: embedded Cedar, custom roles and groups, signed access-token
 permission snapshots, and an authoritative session-version check. Implement this
-foundation end to end before expanding other features. Core session validation and GraphQL cookie renewal are implemented. A request-scoped authorization-context boundary is planned after authentication; Cedar business enforcement and management operations remain planned. The permission matrix and
+foundation end to end before expanding other features. Session validation, cookie renewal and lazy request authorization context are implemented. Cedar service enforcement, database row security and management operations remain planned. The permission matrix and
 remaining policy gates below must be settled in the first relevant subtask.
 
 [Cedar RBAC guidance](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide)
@@ -23,7 +23,7 @@ use infallible SystemPolicy fragments on existing entities, assembled once. Runt
 Cedar RBAC is limited to organization-member permissions. Personal user/profile, authentication and session operations use verified user identity and explicit ownership checks in their own API/services; sensitive changes retain reauthentication and recovery safeguards. Core owns typed actions, organization/resource scope, Cedar evaluation, and trusted
 actor context. Domain services authorize before acting, including internal and
 background entry points. PostgreSQL owns memberships, custom roles, groups, grants,
-sessions, scoped queries, and concurrency guards. Shared Axum route middleware authenticates credentials, checks freshness,
+sessions, scoped queries, and concurrency guards. Planned [row security](https://github.com/Midwess/compallm/wiki/Authorization-row-security) binds Cedar read decisions and organization scope to PostgreSQL RLS, protecting direct repository reads from omitted filters. Core services retain action checks. Shared Axum route middleware authenticates credentials, checks freshness,
 transports replacements, and supplies verified identity through request extensions.
 A stateless authorization middleware projects the verified identity into a request-local context after authentication. GraphQL and ordinary handlers can access it; Core services own authoritative action/resource checks. Portal consumes server capabilities; it cannot grant
 access. Provider entities remain business input, with actor context separate.
@@ -45,7 +45,7 @@ merging additional Cedar permits must not expand authority. Deny missing grants,
 foreign-organization resources, invalid policies, and unavailable authorization
 state. Management permissions do not expose provider credentials.
 
-Core defines MemberPermission as the planned organization-bound checking object. A typed Rust policy vocabulary defines Cedar entity ancestry, attributes, action targets and required context. Domain SystemPolicy implementations convert these definitions into Cedar schema fragments. The same action values construct Cedar checks without repeating identifiers. Authentication and session freshness must be verified before permission data is trusted. Core service enforcement, middleware and resource-specific checks remain planned; see the [Core schema](https://github.com/Midwess/compallm/wiki/Authorization-core-schema).
+Core defines MemberPermission as the organization-bound checking object. Typed Rust definitions supply Cedar entity ancestry, attributes, actions and context. Domain SystemPolicy implementations generate schema fragments; the same actions construct checks without repeating identifiers. Lazy request preparation requires verified, fresh authentication. Service enforcement and resource-specific checks remain planned; see the [Core schema](https://github.com/Midwess/compallm/wiki/Authorization-core-schema).
 
 ## Request flow
 

@@ -4,6 +4,7 @@
 
 - [Architecture and implementation scope](https://github.com/Midwess/compallm/wiki/Authorization)
 - [Policy snapshot](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot)
+- [PostgreSQL row security](https://github.com/Midwess/compallm/wiki/Authorization-row-security)
 - [Core schema definitions](https://github.com/Midwess/compallm/wiki/Authorization-core-schema)
 - [Cedar naming and vocabulary](https://github.com/Midwess/compallm/wiki/Authorization-cedar-vocabulary)
 - [Cedar RBAC guide](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide)
