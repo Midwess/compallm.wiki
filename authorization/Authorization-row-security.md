@@ -78,7 +78,7 @@ Provider read includes stored credentials and secret-header values. Role policy 
 ## Performance practices from PostGraphile
 
 - Keep predicates simple; index ownership, relationships, filters and ordering. Foreign keys do not automatically receive indexes. Prefer planner-visible SQL helpers. [Best practices](https://postgraphile.org/postgraphile/5/best-practices/)
-- PostGraphile favors table SELECT grants and separate relations at permission boundaries because its generated queries use whole rows. Apply that only to safe read relations, never provider secrets. SECURITY DEFINER helpers bypassing RLS need independent authorization and privilege review.
+- PostGraphile favors table SELECT grants and separate relations at permission boundaries because its generated queries use whole rows. Apply that only to relations whose complete projection is permitted. SECURITY DEFINER helpers bypassing RLS need independent authorization and privilege review.
 - Avoid policy functions that receive each row and repeatedly load authority. Compute row-independent values outside the loop and use EXPLAIN to verify reuse. [Function guidance](https://postgraphile.org/postgraphile/5/functions/)
 - PostGraphile fixed particular RLS plan regressions using materialized CTEs and reduced duplicate fetches, connections and roundtrips. Inspect our plans; implement caller-scoped batching in Juniper/SeaORM where useful. [Production experience](https://www.postgraphile.org/news/2026-10-28-v5.2-published/)
 - Compare EXPLAIN (ANALYZE, BUFFERS), pagination/counts, nested reads, pool occupancy and context-setup latency against explicit filters. RLS does not guarantee faster queries.
