@@ -34,8 +34,7 @@ and last-owner safeguards remain decisions for management workflows. Organizatio
 
 [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization)
 defines the accepted Cedar, custom-role/group, and session-version architecture.
-Implementation is planned; exact role grants and delegation policies remain gates
-in the ordered permission implementation tasks.
+Organization settings updates require `&MemberPermission` and `organization.settings.update`, deriving the target organization from that permission. Organization creation requires verified user identity rather than an existing membership; registration retains verified signup authority. Administration endpoints and remaining delegation safeguards are separate work.
 
 ## Open questions
 

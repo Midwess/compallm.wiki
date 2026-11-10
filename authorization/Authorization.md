@@ -6,7 +6,7 @@
 
 Accepted architecture: embedded Cedar, custom roles and groups, signed access-token
 permission snapshots, and an authoritative session-version check. Implement this
-foundation end to end before expanding other features. Session validation, cookie renewal and lazy request authorization context are implemented. Request-scoped database row security is implemented; Cedar service enforcement and management operations remain planned. The permission matrix and
+foundation end to end before expanding other features. Session validation, cookie renewal and lazy request authorization context are implemented. Request-scoped database row security is implemented; Provider creation and organization settings enforce explicit member permissions. Private RBAC methods also check actions and targets; management API exposure remains planned. The permission matrix and
 remaining policy gates below must be settled in the first relevant subtask.
 
 [Cedar RBAC guidance](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide)
@@ -18,7 +18,7 @@ defines the controlled identifiers for future schemas and policies.
 ## Responsibilities
 
 [Core schema definitions](https://github.com/Midwess/compallm/wiki/Authorization-core-schema)
-use infallible SystemPolicy fragments on existing entities, assembled once. Runtime enforcement remains planned.
+use infallible SystemPolicy fragments on existing entities, assembled once. The composable condition API and initial protected service checks are implemented.
 
 Cedar RBAC is limited to organization-member permissions. Personal user/profile, authentication and session operations use verified user identity and explicit ownership checks in their own API/services; sensitive changes retain reauthentication and recovery safeguards. Core owns typed actions, organization/resource scope, Cedar evaluation, and trusted
 actor context. Domain services authorize before acting, including internal and
@@ -46,7 +46,7 @@ state. Provider read exposes provider credentials and secret-header values.
 
 One organization-scoped resource read action covers both listing and individual reads. The initial RLS bridge can bind all supported read decisions without a per-query action argument. Field protections and individual-resource grants remain separate constraints.
 
-Core defines MemberPermission as the organization-bound checking object. Typed Rust definitions supply Cedar entity ancestry, attributes, actions and context. Domain SystemPolicy implementations generate schema fragments; the same actions construct checks without repeating identifiers. Lazy request preparation requires verified, fresh authentication. Service enforcement and resource-specific checks remain planned; see the [Core schema](https://github.com/Midwess/compallm/wiki/Authorization-core-schema).
+Core defines MemberPermission as the organization-bound checking object. Typed Rust definitions supply Cedar entity ancestry, attributes, actions and context. Domain SystemPolicy implementations generate schema fragments; the same actions construct checks without repeating identifiers. Lazy request preparation requires verified, fresh authentication. Entity/context checks and initial service enforcement are implemented; administration endpoints remain pending; see the [Core schema](https://github.com/Midwess/compallm/wiki/Authorization-core-schema).
 
 ## Request flow
 

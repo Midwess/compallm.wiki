@@ -16,7 +16,7 @@ Cedar RBAC governs organization-member actions. Personal profile, account, authe
 Each domain uses its typed `Policy::new(EntityType::...)` definition, converted once into a Cedar JSON schema fragment and cached with LazyLock. Invalid
 application-owned declarations fail initialization. `authorization::all_policies()`
 assembles and caches the complete schema, rejecting duplicate/unresolved definitions.
-Untrusted role source remains separately fallible. Role management services, service-level enforcement and policy publication remain separate work. The condition API prepares and evaluates checks; services are not yet wired to require it.
+Untrusted role source remains separately fallible. Provider creation and organization settings services require explicit member permission. Private RBAC operations also check their actions and targets. Administration APIs and policy-publication safeguards remain pending.
 
 Existing stored role source that refers to removed list, detail-read, personal account or session actions is invalid under this schema. Inventory and agree on a reviewed policy migration before enabling enforcement; do not silently rewrite stored source or alter already-published token dictionary migrations.
 
@@ -67,30 +67,17 @@ A tuple supplies the target and related entity for one contextual request. AND c
 
 Checks use entity IDs, organization ownership, enabled state and declared ancestry. No provider credentials or policy source are supplied as resource attributes. The evaluator rejects foreign scope, wrong resource kinds, missing or mismatched context, and inconsistent entity facts. Actor relationships come from the prepared permission and cannot be replaced by target data. Policies remain parsed once, and every evaluation diagnostic fails closed even when another permit matches.
 
-The condition API performs no database reads or effects. Services must supply actual resource records and separately maintain concurrency, Owner and other business invariants. Authentication and freshness remain responsibilities of the trusted caller boundary. Service integration continues in issue #58.
+The condition API performs no database reads or effects. Services must supply actual resource records and separately maintain concurrency, Owner and other business invariants. Authentication and freshness remain responsibilities of the trusted caller boundary. Protected service methods receive `&MemberPermission` per operation. Organization creation uses verified user identity; registration keeps its verified signup flow.
 
-## Public profiles and private operations
+## Service and identity boundaries
 
-User profiles and organization profiles are readable by everyone without an RBAC
-permission. Do not declare user.read, user.profile.read, organization.read, or
-organization.profile.read, and do not add broad permit policies for them. Public
-response projections must exclude authentication state, secrets, membership
-administration, and organization settings. An ID lookup supplies no access to
-those private operations. Public profile visibility does not grant enumeration,
-profile updates, account deletion, or authentication changes.
+Provider creation requires `provider.create` and `provider.model.create` on each freshly identified parent provider before persistence. Batches remain within the member’s organization. Organization settings updates derive their target organization from the supplied permission and require `organization.settings.update`.
 
-Member read protects membership enumeration and administration details such
-as assignments and state, not the public user profile. No friend-only profile rule
-is introduced. Application endpoint integration and precise public/private output
-contracts remain owning-feature work.
+Private RBAC methods derive organization scope from the permission. Role assignment/unassignment requires both the contextual member-role action and `role.assign/unassign`. Creating a group with initial roles additionally requires `group.role.assign` and `role.assign` for each role. Group membership changes require the contextual group-member action. Authorization precedes idempotent returns and writes; existing Owner safeguards and invalidation remain. These methods are not exposed as administration APIs.
 
-Own-profile changes, authentication-method management, account deletion and session management must check verified ownership in their respective API/service workflows. Sensitive authentication changes additionally need the accepted reauthentication and recovery safeguards. Organization roles and customer Cedar policies do not grant or deny personal-account authority. Public profile projections remain separate from private account data.
+Organization creation uses an authenticated user, with no existing organization membership required. Registration remains behind verified signup authority. Personal profile, account, authentication and session operations retain identity/ownership checks rather than organization RBAC. Public profiles grant no membership enumeration, private settings, or mutation authority; their projections exclude secrets and authentication state. Management self-change, delegation ceilings and concurrency safeguards remain gates before API exposure.
 
-Provider read includes credentials and secret-header values; updates exclude key replacement. Upstream model costs and organization-facing model prices
-use separate pricing actions. Complete replacements require every relevant action.
-Model metadata reads exclude internal routes/provider costs. Disabled models can
-be inspected/managed; invocation still checks availability, limits, and routing.
-First-release model grants cover all models in the active organization.
+Provider read includes credentials and secret-header values; updates exclude key replacement. Upstream costs and organization-facing prices use separate actions. Disabled models may be inspected or managed; invocation retains its availability and routing checks.
 
 ## Entity data and verification
 
