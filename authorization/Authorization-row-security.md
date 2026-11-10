@@ -52,7 +52,7 @@ PostgreSQL sees SELECT commands, while list, detail and nested fields may requir
 
 ## Connections and services
 
-Each request enters its own Core `DbContext` scope. `DbContext::default()` supplies the shared pool without user authority; `DbContext::current()` fails without an active scope. After verifying identity and freshness, the request applies `.restrict(membership)` before protected work. The restriction holds immutable, organization-bound authority. Public requests need no member authority; protected work fails closed without it.
+Each request enters its own Core `DbContext` scope. Startup initializes the default connection once; `DbContext::default()` creates a context using that shared connection without member authority. `DbContext::current()` fails without an active scope. A fresh request context has its own authority slot; clones within that request and nested transactions share it. After identity and freshness are verified, `.restrict(membership)` sets immutable, organization-bound authority once. A second restriction cannot replace it. Constructing a restriction does not itself verify a credential. Public requests need no member authority; protected work fails closed without it.
 
 Services obtain `DbContext::current()` when starting work instead of retaining a context in constructors. Nested calls and transactions retain the restriction. Explicitly scope background and spawned tasks. The PostgreSQL crate owns connections, settings, queries and cleanup; Core has no PostgreSQL types.
 
