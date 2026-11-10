@@ -20,7 +20,7 @@ defines the controlled identifiers for future schemas and policies.
 [Core schema definitions](https://github.com/Midwess/compallm/wiki/Authorization-core-schema)
 use infallible SystemPolicy fragments on existing entities, assembled once. Runtime enforcement remains planned.
 
-Core owns typed actions, organization/resource scope, Cedar evaluation, and trusted
+Cedar RBAC is limited to organization-member permissions. Personal user/profile, authentication and session operations use verified user identity and explicit ownership checks in their own API/services; sensitive changes retain reauthentication and recovery safeguards. Core owns typed actions, organization/resource scope, Cedar evaluation, and trusted
 actor context. Domain services authorize before acting, including internal and
 background entry points. PostgreSQL owns memberships, custom roles, groups, grants,
 sessions, scoped queries, and concurrency guards. Shared Axum route middleware authenticates credentials, checks freshness,

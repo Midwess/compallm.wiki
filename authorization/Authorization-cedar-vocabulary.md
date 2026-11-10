@@ -31,7 +31,6 @@ and reordering; do not derive statement identity solely from its position.
 | Entity type | Action resource token | Meaning |
 | --- | --- | --- |
 | `User` | `user` | Global human identity; public profile reads are outside RBAC. |
-| `UserAuthentication` | `user.authentication` | Private authentication-method metadata and management, owned by UserAuth. |
 | `Organization` | `organization` | Tenant/resource container. |
 | `Member` | `member` | A user's membership within one organization. |
 | `Role` | `role` | Named set of Cedar policies. |
@@ -39,7 +38,6 @@ and reordering; do not derive statement identity solely from its position.
 | `Provider` | `provider` | Configured upstream connection. |
 | `Model` | `model` | Organization model resource; distinguish provider-model configuration when specifying its schema. |
 | `ProviderModel` | `provider.model` | Configured upstream model beneath a provider. |
-| `Session` | `session` | Persisted login session within the active organization. |
 | `Conversation` | `conversation` | Conversation resource. |
 | `Notebook` | `notebook` | Notebook resource. |
 | `Plugin` | `plugin` | Plugin resource. |
@@ -84,12 +82,10 @@ operations and aggregate presentation separately. Do not infer permission implic
 
 Use the narrowest meaningful object plus operation. A reviewer reading an action
 aloud must understand both its effect and protected data without opening code.
-Use provider.configuration.read for connection configuration, session.metadata.read
-for session metadata, and user.authentication.read for authentication-method
-metadata. A method doc explains edge cases; it must not rescue an ambiguous name.
+Use provider.configuration.read for connection configuration and separate organization-scoped actions for protected resources. A method doc explains edge cases; it must not rescue an ambiguous name.
 Separate configuration, pricing, credentials, public profiles, and private accounts.
 
-Public user/organization profile reads have no RBAC action. Do not invent user.read,
+Personal user/profile, authentication and session actions are outside organization RBAC and use verified identity and ownership checks in their own services. Public user/organization profile reads have no RBAC action. Do not invent user.read,
 user.profile.read, organization.read, or organization.profile.read to gate them.
 Their public projections do not expose private settings or authentication data.
 Review every new action for a real restriction; do not create permissions merely
