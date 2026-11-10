@@ -33,7 +33,7 @@ Encoder `new(model, configuration, fragment_bytes)` returns a configuration resu
 
 ### Output-token configuration
 
-The selected extension adds `Text2TextTranslatorConfiguration { max_output_tokens: u32 }`, with Default equal to 32768 tokens (32 * 1024). Values must be positive. This is a fallback, not a cap: an explicit source limit replaces the configured fallback without clamping. Model-specific provider limits remain caller responsibilities. Implementation of this extension is planned.
+`Text2TextTranslatorConfiguration { max_output_tokens: u32 }` has Default equal to 32768 tokens (32 * 1024). Values must be positive. This is a fallback, not a cap: an explicit source limit replaces the configured fallback without clamping. Model-specific provider limits remain caller responsibilities.
 
 Chat accepts optional `max_completion_tokens`, including deprecated `max_tokens` as an alias; Responses accepts optional `max_output_tokens`; Anthropic requires `max_tokens`. Reject zero, negative, fractional, exponential, null, nonnumeric, overflowing, duplicate, or conflicting alias values. Decode a supplied limit into `RequestEvent::Configuration` carrying the shared configuration. Configuration events occur only outside messages, at the source field's position, and at most once per request. Missing OpenAI limits leave the encoder's configured fallback intact.
 
@@ -45,6 +45,6 @@ Escape text/model bytes directly into caller output slices, including slices one
 
 ## Verification and references
 
-`cargo test -p adapter --test openai_requests` checks both pairs, cross-format translation, model override, arbitrary input/output boundaries, escaped strings/Unicode, duplicate/unknown fields, deferral overflow, long role-first text streaming, event-order violations, and exact EOF validation. No HTTP calls, migrations, or application startup are required.
+`cargo test -p adapter --test openai_requests` checks both pairs, cross-format translation, model override, arbitrary input/output boundaries, escaped strings/Unicode, duplicate/unknown fields, deferral overflow, long role-first text streaming, event-order violations, and exact EOF validation. `cargo test -p adapter --test output_token_configuration` checks all nine protocol pairings, default/custom fallback, explicit limits before/after messages, deprecated Chat aliases, invalid values, and configuration-event ordering. No HTTP calls, migrations, or application startup are required.
 
 Protocol sources: [Chat request reference](https://platform.openai.com/docs/api-reference/chat/create), [Responses request parameters](https://github.com/openai/openai-python/blob/main/src/openai/types/responses/response_create_params.py), and [Responses easy input messages](https://github.com/openai/openai-python/blob/main/src/openai/types/responses/easy_input_message_param.py). These APIs support more than this explicit subset; model-specific capability support is not implied.
