@@ -4,7 +4,7 @@
 
 ## Contract and scope
 
-CompatibleOpenAIRequestDecoder and CompatibleOpenAIRequestEncoder implement the request traits and translator step API in adapter::t2t::openai::request. Decoder new() is infallible; encoder new(model, configuration) borrows the target model and validates its 1024-byte bound and positive output-token fallback. No codec constructor takes buffer limits. Standard OpenAI/Anthropic codecs keep their existing subsets. Responses and SSE response translation are outside this increment.
+CompatibleOpenAIRequestDecoder and CompatibleOpenAIRequestEncoder implement the request traits and translator step API in adapter::t2t::copenai::request. The copenai protocol folder is a sibling of openai and anthropic; shared events, scratch, and JSON primitives remain in request. Decoder new() is infallible; encoder new(model, configuration) borrows the target model and validates its 1024-byte bound and positive output-token fallback. No codec constructor takes buffer limits. Standard OpenAI/Anthropic codecs keep their existing subsets. Responses and SSE response translation are outside this increment.
 
 The compatible profile accepts Chat-style messages with function tools and reasoning extensions documented by [OpenRouter](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens). It does not claim universal OpenAI-compatible provider support. Callers select endpoints and model capabilities; the codec performs no model lookup, network calls, tool execution, or credential inspection.
 
