@@ -16,9 +16,7 @@ Cedar RBAC governs organization-member actions. Personal profile, account, authe
 Each domain uses its typed `Policy::new(EntityType::...)` definition, converted once into a Cedar JSON schema fragment and cached with LazyLock. Invalid
 application-owned declarations fail initialization. `authorization::all_policies()`
 assembles and caches the complete schema, rejecting duplicate/unresolved definitions.
-Untrusted role source remains separately fallible. Role management services, runtime
-authorization/publication checks, browser export, and token revalidation remain
-separate work. This increment defines the schema and entity conversions only.
+Untrusted role source remains separately fallible. Role management services, service-level enforcement and policy publication remain separate work. The condition API prepares and evaluates checks; services are not yet wired to require it.
 
 Existing stored role source that refers to removed list, detail-read, personal account or session actions is invalid under this schema. Inventory and agree on a reviewed policy migration before enabling enforcement; do not silently rewrite stored source or alter already-published token dictionary migrations.
 
@@ -38,14 +36,38 @@ owns the names. Creation/listing target existing containers.
 | Group | `group.read`, `group.create` target Organization; `group.metadata.update`, `group.member.add/remove`, `group.role.assign/unassign`, `group.delete` target Group |
 | Organization | `organization.settings.read`, `organization.settings.update`, `organization.delete` target Organization |
 | OrganizationMember | `member.read`, `member.invite` target Organization; `member.remove`, `member.role.assign`, `member.role.unassign` target Member |
-| Provider | `provider.read`, `provider.create`, `provider.connection.test` target Organization; `provider.configuration.update`, `provider.delete`, `provider.credential.replace` target Provider |
+| Provider | `provider.read`, `provider.create` target Organization; `provider.configuration.update`, `provider.delete`, `provider.credential.replace` target Provider |
 | ProviderModel | `provider.model.read` targets Organization; `provider.model.create` targets Provider; configuration/pricing updates and delete target ProviderModel |
 | Model | `model.read`, `model.create` target Organization; configuration/pricing updates, delete, use and route changes target Model |
 
 Role assignment requires typed `context.role`; route changes require typed
 `context.providerModel`. References identify the other endpoint, not proof of
 existence, organization consistency, or delegation authority. Services verify both
-ends. Unsaved connection testing targets Organization and performs no persistence.
+ends.
+
+## Composable permission checks
+
+`authorization::condition::check::CheckPermission` defines `check_permission(&MemberPermission)` and `.and(other)`. Organization-scoped `Action` values implement the trait directly. Resource actions must bind an actual entity using the `ForAction` extension. Implementations live under `authorization/condition`, grouped by resource and contextual relationship.
+
+```rust
+use compallm_core::authorization::{
+    condition::{CheckPermission, ForAction},
+    policy::Action,
+};
+
+Action::ProviderCreate.check_permission(&permission)?;
+provider.for_action(Action::ProviderDelete).check_permission(&permission)?;
+(&target_member, &role)
+    .for_action(Action::MemberRoleAssign)
+    .and(role.for_action(Action::RoleAssign))
+    .check_permission(&permission)?;
+```
+
+A tuple supplies the target and related entity for one contextual request. AND combines separate requirements, supports nesting and stops on the first denial or evaluation error. Both must pass before business effects. The tuple does not automatically authorize delegation; services compose the additional role check explicitly.
+
+Checks use entity IDs, organization ownership, enabled state and declared ancestry. No provider credentials or policy source are supplied as resource attributes. The evaluator rejects foreign scope, wrong resource kinds, missing or mismatched context, and inconsistent entity facts. Actor relationships come from the prepared permission and cannot be replaced by target data. Policies remain parsed once, and every evaluation diagnostic fails closed even when another permit matches.
+
+The condition API performs no database reads or effects. Services must supply actual resource records and separately maintain concurrency, Owner and other business invariants. Authentication and freshness remain responsibilities of the trusted caller boundary. Service integration continues in issue #58.
 
 ## Public profiles and private operations
 
@@ -88,18 +110,6 @@ field boundaries, contexts, inheritance, conflicts, and disabled
 model behavior. Verify formatting, Clippy, Rustdoc, and focused tests without
 starting the application or applying migrations.
 
-## New identities
+## Identities
 
-Core entities own generation of their own IDs through Hero distributed_id. User,
-Organization, Session, Role and Group creation constructors are async/fallible and
-accept no self ID. Role::defaults accepts only organization_id, creates its role
-records internally, and renders Cedar with their generated IDs. Parent/user IDs
-remain relationship inputs, not IDs for the new record.
-
-Provider, ProviderModel and logical Model retain complete entity inputs. Entity-owned
-async initialization generates fresh IDs; Provider delegates model initialization
-and supplies trusted organization/provider references. Services validate business
-input, invoke these entity methods before writes, then persist. No generic ID trait
-or duplicate DTO is added. Rehydration through PostgreSQL conversions and explicit
-record fixtures preserves stored IDs and never initializes them again. Membership
-and join records retain their composite parent keys without a synthetic identity.
+Core constructors generate identities through Hero. Role defaults render policies using generated record IDs. Provider creation initializes provider/model IDs and derives parent scope before persistence. PostgreSQL restoration and record fixtures preserve stored IDs. Membership and assignment records use composite parent keys. [Role storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage) defines assignment integration.
