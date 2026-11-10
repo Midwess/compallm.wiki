@@ -20,6 +20,8 @@ Untrusted role source remains separately fallible. Role management services, run
 authorization/publication checks, browser export, and token revalidation remain
 separate work. This increment defines the schema and entity conversions only.
 
+Existing stored role source that refers to removed personal account or session actions is invalid under this schema. Inventory and agree on a reviewed policy migration before enabling enforcement; do not silently rewrite stored source or alter already-published token dictionary migrations.
+
 ## Typed policy vocabulary
 
 Core defines a Rust `Policy` model covering each current Cedar entity and action, with typed resource and principal kinds, parent relationships, attributes and required action context. Convert it to Cedar JSON and `SchemaFragment` using `cedar-policy`; the same action values convert to Cedar action IDs for permission checks. Enum values cover the organization RBAC schema and never create grants. Personal account and session actions are excluded. `SystemPolicy` domain implementations use these typed definitions as their sole schema source; semantic parity with the earlier schema is verified before migration. existing permit/forbid role source remains separately parsed and schema-validated. Keep role source editable and preserve policy IDs, ownership boundaries and contextual assignment safeguards.
