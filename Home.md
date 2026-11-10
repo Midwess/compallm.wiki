@@ -22,6 +22,7 @@ Compallm is an organization workspace for using LLMs across providers, governing
 | Drive request chunks through ECS stages | [Byte-stream orchestration](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration) |
 | Understand body translation and replay boundaries | [Stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation) |
 | Translate OpenAI text requests incrementally | [OpenAI request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs) |
+| Translate Anthropic text requests incrementally | [Anthropic request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-anthropic-request-codecs) |
 | Retain original request bytes for fallback | [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) |
 | Understand browser session state | [Session integration](https://github.com/Midwess/compallm/wiki/Portal-session) |
 | Share API and UI input rules | [Shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation) |

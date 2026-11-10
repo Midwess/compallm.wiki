@@ -22,6 +22,7 @@
 - [LLM Router](https://github.com/Midwess/compallm/wiki/Llm-router)
   - [Stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation)
   - [OpenAI request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs)
+  - [Anthropic request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-anthropic-request-codecs)
   - [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay)
   - [Byte-stream orchestration](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration)
 - [LLM Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway)

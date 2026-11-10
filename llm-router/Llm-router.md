@@ -112,6 +112,8 @@ Translation events remain transient. [Request replay](https://github.com/Midwess
 
 ## HTTP integration
 
+The [Anthropic Messages request codec contract](https://github.com/Midwess/compallm/wiki/Llm-router-anthropic-request-codecs) selects bounded string-content translation using shared OpenAI JSON machinery, with explicit target model/token-budget configuration and leading-only system text. Implementation is planned; response codecs and full provider compatibility remain outside this scope.
+
 HTTP integrations must supply a borrowed-write target compatible with AsyncWrite and own network cancellation and response commitment. No inference endpoint is provided by the adapter.
 
 See [Router contracts](https://github.com/Midwess/compallm/wiki/Llm-router-contracts), [models and providers](https://github.com/Midwess/compallm/wiki/Model-models-and-providers), and [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway).
