@@ -52,7 +52,18 @@ Mapping is not one policy per action: PostgreSQL sees SELECT, while list, detail
 
 The PostgreSQL crate owns connection acquisition, setting application/reset, queries and failure cleanup. Core stays independent of PostgreSQL types. Public requests retain lazy authentication; protected reads require initialized authority.
 
-[PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) applies settings transaction-locally and resets them at completion. Our lifecycle must isolate concurrent fields, multiple connections, cancellation and pool reuse. Transaction-local settings require an explicit decision against our current write-grouping transaction convention. The connection protocol remains unresolved; session-wide settings without reliable cleanup are insufficient.
+Preserve concurrent pooled reads. Prepare authority once per request, then borrow a connection only for a protected query or small compatible batch. No connection is reserved per user or for the entire HTTP/GraphQL request. Concurrent independent queries use separate available pool connections; thousands of pending operations do not imply thousands executing simultaneously. Excess operations wait for pool capacity. A physical connection executes independent commands sequentially. [SeaORM connection pooling](https://www.sea-ql.org/SeaORM/docs/install-and-config/connection/)
+
+The intended lifecycle is:
+
+```text
+borrow pooled connection → bind verified authority → execute query/batch
+  → clear authority safely → return connection
+```
+
+[PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) uses transaction-local settings, automatically reset at completion. A short transaction around context setup and a query/batch is one candidate. Explicitly acquiring a connection, setting session context and resetting it before release is another; errors and cancellation must never return a connection with residual authority. The mechanism remains unresolved. Separate SET and SELECT calls through SeaORM's pooled DatabaseConnection may use different physical connections and cannot establish this scope.
+
+Both candidates retain pool concurrency. Measure setup/reset roundtrips, checkout duration and pool waits; do not wrap the entire request in a transaction. Transaction-local settings require an explicit decision against our current write-grouping transaction convention. Isolate nested/concurrent fields and every connection they acquire; never hold connections across unrelated external calls.
 
 Cover every exposed protected table with explicit policies; document public access explicitly. Runtime roles must be subject to RLS: superusers and BYPASSRLS roles bypass it; owners normally bypass it unless FORCE RLS applies. Separate deployment privileges. RLS protects rows; credentials/private columns require safe projections and database privileges, potentially separate relations across permission boundaries. [SELECT policies also affect some writes and RETURNING](https://www.postgresql.org/docs/current/sql-createpolicy.html), so service operations need an explicit role/policy contract before rollout. Cedar remains mandatory before protected service effects.
 
