@@ -14,7 +14,7 @@ Public types in `adapter::t2t::openai::request` are `OpenAICompletionRequestDeco
 
 | Format | Accepted body |
 | --- | --- |
-| Chat Completions | Required nonempty string model; nonempty messages array with role/string content; optional stream boolean, stream_options.include_usage, and top_p. |
+| Chat Completions | Required nonempty string model; nonempty messages array with role/string content; optional stream boolean, stream_options.include_usage, top_p, and stop. |
 | Responses | Required nonempty string model; string input or nonempty role/string-content message array; optional message type:"message", stream boolean, and top_p. |
 
 Roles are system, user, and assistant. Responses string input becomes one user message. Each string produces MessageStarted, TextStarted, bounded TextFragment events, TextEnded, and MessageEnded; empty strings still produce their boundaries. JSON object field order is unrestricted within the deferral limit below. Duplicate keys, missing fields, malformed/truncated JSON, invalid UTF-8 or Unicode escapes, invalid surrogate pairs, and trailing non-whitespace are rejected. Finished requires actual validated source EOF.
@@ -24,6 +24,10 @@ Unknown fields and shapes fail explicitly. Developer/tool roles, content-part ar
 ### Sampling
 
 Optional top_p accepts a finite number from zero through one; null normalizes to omission. Native decoders emit RequestEvent::TopP(f64) once outside messages, at the source field position. OpenAI encoders write supplied values during finalization; Anthropic targets omit them. Missing values remain absent, so provider defaults apply. Values use f64 precision and may be written in scientific notation. Number controls are bounded to 256 source bytes. Model support is caller-owned; the codec does not clamp values or substitute another sampling control. Standard OpenAI does not accept top_k.
+
+### Stopping
+
+Chat accepts stop as a string, an array of up to four nonempty strings, or null. Stop-sequence boundary events carry decoded TextFragment payloads outside messages. Native encoders retain at most 4 KiB of stop text and emit arrays during finalization, mapping Chat stop to Anthropic stop_sequences. Null and empty lists omit stopping. A Responses target rejects active sequences because it has no equivalent parameter; empty lists remain harmless. Target count limits are enforced without truncation. Native Responses input still rejects stop. These parameters do not implement response-side text cutting.
 
 ## Streaming and bounds
 
