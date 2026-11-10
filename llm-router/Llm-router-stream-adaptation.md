@@ -83,4 +83,4 @@ encoder.accept(event)?;
 // flushing each reported output prefix before reusing output storage.
 ```
 
-`cargo test -p adapter --test request_scratch` verifies zero allocations during configured production translation, scratch-address reuse across attempts, pending fragments across canceled partial flushes, split escapes/Unicode, and rejection of invalid scratch sizes or text suffix contracts.
+`cargo test -p adapter --test request_scratch` verifies allocation-free processing, scratch reuse, cancellation, Unicode, translator-sized deferral, large encoder fragments, and text-suffix guards.
