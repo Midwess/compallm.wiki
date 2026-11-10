@@ -6,7 +6,7 @@
 
 Accepted architecture: embedded Cedar, custom roles and groups, signed access-token
 permission snapshots, and an authoritative session-version check. Implement this
-foundation end to end before expanding other features. Session validation, cookie renewal and lazy request authorization context are implemented. Cedar service enforcement, database row security and management operations remain planned. The permission matrix and
+foundation end to end before expanding other features. Session validation, cookie renewal and lazy request authorization context are implemented. Request-scoped database row security is implemented; Cedar service enforcement and management operations remain planned. The permission matrix and
 remaining policy gates below must be settled in the first relevant subtask.
 
 [Cedar RBAC guidance](https://github.com/Midwess/compallm/wiki/Authorization-cedar-rbac-guide)
@@ -23,7 +23,7 @@ use infallible SystemPolicy fragments on existing entities, assembled once. Runt
 Cedar RBAC is limited to organization-member permissions. Personal user/profile, authentication and session operations use verified user identity and explicit ownership checks in their own API/services; sensitive changes retain reauthentication and recovery safeguards. Core owns typed actions, organization/resource scope, Cedar evaluation, and trusted
 actor context. Domain services authorize before acting, including internal and
 background entry points. PostgreSQL owns memberships, custom roles, groups, grants,
-sessions, scoped queries, and concurrency guards. Planned [row security](https://github.com/Midwess/compallm/wiki/Authorization-row-security) binds Cedar read decisions and organization scope to PostgreSQL RLS, protecting direct repository reads from omitted filters. Core services retain action checks. Shared Axum route middleware authenticates credentials, checks freshness,
+sessions, scoped queries, and concurrency guards. Implemented [row security](https://github.com/Midwess/compallm/wiki/Authorization-row-security) binds Cedar read decisions and organization scope to PostgreSQL RLS, protecting direct repository reads from omitted filters. Core services retain action checks. Shared Axum route middleware authenticates credentials, checks freshness,
 transports replacements, and supplies verified identity through request extensions.
 A stateless authorization middleware projects the verified identity into a request-local context after authentication. GraphQL and ordinary handlers can access it; Core services own authoritative action/resource checks. Portal consumes server capabilities; it cannot grant
 access. Provider entities remain business input, with actor context separate.
@@ -31,8 +31,7 @@ access. Provider entities remain business input, with actor context separate.
 The [capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog)
 proposes the enterprise action vocabulary across current business areas. It is
 review input for task #55, not an accepted built-in-role grant matrix.
-First-release model.read and model.use grants cover all models in the active
-organization; individual-model grants are deferred.
+Read discovery remains organization-wide. Prepared data-protection rules can restrict individual-resource actions to specific model identities; management authoring and service enforcement remain separate work.
 
 Cedar runs inside Rust without a separate server. The frontend builds editable
 Cedar source; policy-write APIs accept a Cedar rules string. Rust parses and
@@ -116,7 +115,7 @@ Follow the ordered [implementation subtasks](https://github.com/Midwess/compallm
 Cedar/catalog; persistence/invalidation; tokens/renewal; Core/API enforcement;
 machine credentials/delegation; Portal administration/capabilities; audit and
 performance verification.
-Each task publishes its detailed contract and records it in its issue before code.
+Tasks maintain their contract and record agreed scope in the related issue.
 Completion requires deployed-path business tests, generated API contracts, Portal
 integration, durable security evidence, and measured latency/throughput. No
 application code or migrations are executed by this documentation change.
