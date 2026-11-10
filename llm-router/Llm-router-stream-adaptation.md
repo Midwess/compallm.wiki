@@ -6,7 +6,7 @@
 
 The `adapter` crate provides ECS-independent incremental translation and byte replay. `Text2TextRequestTranslator<S,T,D,E>` and the matching response translator store a reader, writer, decoder, and encoder. Each has `set_source_stream`, `set_target_stream`, `set_decoder`, `set_encoder`, `next`, `translate`, and `flush`. There is no full-forward helper or decoder factory. Source/target use futures_io AsyncRead/AsyncWrite. No blanket Send, Unpin, or static requirement is imposed; generic fields determine Send behavior. Reader/writer objects are pinned in boxes without copying payload buffers. Types remain fixed per translator; callers can explicitly choose boxed trait objects for heterogeneous provider codecs.
 
-Request codecs use state-only machines with translator-owned payload storage. This refactor is selected for implementation. Request decoders receive `&mut &[u8]` plus caller-owned `RequestScratch`, advance the input suffix, and return an event, request input, or finish. A text event carries its decoded byte length, referring to the scratch prefix. `RequestEvent<T>` also permits explicitly owned or borrowed text representations for consumers; production decoding uses lengths, never owned text allocations. Request encoders accept event metadata and receive the pending text slice on every advance, consuming it through a suffix cursor. Neither codec retains request payload slices or allocates fragment/event buffers. Finishing requires validated EOF and rejection of trailing invalid data.
+Request codecs use state-only machines with translator-owned payload storage. Request decoders receive `&mut &[u8]` plus caller-owned `RequestScratch`, advance the input suffix, and return an event, request input, or finish. A text event carries its decoded byte length, referring to the scratch prefix. `RequestEvent<T>` also permits explicitly owned or borrowed text representations for consumers; production decoding uses lengths, never owned text allocations. Request encoders accept event metadata and receive the pending text slice on every advance, consuming it through a suffix cursor. Neither codec retains request payload slices or allocates fragment/event buffers. Finishing requires validated EOF and rejection of trailing invalid data.
 
 The translator owns input, decoded-text/deferral scratch, and output allocations. Decoder scratch requirements declare fragment and role-late capacities. Setting a decoder prepares reusable scratch outside processing; subsequent attempts may enlarge scratch during configuration, never while translating/flushing. Scratch partitions share one allocation. A pending text event prevents decoding or scratch reuse until the encoder requests another event and all text has been consumed. Encoder syntax/UTF-8/escape progress is constant-size state. Target model configuration is borrowed, not copied; its owner must outlive the encoder. Response contracts remain separate and unchanged; response protocol codecs remain pending.
 
@@ -66,3 +66,22 @@ loop {
 ```
 
 Closure of the target remains the caller's responsibility. All-ready readers/writers can keep the outer loop runnable even without Progress; async consumers should also bound ready batches and yield between them.
+
+## Direct request codecs
+
+Consumers bypassing the translator allocate scratch from decoder requirements, retain the same scratch for the attempt, and fully drain each event before decoding again. `RequestScratch::reset()` prepares retained storage for a fresh attempt; never reset it while text is pending.
+
+```rust
+let (fragment, deferred) = decoder.scratch_requirements();
+let mut scratch = RequestScratch::new(fragment, deferred)?;
+// After decoder.advance(&mut input, eof, &mut scratch) returns Event(event):
+let mut text = match &event {
+    RequestEvent::TextFragment(len) => &scratch.text()[..*len],
+    _ => &[],
+};
+encoder.accept(event)?;
+// Repeat encoder.advance(&mut text, &mut output) until NeedEvent,
+// flushing each reported output prefix before reusing output storage.
+```
+
+`cargo test -p adapter --test request_scratch` verifies zero allocations during configured production translation, scratch-address reuse across attempts, pending fragments across canceled partial flushes, split escapes/Unicode, and rejection of invalid scratch sizes or text suffix contracts.

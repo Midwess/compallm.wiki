@@ -25,7 +25,7 @@ Decoder `new(fragment_bytes, deferred_text_bytes)` returns a configuration resul
 
 Parse strings across arbitrary reader boundaries, validating raw UTF-8 and decoding escapes/surrogates incrementally. Keep only bounded fragment/deferred storage, finite grammar/control metadata, and a small scalar carry. Supported keys/roles/types require only bounded control strings; unknown controls fail explicitly. Source/target model identifiers are limited to 1024 UTF-8 bytes. Validate/discard source model bytes incrementally. Each advance consumes at most a bounded source-byte budget or emits one event, with no whole-document/message parsing or event collection.
 
-The selected [state-only request codec refactor](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation#adapter-contracts) places decoded fragments and role-late text in caller-owned RequestScratch. Production TextFragment events carry a length referring to scratch, not owned Bytes. Direct codec consumers must retain that scratch until encoding finishes. Unescaping/escaping still writes bytes; this is not zero-copy translation. Reader/request-total size limits remain external. Implementation of this refactor is planned.
+The [state-only request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation#adapter-contracts) place decoded fragments and role-late text in caller-owned RequestScratch. Production TextFragment events carry a length referring to scratch, not owned Bytes. Direct codec consumers must retain that scratch until encoding finishes. Unescaping/escaping still writes bytes; this is not zero-copy translation. Reader/request-total size limits remain external.
 
 ## Encoding and model selection
 
