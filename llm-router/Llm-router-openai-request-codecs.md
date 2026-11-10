@@ -6,7 +6,7 @@
 
 The adapter implements separate request encoder/decoder pairs for Chat Completions and Responses using the existing text-message event vocabulary. Response JSON/SSE codecs, tools, media, and complete provider compatibility remain outside scope. Provider calls, model resolution, and HTTP handling remain caller responsibilities.
 
-Public types in `adapter::t2t::openai::request` are `ChatCompletionsRequestDecoder`, `ChatCompletionsRequestEncoder`, `ResponsesRequestDecoder`, and `ResponsesRequestEncoder`. Each implements the existing request codec trait and works with the translator's setters and next/translate/flush steps. Nothing is serialized to replay storage.
+Public types in `adapter::t2t::openai::request` are `OpenAICompletionRequestDecoder`, `OpenAICompletionRequestEncoder`, `OpenAIResponseRequestDecoder`, and `OpenAIResponseRequestEncoder`. Completion types handle Chat Completions; Response types handle Responses request bodies. Each implements the existing request codec trait and works with the translator's setters and next/translate/flush steps. Nothing is serialized to replay storage.
 
 ## Supported request subset
 

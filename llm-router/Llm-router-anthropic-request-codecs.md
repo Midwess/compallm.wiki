@@ -6,7 +6,7 @@
 
 Anthropic Messages request codecs use existing text-message events and bounded incremental JSON machinery shared with OpenAI. The adapter implements this text-only subset. Response/SSE, HTTP, credentials, tools, media, and full API compatibility remain outside scope.
 
-Public types are `adapter::t2t::anthropic::request::MessagesRequestDecoder` and `MessagesRequestEncoder`. They implement existing request codec traits and work with the translator's next/translate/flush loop.
+Public types are `adapter::t2t::anthropic::request::AnthropicRequestDecoder` and `AnthropicRequestEncoder`. They handle Messages request bodies, implement existing request codec traits, and work with the translator's next/translate/flush loop.
 
 ## Supported input
 
