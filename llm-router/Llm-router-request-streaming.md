@@ -4,7 +4,7 @@
 
 ## Contract
 
-Request-side streaming configuration is planned for standard OpenAI Chat, Responses, compatible Chat (copenai), and Anthropic Messages codecs. It configures the upstream response mode, not the way a request body is read. SSE response decoding, event translation, HTTP content types, cancellation, and client response commitment remain outside scope.
+Standard OpenAI Chat, Responses, compatible Chat (copenai), and Anthropic Messages request codecs support streaming configuration. It configures the upstream response mode, not the way a request body is read. SSE response decoding, event translation, HTTP content types, cancellation, and client response commitment remain outside scope.
 
 StreamingConfiguration { stream: bool, include_usage: Option<bool> } is separate from Text2TextTranslatorConfiguration.max_output_tokens. Its default is false with no explicit usage option. RequestEvent::Streaming carries resolved settings outside messages, at most once. Native decoders emit it at root completion when stream or Chat stream_options was supplied, after validating their combination regardless of field order. Missing streaming fields leave the encoder's nonstreaming default unchanged. Token configuration events cannot reset streaming settings, and streaming events cannot reset token budgets.
 
@@ -22,4 +22,4 @@ Encoders emit stream and applicable usage settings during finalization, after me
 
 Parsing uses fixed boolean/options state with existing scratch, transport buffers, and work bounds. No conversation, event list, or serialized options buffer is collected. EOF validation precedes output finalization; failed attempts may have already written partial bytes and must be discarded. Replay retains original request bytes only.
 
-Tests exercise native protocol pairings, compatible Chat round trips and native-to-compatible encoding, settings before/after messages, one-byte boundaries, true/false/null/empty options, duplicate and conflicting fields, token-budget independence, and direct encoder event guards. No provider calls, application startup, or migrations are required.
+Run cargo test -p adapter --test request_streaming --test request_scratch. Tests exercise native protocol pairings, compatible Chat round trips and native-to-compatible encoding, settings before/after messages, one-byte boundaries, true/false/null/empty options, duplicate and conflicting fields, token-budget independence, direct encoder guards, and allocation-free processing. No provider calls, application startup, or migrations are required.
