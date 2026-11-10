@@ -26,6 +26,6 @@ Signout revokes only the selected session through Core. Cookie delivery clears c
 
 ## Responsibilities and open contracts
 
-Core owns identity, memberships, sessions, and business validation. PostgreSQL owns scoped reads, conditional writes, and concurrency guards. Axum and GraphQL own transport and verified request context. Portal owns form state, cancellation, and navigation; components cannot grant access.
+Core organizes authentication under `authentication` and organization permission checks under `authorization`. Core owns identity, memberships, sessions, and business validation. PostgreSQL owns scoped reads, conditional writes, and concurrency guards. Axum and GraphQL own transport and verified request context. Portal owns form state, cancellation, and navigation; components cannot grant access.
 
 The [GraphQL transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport) defines operation/error contracts and enforces a generic single-root mutation limit at the endpoint. Provider discovery visibility and Cedar business operations remain separate. OAuth linking, sensitive-operation reauthentication, and single-use OTP enforcement remain separate decisions. See [application API](https://github.com/Midwess/compallm/wiki/API-reference), [email login](https://github.com/Midwess/compallm/wiki/Login-email), and [authentication integration](https://github.com/Midwess/compallm/wiki/Login-interface).
