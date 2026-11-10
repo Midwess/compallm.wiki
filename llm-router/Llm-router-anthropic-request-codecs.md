@@ -8,6 +8,8 @@ Anthropic Messages request codecs use existing text-message events and bounded i
 
 Public types are `adapter::t2t::anthropic::request::AnthropicRequestDecoder` and `AnthropicRequestEncoder`. They handle Messages request bodies, implement existing request codec traits, and work with the translator's next/translate/flush loop.
 
+[Structured output settings](https://github.com/Midwess/compallm/wiki/Llm-router-structured-output) support output_config.format and map native schema constraints to OpenAI strict mode. Schema-free JSON mode is unsupported on this target.
+
 ## Supported input
 
 Require nonempty model, positive u32 max_tokens, and nonempty messages with user/assistant roles and string content. Optional stream is boolean. Top-level system is a string translated into one leading system message, including empty-text boundaries.

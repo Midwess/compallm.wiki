@@ -8,6 +8,8 @@ CompatibleOpenAIRequestDecoder and CompatibleOpenAIRequestEncoder implement the 
 
 The compatible profile accepts Chat-style messages with function tools and reasoning extensions documented by [OpenRouter](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens). It does not claim universal OpenAI-compatible provider support. Callers select endpoints and model capabilities; the codec performs no model lookup, network calls, tool execution, or credential inspection.
 
+[Structured output settings](https://github.com/Midwess/compallm/wiki/Llm-router-structured-output) add response_format and the optional provider.require_parameters gate without collecting schemas. Other provider-routing preferences remain unsupported.
+
 ## Supported body
 
 Require nonempty model and messages. Accept a stream boolean, stream_options.include_usage, tools, tool_choice, parallel_tool_calls, and positive u32 max_completion_tokens or deprecated max_tokens, never both. The encoder replaces the model and finalizes token and [streaming configuration](https://github.com/Midwess/compallm/wiki/Llm-router-request-streaming) after other fields. Explicit token limits override configuration. Unknown fields/options are rejected. SSE response translation remains unimplemented.

@@ -75,7 +75,7 @@ Consumers bypassing the translator choose positive fragment capacity and nonnega
 let mut scratch = RequestScratch::new(16 * 1024, 16 * 1024)?;
 // After decoder.advance(&mut input, eof, &mut scratch) returns Event(event):
 let mut text = match &event {
-    RequestEvent::TextFragment(len) => &scratch.text()[..*len],
+    RequestEvent::TextFragment(len) | RequestEvent::SchemaFragment(len) => &scratch.text()[..*len],
     _ => &[],
 };
 encoder.accept(event)?;

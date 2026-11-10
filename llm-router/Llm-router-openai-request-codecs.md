@@ -8,6 +8,8 @@ The adapter implements separate request encoder/decoder pairs for Chat Completio
 
 The separate [compatible Chat profile](https://github.com/Midwess/compallm/wiki/Llm-router-compatible-openai-requests) defines function tools and reasoning extensions without broadening these standard codecs.
 
+[Structured output settings](https://github.com/Midwess/compallm/wiki/Llm-router-structured-output) map response_format and text.format through incremental schema events, with explicit mode and field-order constraints.
+
 Public types in `adapter::t2t::openai::request` are `OpenAICompletionRequestDecoder`, `OpenAICompletionRequestEncoder`, `OpenAIResponseRequestDecoder`, and `OpenAIResponseRequestEncoder`. Completion types handle Chat Completions; Response types handle Responses request bodies. Each implements the existing request codec trait and works with the translator's setters and next/translate/flush steps. Nothing is serialized to replay storage.
 
 ## Supported request subset

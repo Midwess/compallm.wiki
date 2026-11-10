@@ -118,4 +118,6 @@ The [Anthropic Messages request codecs](https://github.com/Midwess/compallm/wiki
 
 HTTP integrations must supply a borrowed-write target compatible with AsyncWrite and own network cancellation and response commitment. No inference endpoint is provided by the adapter.
 
+Schema settings use [native output-format wrappers](https://github.com/Midwess/compallm/wiki/Llm-router-structured-output) without buffering schemas.
+
 See [Router contracts](https://github.com/Midwess/compallm/wiki/Llm-router-contracts), [models and providers](https://github.com/Midwess/compallm/wiki/Model-models-and-providers), and [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway).
