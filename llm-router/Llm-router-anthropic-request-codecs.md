@@ -18,7 +18,7 @@ Reject duplicate keys, missing fields, unknown fields, content-block arrays, mes
 
 ## Encoding and configuration
 
-Decoder `new(fragment_bytes, deferred_text_bytes)` requires positive fragment bound; zero deferral permits only empty content before role. Encoder `new(model, configuration, fragment_bytes)` takes `Text2TextTranslatorConfiguration`, matching both OpenAI encoders. Require nonempty target model, positive `configuration.max_output_tokens`, and positive fragment bound. Model identifiers are limited to 1024 UTF-8 bytes.
+Decoder `new()` is infallible and also available through Default. Supplied scratch determines fragment and role-late capacities. The translator sizes each window from buffer_bytes, defaulting to 16 KiB; direct consumers choose RequestScratch capacities. Encoder `new(model, configuration)` takes Text2TextTranslatorConfiguration, matching both OpenAI encoders, without a duplicate fragment limit. Require nonempty target model and positive configuration.max_output_tokens. Model identifiers remain limited to 1024 UTF-8 bytes.
 
 Source `max_tokens` is preserved through `RequestEvent::Configuration`, mapping it to the target API's output-token field. `Text2TextTranslatorConfiguration.max_output_tokens` defaults to 32768 and supplies a fallback when an OpenAI source omits its limit; explicit source limits replace that fallback. Encode the budget after the messages array so late source fields need no conversation buffering. See [shared output-token configuration](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs#output-token-configuration) for validation, aliases, and event ordering. Source model is still validated and deliberately replaced by the target model.
 
@@ -28,7 +28,7 @@ Emit canonical Messages JSON with configured model, `max_tokens`, `stream:false`
 
 Share incremental string unescaping, UTF-8 validation, JSON escaping, and message state machines with OpenAI. [State-only codecs](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation#adapter-contracts) put bounded fragments and role-late text in translator-owned scratch. Codecs retain constant-size parser/serializer state and borrow target model configuration; never collect whole messages, conversations, or event lists. Decoder advance consumes at most 4096 source bytes or emits one event. Encoder advance consumes a borrowed text suffix and emits at most 4096 bytes, supporting one-byte output slices. Fragments may split UTF-8 scalars.
 
-NeedEvent must precede encoder accept/finish. Errors are terminal. Fresh attempts require fresh codecs. Transport buffers do not bound codec-owned fragments or reader-internal storage; total request limits remain caller responsibilities.
+NeedEvent must precede encoder accept/finish. Errors are terminal. Fresh attempts require fresh codecs. Scratch bounds decoded fragments and deferred text; total request limits and reader-internal storage remain caller responsibilities.
 
 Run `cargo test -p adapter --test anthropic_requests` for round trips, cross-provider translation, system handling, token-budget preservation and fallback, arbitrary boundaries, Unicode, malformed input, limits, and event-order failures. No HTTP calls, migrations, or startup required.
 
