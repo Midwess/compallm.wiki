@@ -10,6 +10,8 @@ PostgreSQL Row-Level Security (RLS) will restrict protected reads. Cedar remains
 
 RLS migrations, roles, scoped settings and query integration are planned. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
 
+The initial scope covers the organization-wide `member.list`, `role.list`, `group.list`, `provider.list` and `model.list` actions. Install and enable their RLS policies together with the request-authority bridge. Existing sign-in, snapshot rebuilding and service writes must continue to operate under their own trusted database access; protected query callers must use an RLS-subject role.
+
 ## Cedar to RLS
 
 For an organization-wide `provider.list` operation:
@@ -63,9 +65,9 @@ borrow pooled connection → bind verified authority → execute query/batch
   → clear authority safely → return connection
 ```
 
-[PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) uses transaction-local settings that reset at completion. Options are a short transaction for context setup and the query/batch, or an explicitly acquired connection whose session context is reset before release. Errors and cancellation must never return a connection with another request's authority. The mechanism remains undecided.
+[PostGraphile pgSettings](https://postgraphile.org/postgraphile/5/config/overview/#pgsettings) uses transaction-local settings that reset at completion. For protected reads, explicitly acquire a connection, set the verified request context and reset it before release without starting a read transaction. If setup, execution or reset fails or is cancelled, discard the connection unless cleanup has completed. Never return a connection carrying request authority to the pool.
 
-Both options preserve pool concurrency. Separate SET and SELECT calls through SeaORM's pooled DatabaseConnection may use different connections and cannot establish this scope. Measure setup/reset roundtrips, checkout duration and pool waits. Isolate connections for nested or concurrent fields; never hold them across unrelated external calls. Transaction-local settings need a decision against our write-grouping transaction convention; do not wrap the entire request in a transaction.
+Separate SET and SELECT calls through SeaORM's pooled DatabaseConnection may use different connections and cannot establish this scope. Measure setup/reset roundtrips, checkout duration and pool waits. Isolate connections for nested or concurrent fields; never hold them across unrelated external calls or reserve one for an entire request.
 
 Give exposed protected tables explicit policies and document public access. Runtime roles must be subject to RLS: superusers and BYPASSRLS roles bypass it; owners normally bypass it unless FORCE RLS applies. Separate deployment privileges.
 
@@ -82,6 +84,6 @@ Credentials and private columns also need safe projections and database privileg
 
 ## Gates and verification
 
-Before implementation, resolve the connection protocol, action-to-query mapping, denied-read behavior (forbidden versus empty result), private-field boundaries and service write interaction. Organization-wide booleans cannot represent permits and forbids for individual resources. Those reads need a separately proven scope representation.
+Before exposing protected queries, resolve denied-read behavior (forbidden versus empty result), private-field boundaries and service write interaction. Organization-wide booleans cannot represent permits and forbids for individual resources. Those reads need a separately proven scope representation.
 
 Verify that omitted filters cannot expose foreign rows, missing or denied context exposes nothing, and concurrent requests cannot share authority. Direct and group permits and forbids must agree with Cedar. Cover invalidation, errors/cancellation, nested reads, counts, pagination and mutation payloads. PostgreSQL combines permissive policies with OR and restrictive policies with AND. Review policy combinations so another policy cannot widen scope. [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)
