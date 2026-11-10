@@ -10,11 +10,11 @@ Public types are `adapter::t2t::anthropic::request::AnthropicRequestDecoder` and
 
 ## Supported input
 
-Require nonempty string `model`, positive integer `max_tokens` within `u32`, and nonempty `messages` array. Messages have `role` equal to `user` or `assistant` and string `content`. Optional `stream` must be false. Optional top-level `system` is a string translated into one leading system message, including boundaries for empty text.
+Require nonempty model, positive u32 max_tokens, and nonempty messages with user/assistant roles and string content. Optional stream is boolean. Top-level system is a string translated into one leading system message, including empty-text boundaries.
 
 Object field order is unrestricted except that `system`, when present, must precede `messages`. This restriction avoids retaining a conversation to reorder system events. Content preceding its role is accepted within the configured decoded-text deferral limit. Consecutive user or assistant messages are preserved; provider-side merging/defaults are not normalized.
 
-Reject duplicate keys, missing fields, unknown fields, content-block arrays, message-level system roles, tools, media, sampling settings, streaming, malformed/truncated JSON, invalid Unicode, and trailing non-whitespace. Completion requires validated source EOF. Late errors can follow partial target output; callers must discard failed attempts.
+Reject duplicates, missing/unknown fields, content-block arrays, message-level system roles, tools, media, sampling, stream:null, malformed/truncated JSON, invalid Unicode, and trailing invalid data. Completion requires validated EOF. Discard failed partial attempts. [Streaming settings](https://github.com/Midwess/compallm/wiki/Llm-router-request-streaming) preserve the stream boolean; Chat-only usage options are omitted on this target. SSE response translation remains separate.
 
 ## Encoding and configuration
 
@@ -22,7 +22,7 @@ Decoder `new()` is infallible and also available through Default. Supplied scrat
 
 Source `max_tokens` is preserved through `RequestEvent::Configuration`, mapping it to the target API's output-token field. `Text2TextTranslatorConfiguration.max_output_tokens` defaults to 32768 and supplies a fallback when an OpenAI source omits its limit; explicit source limits replace that fallback. Encode the budget after the messages array so late source fields need no conversation buffering. See [shared output-token configuration](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs#output-token-configuration) for validation, aliases, and event ordering. Source model is still validated and deliberately replaced by the target model.
 
-Emit canonical Messages JSON with configured model, `max_tokens`, `stream:false`, optional leading `system`, and role/string-content `messages`. Accept at most one system message before conversation messages, and one text part per message. Require at least one completed user/assistant message. Reject misplaced system messages and malformed event order.
+Emit canonical Messages JSON with target model, optional leading system, and role/string-content messages. Finalize max_tokens and stream after messages. Accept one leading system message and one text part per message. Require at least one completed user/assistant message. Reject misplaced system messages and invalid event order.
 
 ## Bounds and verification
 

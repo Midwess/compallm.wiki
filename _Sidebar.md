@@ -24,6 +24,7 @@
   - [Stream adaptation and replay](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation)
   - [OpenAI request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs)
   - [Compatible OpenAI requests](https://github.com/Midwess/compallm/wiki/Llm-router-compatible-openai-requests)
+  - [Request streaming configuration](https://github.com/Midwess/compallm/wiki/Llm-router-request-streaming)
   - [Anthropic request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-anthropic-request-codecs)
   - [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay)
   - [Byte-stream orchestration](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration)

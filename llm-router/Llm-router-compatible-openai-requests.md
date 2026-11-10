@@ -10,7 +10,7 @@ The compatible profile accepts Chat-style messages with function tools and reaso
 
 ## Supported body
 
-Require a nonempty model and nonempty messages array. Accept optional stream:false, tools, tool_choice, parallel_tool_calls, and a positive u32 max_completion_tokens or deprecated max_tokens alias, never both. The encoder replaces the source model, writes stream:false, and finalizes the effective max_completion_tokens after the other fields. Explicit source token limits override configuration. Unknown request fields and streaming are rejected, not silently discarded.
+Require nonempty model and messages. Accept a stream boolean, stream_options.include_usage, tools, tool_choice, parallel_tool_calls, and positive u32 max_completion_tokens or deprecated max_tokens, never both. The encoder replaces the model and finalizes token and [streaming configuration](https://github.com/Midwess/compallm/wiki/Llm-router-request-streaming) after other fields. Explicit token limits override configuration. Unknown fields/options are rejected. SSE response translation remains unimplemented.
 
 Message roles are system, developer, user, assistant, and tool. Content may be a string or an array of text parts {type:"text",text}; assistant tool/reasoning turns may omit content or use null. Tool messages require tool_call_id and nonnull text content. Assistant tool_calls contain nonempty id, type:"function", and function:{name,arguments}, with arguments carried as a string. Preserve identifiers, order, argument bytes, and text results; do not invent IDs, execute calls, repair missing results, or keep an unbounded call-ID registry. Conversation-level call/result pairing is a caller responsibility.
 

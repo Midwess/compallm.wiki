@@ -14,12 +14,12 @@ Public types in `adapter::t2t::openai::request` are `OpenAICompletionRequestDeco
 
 | Format | Accepted body |
 | --- | --- |
-| Chat Completions | Required nonempty string `model`; required nonempty `messages` array of `{role, content}` objects with string content; optional `stream: false`. |
-| Responses | Required nonempty string `model`; required `input` as a string or nonempty array of `{role, content}` objects with string content; message `type` may be omitted or `"message"`; optional `stream: false`. |
+| Chat Completions | Required nonempty string model; nonempty messages array with role/string content; optional stream boolean and stream_options.include_usage. |
+| Responses | Required nonempty string model; string input or nonempty role/string-content message array; optional message type:"message" and stream boolean. |
 
 Roles are system, user, and assistant. Responses string input becomes one user message. Each string produces MessageStarted, TextStarted, bounded TextFragment events, TextEnded, and MessageEnded; empty strings still produce their boundaries. JSON object field order is unrestricted within the deferral limit below. Duplicate keys, missing fields, malformed/truncated JSON, invalid UTF-8 or Unicode escapes, invalid surrogate pairs, and trailing non-whitespace are rejected. Finished requires actual validated source EOF.
 
-Unknown fields and unsupported shapes fail explicitly, never silently disappear. This includes developer/tool roles, content-part arrays, Responses instructions and conversation references, previous responses, tool definitions/calls, media, sampling settings, and stream true/null. Output-token limits follow the shared configuration contract below.
+Unknown fields and shapes fail explicitly. Developer/tool roles, content-part arrays, Responses instructions/references, tools, media, sampling, and stream:null remain unsupported. Output-token limits follow the contract below. [Streaming configuration](https://github.com/Midwess/compallm/wiki/Llm-router-request-streaming) independently maps stream and Chat usage options without implementing SSE responses.
 
 ## Streaming and bounds
 
@@ -41,7 +41,7 @@ Chat accepts optional `max_completion_tokens`, including deprecated `max_tokens`
 
 Encode the effective value as Chat `max_completion_tokens`, Responses `max_output_tokens`, or Anthropic `max_tokens`. Emit this field during finalization, after the message array, so source fields arriving after messages remain translatable without buffering content or writing duplicate keys. Preserve the numeric budget across providers; reasoning-token accounting and model capability equivalence are not guaranteed.
 
-Emit canonical JSON with the configured model, stream false, and an array of role/string-content messages (`messages` for Chat, `input` with message type for Responses). Preserve message order. Accept one text part per message; reject malformed event ordering, a second text part, inconsistent pending-text lengths, incomplete UTF-8 at TextEnded, or invalid finalization. Request completion requires at least one completed message. Other provider defaults are not normalized; preserving text is not a claim of complete cross-API behavior equivalence.
+Emit canonical JSON with the target model and role/string-content messages (messages for Chat, input with message type for Responses). Finalize token and streaming settings after messages. Preserve message order. Accept one text part per message; reject invalid event order, a second text part, inconsistent pending text, incomplete UTF-8, or invalid finalization. Require at least one completed message. Other provider defaults are not normalized; preserving text does not imply complete cross-API equivalence.
 
 Escape text/model bytes directly into caller output slices, including slices one byte long. Accept retains only event metadata; advance borrows pending text, advances its consumed suffix, and validates UTF-8 while emitting at most 4096 output bytes. Retain constant-size syntax/escape/number-formatting progress, never fragments or serialized bodies. UTF-8 fragments may split a scalar across events. NeedEvent must actually be observed before accept/finish. Errors are terminal. Late validation can follow partial target output; discard failed attempts rather than treating partial bytes as a complete request.
 

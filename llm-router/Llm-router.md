@@ -112,7 +112,7 @@ Translation events remain transient. [Request replay](https://github.com/Midwess
 
 ## HTTP integration
 
-[State-only request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation#adapter-contracts) keep fragment and role-late storage in translator-owned scratch, each window sized by buffer_bytes and allocated at construction. Codec constructors take no buffer limits; decoders use supplied scratch capacities and encoders consume borrowed text incrementally. Scratch stays stable across pending events and canceled flushes. Output-token configuration and response contracts are unchanged.
+[State-only request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation#adapter-contracts) use translator-owned scratch allocated at construction from buffer_bytes. Codec constructors take no buffer limits. Scratch stays stable across pending events and canceled flushes. [Request streaming configuration](https://github.com/Midwess/compallm/wiki/Llm-router-request-streaming) maps stream/usage options independently of token limits; response/SSE processing remains unimplemented.
 
 The [Anthropic Messages request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-anthropic-request-codecs) share bounded JSON machinery and require leading-only system text. Shared [output-token configuration](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs#output-token-configuration) defaults to 32768; explicit source limits override it. Encoders finalize the mapped token field after messages without buffering conversations. Target model remains explicitly configured.
 
