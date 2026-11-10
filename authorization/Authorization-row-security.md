@@ -52,11 +52,13 @@ PostgreSQL sees SELECT commands, while list, detail and nested fields may requir
 
 ## Connections and services
 
-The PostgreSQL crate owns connections, settings, queries and failure cleanup. Core remains independent of PostgreSQL types. Public requests retain lazy authentication; protected reads require initialized authority.
+Each request enters its own Core `DbContext` scope. `DbContext::default()` supplies the shared pool without user authority; `DbContext::current()` fails without an active scope. After verifying identity and freshness, the request applies `.restrict(membership)` before protected work. The restriction holds immutable, organization-bound authority. Public requests need no member authority; protected work fails closed without it.
 
-Prepare authority once per request. Borrow a pooled connection for a protected query or small compatible batch, then return it. Do not reserve one per user or entire HTTP/GraphQL request.
+Services obtain `DbContext::current()` when starting work instead of retaining a context in constructors. Nested calls and transactions retain the restriction. Explicitly scope background and spawned tasks. The PostgreSQL crate owns connections, settings, queries and cleanup; Core has no PostgreSQL types.
 
-Independent queries run concurrently on pool connections; excess operations wait. Each physical connection executes commands sequentially, so thousands of pending operations do not imply thousands executing at once. [SeaORM connection pooling](https://www.sea-ql.org/SeaORM/docs/install-and-config/connection/)
+Prepare authority once per request. For each protected query or small batch, evaluate its action, borrow a pooled connection, and bind the resulting RLS scope. Return the connection after cleanup; do not reserve it per user or entire request. Concurrent fields must not change each other's action or organization scope.
+
+Independent queries run concurrently on pool connections; excess work waits. A physical connection executes commands sequentially, so pending operations do not all execute simultaneously. [SeaORM connection pooling](https://www.sea-ql.org/SeaORM/docs/install-and-config/connection/)
 
 The intended lifecycle is:
 
@@ -75,12 +77,11 @@ Credentials and private columns also need safe projections and database privileg
 
 ## Performance practices from PostGraphile
 
-- Keep predicates simple. Index ownership, relationship, filter and ordering columns for the queries we run. Foreign keys do not automatically receive indexes. Prefer SQL helpers the planner can inspect when functions are needed. [Best practices](https://postgraphile.org/postgraphile/5/best-practices/)
-- PostGraphile favors table SELECT grants and relations split at permission boundaries because its generated queries and computed fields use whole rows. Apply that guidance only to safe read relations; do not grant access to provider secrets. A SECURITY DEFINER helper that bypasses RLS needs independent authorization and privilege review, not merely a faster benchmark.
-- Avoid policy functions that receive each row and repeatedly load authority. Compute values that do not depend on the row outside that loop. Use EXPLAIN to check whether a subquery or helper is reused. [Function guidance](https://postgraphile.org/postgraphile/5/functions/)
-- Inspect actual plans. PostGraphile reported production regressions involving generated SQL and suboptimal RLS policies; materialized CTEs fixed particular plans. Investigate our plans before choosing that technique. [Production experience](https://www.postgraphile.org/news/2026-10-28-v5.2-published/)
-- Batch compatible reads and avoid duplicate fetches, connections and roundtrips while preserving caller scope. PostGraphile reports these optimizations; our Juniper/SeaORM stack needs its own batching.
-- Compare EXPLAIN (ANALYZE, BUFFERS), pagination/counts, nested reads, pool occupancy and context-setup latency with equivalent explicit filters. RLS does not guarantee faster queries.
+- Keep predicates simple; index ownership, relationships, filters and ordering. Foreign keys do not automatically receive indexes. Prefer planner-visible SQL helpers. [Best practices](https://postgraphile.org/postgraphile/5/best-practices/)
+- PostGraphile favors table SELECT grants and separate relations at permission boundaries because its generated queries use whole rows. Apply that only to safe read relations, never provider secrets. SECURITY DEFINER helpers bypassing RLS need independent authorization and privilege review.
+- Avoid policy functions that receive each row and repeatedly load authority. Compute row-independent values outside the loop and use EXPLAIN to verify reuse. [Function guidance](https://postgraphile.org/postgraphile/5/functions/)
+- PostGraphile fixed particular RLS plan regressions using materialized CTEs and reduced duplicate fetches, connections and roundtrips. Inspect our plans; implement caller-scoped batching in Juniper/SeaORM where useful. [Production experience](https://www.postgraphile.org/news/2026-10-28-v5.2-published/)
+- Compare EXPLAIN (ANALYZE, BUFFERS), pagination/counts, nested reads, pool occupancy and context-setup latency against explicit filters. RLS does not guarantee faster queries.
 
 ## Gates and verification
 
