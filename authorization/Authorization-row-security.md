@@ -10,7 +10,7 @@ PostgreSQL Row-Level Security (RLS) will restrict protected reads. Cedar remains
 
 The scoped PostgreSQL adapter and RLS migration are under development; HTTP request integration remains incomplete. Restricted transactions use transaction-local authority settings. Performance against equivalent explicit filters remains unmeasured. The design adapts [PostGraphile's security approach](https://postgraphile.org/postgraphile/5/security/); the Cedar integration is application-specific.
 
-The initial scope covers the organization-wide `member.read`, `role.read`, `group.read`, `provider.read` and `model.read` actions. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
+The data-protection scope covers the application-defined read and write actions, resource IDs, enabled-model conditions, Owner-role exclusions and organization-scoped relationships. Service authorization is separate work. The PostgreSQL-owned `Rls` representation prepares every defined action; policy migrations and connection enforcement remain pending. Install and enable their RLS policies together with the request-authority bridge. Protected reads use a separate restricted database role that is subject to RLS. Existing sign-in, snapshot rebuilding and service writes retain trusted internal database access; do not expose that access to protected query callers.
 
 ## Cedar to RLS
 
@@ -25,18 +25,15 @@ Verified credentials and primary session freshness
   → RLS restricts visible provider rows
 ```
 
-Evaluate supported organization-wide read actions lazily once per request scope and bind their decisions to each protected connection. Callers do not select an action for individual reads. Preserve explicit forbids; deny missing authority and policy preparation or evaluation failures. Frontend values and unchecked role names cannot grant access.
+`Rls::try_from(&MemberPermission)` prepares an immutable permission set using the verified member's current policies and entity ancestry. Direct and group-inherited principal membership is resolved during preparation. Each typed action has separate permit and forbid conditions, including an explicit organization boundary. Missing permits deny access; matching forbids override permits.
 
-Rust could set `app.organization_id = 42` and `app.can_read_providers = true` on the connection. A migration would install a SQL policy that reads these temporary settings. PostgreSQL trusts the backend and cannot detect a deliberately false Cedar decision.
+Supported conditions cover resource identity and ancestry, entity type, organization and related-entity equality, enabled attributes, and AND/OR/NOT combinations. This covers the current built-in policies and specific-resource grants such as editing model 17 in organization 42. Unsupported expressions fail the complete conversion; they are never ignored or converted into broad permission. Role policy publication must enforce this supported subset before rollout.
 
-The conceptual provider SELECT predicate is:
+`settings()` returns `app.organization_id`, `app.rls_version = 1`, and `app.<action name>` entries containing JSON permit/forbid conditions. For example, `app.model.configuration.update` can preserve a grant restricted to `Compallm::Model::"42:17"`. Settings contain prepared data; PostgreSQL does not execute their text as SQL.
 
-```text
-row.organization_id equals verified organization
-AND trusted provider.read decision is true
-```
+Handwritten migrations own table policies, field/operation boundaries, and the SQL predicates consuming this versioned data. They must bind resource/context fields to actual rows and related records, require the active organization, combine permits with OR, and reject matching forbids. They must reject absent, invalid or unknown-version settings. The representation alone does not enforce database access. The existing draft boolean policies are incompatible with this settings format and must not be activated unchanged.
 
-PostgreSQL incorporates this condition into the query plan without evaluating Cedar per row. Check the plan for index use and repeated expression costs.
+Resolve request-dependent grants before acquiring a protected connection. Keep installed predicates planner-visible and index organization, resource and relationship keys. No SQL generator or per-row Cedar evaluator is required. Query plans, settings overhead and cleanup still require verification.
 
 ## Migrations and role changes
 
@@ -85,6 +82,6 @@ Provider read includes stored credentials and secret-header values. Role policy 
 
 ## Gates and verification
 
-Denied resource reads return an empty result through row filtering. Resolve service write interaction before exposing protected queries. Organization-wide booleans cannot represent permits and forbids for individual resources. Those reads need a separately proven scope representation.
+Denied resource reads return an empty result through row filtering. Resolve service write interaction before exposing protected queries. Verify the prepared permission representation against database policies for both organization-wide and individual-resource access.
 
 Verify that omitted filters cannot expose foreign rows, missing or denied context exposes nothing, and concurrent requests cannot share authority. Direct and group permits and forbids must agree with Cedar. Cover invalidation, errors/cancellation, nested reads, counts, pagination and mutation payloads. PostgreSQL combines permissive policies with OR and restrictive policies with AND. Review policy combinations so another policy cannot widen scope. [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)
