@@ -8,7 +8,7 @@ Accepted: the frontend generates Cedar policy source and lets authorized users
 inspect or edit that same source directly. Policy-write APIs accept a Cedar rules
 string, which Core parses and validates. Visual and source editing share one
 canonical unsaved source draft and synchronize in both directions. Implementation
-is planned; the Penpot task demonstrates the interactions before application work.
+of the browser editor remains planned. Role creation accepts canonical source through GraphQL; policy editing and source-inspection operations remain pending.
 
 ## Source contract and responsibilities
 
@@ -32,7 +32,7 @@ Frontend controls build Cedar, and direct edits update those controls through
 Cedar parsing. The server does not reconstruct policies from a visual-editor DTO
 or trust frontend validation. Rust parses the submitted policy set using
 `cedar-policy`, validates it against the application-owned schema, and authorizes
-the writer, organization/resource scope, and delegation ceiling. Merely parsing a
+the writer and organization/resource scope. A caller with `role.create` may publish supported policies broader than the caller's current grants; publishing does not require a permission-subset proof. Merely parsing a
 well-formed `permit` cannot grant the caller authority to publish it. System-owned
 rules and organization isolation cannot be replaced through a role-policy write.
 
@@ -54,8 +54,7 @@ valid storage for a role granting nothing. Role construction validates Cedar syn
 rejects unlinked templates, and strictly validates the source against the Core schema
 before generating its ID. It preserves the input source; these checks do not establish
 actor authority or organization scope. PostgreSQL does not parse Cedar. The
-future publication service validates source, organization scope, and writer authority
-before persistence and affected-session invalidation. Preserve source verbatim.
+creation service checks `role.create`, rejects unsupported row-security expressions, and persists the exact source. New roles have no member assignments and do not invalidate existing sessions. Future policy updates must apply source and affected-session invalidation atomically. Preserve source verbatim.
 Roles and groups have no edit revisions or optimistic-lock counters; the only
 persisted authorization version belongs to user sessions. Cache parsed policy
 sets by accepted source content hash, role identity, and compatible schema.
@@ -63,7 +62,7 @@ sets by accepted source content hash, role identity, and compatible schema.
 The role-table migration is schema-only and must not be executed as part of
 ordinary verification. [Assignment/group tables](https://github.com/Midwess/compallm/wiki/Authorization-role-storage)
 define the role/group records, default-role bootstrap, and membership enum
-replacement. Runtime policy publication and enforcement remain separate work.
+replacement. Role creation and metadata reads are implemented; editing, source inspection, and assignment workflows remain separate work.
 
 ## Bidirectional editing and draft integrity
 
@@ -86,7 +85,7 @@ Incomplete or invalid code stays in the unsaved draft with source diagnostics.
 Do not project it into seemingly valid controls, restore older source silently,
 or save it. Identify the last valid projection as stale and retain the user's
 code while they repair it. Browser parse/schema validation improves feedback;
-server parsing, schema validation, and delegation checks decide whether a save is
+server parsing, schema validation, supported data-protection checks, and action authorization decide whether a save is
 accepted. Detailed application field-error messages remain governed by the shared
 Rust contract; parser diagnostics are Cedar syntax/schema feedback, not a new UI
 business-validation implementation.

@@ -6,19 +6,57 @@
 
 Use one POST /api/graphql endpoint with a single JSON request: query, optional variables, and optional operationName. Application before_routes owns routing, middleware and body limits; endpoint.rs handles bounded JSON, generic execution constraints, Juniper execution and the response. GET, transport batches, subscriptions and a browser IDE remain disabled.
 
-Restore the seven previously mounted authentication capabilities:
+Authentication operations:
 
 | GraphQL field | Credential policy | Result |
 | --- | --- | --- |
-| Query.session | Current user access, eligible cookie renewal | String session/user/organization IDs and organization name |
-| Mutation.signupEmailRequest(input: EmailInput!) | Public | Email challenge lifetime; token only in TOKEN delivery |
-| Mutation.signinEmailRequest(input: EmailInput!) | Public | Same challenge contract, requiring an existing active account |
-| Mutation.signupEmailConfirm(input: EmailCodeInput!) | Verified encrypted OTP | Access/refresh lifetimes and optional token values |
-| Mutation.signinEmailConfirm(input: EmailCodeInput!) | Verified encrypted OTP | Same credential result for an existing account |
-| Mutation.sessionRefresh | Explicit refresh Bearer only | Both credentials and lifetimes; no cookie changes |
-| Mutation.sessionRevoke | Current user access | Boolean acknowledgement; cookie-mode clears cookies after success |
+| Query.authentication.session | Current user access, eligible cookie renewal | String session/user/organization IDs and organization name |
+| Mutation.authentication.signupEmailRequest(input: EmailInput!) | Public | Email challenge lifetime; token only in TOKEN delivery |
+| Mutation.authentication.signinEmailRequest(input: EmailInput!) | Public | Same challenge contract, requiring an existing active account |
+| Mutation.authentication.signupEmailConfirm(input: EmailCodeInput!) | Verified encrypted OTP | Access/refresh lifetimes and optional token values |
+| Mutation.authentication.signinEmailConfirm(input: EmailCodeInput!) | Verified encrypted OTP | Same credential result for an existing account |
+| Mutation.authentication.sessionRefresh | Explicit refresh Bearer only | Both credentials and lifetimes; no cookie changes |
+| Mutation.authentication.sessionRevoke | Current user access | Boolean acknowledgement; cookie-mode clears cookies after success |
 
 Provider endpoints previously had documentation declarations but no mounted handlers. Their Rust GraphQL contracts remain available for generation; provider runtime operations, organization switching and OAuth remain separate work. The restoration is implemented. Mock-backed HTTP checks cover authentication; an opt-in live PostgreSQL check verifies the request-to-RLS bridge and clean pool reuse against an already-migrated database.
+
+## Role and group operations
+
+Queries use `organization.roles.get(id:)`, `organization.roles.list`,
+`organization.groups.get(id:)`, and `organization.groups.list`. Each requires fresh
+member authority and its corresponding `role.read` or `group.read` permission.
+The active organization comes from verified access. Lists return arrays ordered by
+ID; foreign or missing identities return null. Metadata reads never select or
+return role policy source.
+
+Mutations use `organization.roles.create(input: RoleCreateInput!)` and
+`organization.groups.create(input: GroupCreateInput!)`. The role input contains
+name, description, and canonical Cedar source. The group input contains name,
+description, and an array of role IDs. Rust trims names, applies shared validation,
+and checks Core permissions before writes. Returning creation metadata also
+requires the corresponding read permission.
+
+`role.create` allows publishing supported schema-valid policies even when their
+grants exceed the creator's current authority. The server preserves source exactly,
+rejects unlinked templates and unsupported row-security expressions before saving,
+and binds subsequent enforcement to the member's active organization. Custom roles
+never acquire the Owner marker.
+
+Group creation requires `group.create`. Initial role links additionally require
+`group.role.assign` with the actual group and role context, and `role.assign` for
+each role. Roles must belong to the active organization; at most 32 distinct roles
+can be linked. The group and its links commit together. New roles and groups have
+no member assignments, so creation does not alter existing session authority.
+
+Role creation returns ID, normalized name, and description. Group creation also
+returns the initial role IDs. Duplicate names return safe `CONFLICT` errors with
+status 409. Policy/schema/data-protection rejection returns `BAD_USER_INPUT` with
+status 400; unavailable state returns status 503. Authentication and forbidden
+errors retain the transport contract below.
+
+Portal currently loads role and group summaries through generated selections;
+editing, deletion, member assignment, policy-source inspection, and capability-aware
+administration remain separate work.
 
 ## Credential selection and context
 
@@ -26,7 +64,7 @@ Shared Axum middleware is independent of GraphQL documents and operation names. 
 
 Each resolver declares its own requirement by reading the appropriate verified slot before Core effects. Public email-code requests require none; confirmation requires OTP; session identity/revocation require current user access; explicit refresh requires refresh Bearer authority. Cookie authority requires trusted Origin. Anonymous introspection needs no credential because protected fields enforce their own requirements. Adding a resolver does not require adding a middleware operation-name entry.
 
-The HTTP endpoint parses the bounded JSON/GraphQL request and enforces the generic single-root mutation limit, including aliases/fragments and skipped roots, before any business effects. This execution constraint prevents combined auth changes from reusing request authority after signout. It does not choose a credential policy. Juniper validates the selected operation and variables before resolver execution.
+The HTTP endpoint parses the bounded JSON/GraphQL request and enforces one root mutation and one nested business operation, including aliases/fragments and skipped fields, before any business effects. Authentication allows one field under `authentication`; organization writes allow one domain and one operation. This execution constraint prevents combined auth changes from reusing request authority after signout. It does not choose a credential policy. Juniper validates the selected operation and variables before resolver execution.
 
 Requesting current user access may renew eligible refresh authority. Replacement or invalid-credential clearing headers are applied only if a resolver consumes user authority; public code requests and OTP confirmation do not apply automatic user renewal cookies. Explicit resolver cookies take precedence. Per-request lazy initialization must preserve cancellation safety and never replay business effects.
 
@@ -42,6 +80,6 @@ Cookie trust uses exact AUTH_PUBLIC_ORIGIN. Secure mode requires explicit HTTPS.
 
 All responses use Cache-Control: no-store. Invalid requests/schema/variables return 400, oversized bodies 413, unsupported content type 415. Resolver authentication and business failures use GraphQL execution errors on HTTP 200 with safe extensions.code and extensions.status, including 401 for missing/wrong-kind authority, 403 for Origin denial and 503 for unavailable verification. Ordinary HTTP endpoints may attach strict authentication middleware to reject with HTTP 401/403/503 before their handler. Never echo secrets or internal diagnostics. Portal already handles GraphQL execution errors and partial data on HTTP 200.
 
-Keep limits of 65,536 body bytes, depth 16, 256 expanded fields, and 15,000 document tokens through settings.graphql; require positive values. No weighted list cost is claimed. Collection budgets, admission controls and Cedar business enforcement remain gates before management operations.
+Keep limits of 65,536 body bytes, depth 16, 256 expanded fields, and 15,000 document tokens through settings.graphql; require positive values. No weighted list cost is claimed. Additional collection budgets and admission controls remain separate work. The role/group service checks and PostgreSQL row policies enforce the operations listed above.
 
-Verification uses mock-backed Core/HTTP tests for cookie/token login, wrong credential kinds, freshness/renewal, combined mutation denial before effects, refresh, revocation and caller isolation. Portal checks cover typed Genql selections, cancellation, retries and navigation. Do not start the backend or execute migrations during verification.
+Verification uses mock-backed Core/HTTP tests for cookie/token login, wrong credential kinds, freshness/renewal, combined mutation denial before effects, refresh, revocation and caller isolation. Portal checks cover typed Genql selections, cancellation, retries and navigation. The opt-in database suite also checks role/group creation and reads through HTTP, tenant isolation, duplicate names, unsupported policy rejection, and denial without writes. It uses an already-migrated database; CI supplies a disposable database and runs its migration step explicitly.
