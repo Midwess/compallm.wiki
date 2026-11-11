@@ -14,6 +14,8 @@ Publish ESM JavaScript, TypeScript declarations, and compiled styles. React and 
 
 `npm run build` produces minified, tree-shakeable ESM, declarations, and minified Tailwind output. Scan production components and pages for the package stylesheet; preview-only utilities and Storybook code remain outside the published library. `npm run build:storybook` separately builds preview demos and the route examples.
 
+`npm run lint:check` includes the Tailwind language server diagnostics for library source, stories, and Storybook configuration. `npm run lint:tailwind` runs that check alone. The frontend CI job runs the same check through `lint:check`.
+
 Portal's Vite development server resolves the library's public package entries
 through the `compallm-source` export condition. JavaScript and styles then come
 from the same source used by Storybook, with Tailwind compilation and hot updates
