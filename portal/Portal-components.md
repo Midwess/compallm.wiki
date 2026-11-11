@@ -119,7 +119,35 @@ Import the shell through `@compallm/storybook/pages/main`. Storybook demonstrate
 
 The workspace menu offers Settings, organization switching, and Sign out. Sign out closes the menu and invokes the consumer callback; session termination belongs to the consumer. Consumers supply organization IDs, names, the active ID, and a selection callback. The organization submenu opens on hover or keyboard activation; selecting an organization closes both menus and invokes the consumer callback. Selection does not itself change authorization or persist a session.
 
-Popup, popover, and dialog motion comes from the shared theme and respects reduced-motion preferences.
+## Animation ownership
+
+The component library uses Motion for interactive feedback, overlays, disclosure,
+reordering, and the role editor's Visual/Cedar mode switch. The internal
+`src/components/motion.tsx` module owns transition presets and reduced-motion
+handling. Adjust timing, easing, movement, and scale there; components work
+without a consumer provider. Tailwind continues to define visual states.
+
+Native inputs retain checked state, form submission, and reset behavior. Native
+`details`, dialogs, and popovers retain their disclosure, positioning, and focus
+contracts. Sidebar sections and folders share expansion and collapse behavior,
+including nested folders and add actions that expand a folder. Collapsing content
+becomes inert immediately; animation completion hides it. Reversing a disclosure
+stops the previous transition before starting the next one.
+
+Overlay dismissal closes the native element immediately. A temporary inert,
+accessibility-hidden visual snapshot completes its exit without retaining focus
+or accepting input. Reopening an existing overlay cancels its previous visual
+exit. Notification hosts own toast placement and entrance/exit animation; the
+shared Toast supplies its content and dismiss action.
+
+The Visual/Cedar switch shares the panel preset for its selection indicator and
+editor panels. The outgoing panel becomes inert immediately. Policy source,
+parsing results, and the rule blocking Visual mode while Cedar is invalid or
+parsing remain controller responsibilities.
+
+When reduced motion is requested, state changes are immediate and loading
+indicators remain visible without spinning. Storybook previews include nested
+disclosure/add actions and controlled selection with native form reset.
 
 ## Page headers
 
