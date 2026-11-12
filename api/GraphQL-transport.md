@@ -28,6 +28,8 @@ member authority and its corresponding `role.read` or `group.read` permission.
 The active organization comes from verified access. Lists return arrays ordered by
 ID; foreign or missing identities return null. Metadata reads never select or
 return role policy source.
+Role metadata includes a deterministic warm hex color derived from the role name;
+it is computed rather than stored and changes when the name changes.
 
 Mutations use `organization.roles.create(input: RoleCreateInput!)` and
 `organization.groups.create(input: GroupCreateInput!)`. The role input contains

@@ -14,6 +14,8 @@ GraphQL operations restore identity, request email challenges, confirm codes, an
 
 Concurrent checks share work where appropriate; cancelled or stale responses cannot overwrite newer identity. Authentication failure clears identity; network/state failures remain recoverable errors. Successful confirmation verifies current identity before workspace navigation and a retry must not repeat an already committed confirmation.
 
+When a verified browser session contains an invalid authorization snapshot, the server clears its access and refresh cookies. The Portal clears its in-memory identity and returns to sign-in. The session is not revoked by a read. A denied action and temporary authorization service failures do not sign the user out.
+
 Workspace URLs retain the encoded organization name from verified session scope. URL names never select authority. One shared `OrganizationController` wraps workspace child routes and retains its state while child navigation occurs; leaving or changing organization ends that scope.
 
 The accepted [versioned-session contract](https://github.com/Midwess/compallm/wiki/Authorization-sessions) requires one authoritative freshness lookup for protected access, current permissions before stale requests execute, automatic cookie renewal, and explicit Bearer refresh. These are requirements for the replacement transport; the Core foundation does not expose an API by itself.
