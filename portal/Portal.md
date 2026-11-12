@@ -33,6 +33,21 @@ measurement of the relevant behavior and production bundle.
 
 See [component architecture](https://github.com/Midwess/compallm/wiki/Portal-components), [provider configuration](https://github.com/Midwess/compallm/wiki/Portal-add-provider).
 
+## Request progress
+
+Every query and mutation using the shared `graphql()` client participates in one
+request-activity counter. The fetch adapter increments it before sending and releases
+it in `finally` after response inspection, including HTTP errors, GraphQL errors,
+network failures, and cancellation. Individual operations need no progress code.
+
+A single `RequestProgress` host outside the router subscribes to whether any requests
+remain pending. The library `PageProgress` component delays display by 150ms to avoid
+flashing for fast requests. It advances gently while work remains, completes when the
+last request settles, and fades away. Motion and reduced-motion behavior belong to the
+shared motion module. The bar indicates activity rather than measured completion;
+local form and button pending states retain responsibility for their own interactions.
+Requests that bypass the shared GraphQL client do not participate automatically.
+
 ## Error notifications
 
 A single Sonner host is mounted outside the router, so notifications survive navigation and route errors. Custom notifications render the library `Toast`; controllers choose contextual inline feedback or the shared notification function. Login/signup form errors remain inline. API JSON `message` wording is preserved; an allowlisted, sanitized renderer supports links and basic inline formatting. Missing or malformed messages use a generic fallback; aborts and stale controller responses are silent. Repeated identical messages share one notification ID. Info, error, and warning notifications automatically close after 15 seconds and can be dismissed earlier. Field validation stays inline. No server error payload change is required.

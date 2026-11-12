@@ -101,6 +101,14 @@ browser integration uses concrete CSS rather than per-component utilities.
 
 See [authentication page callbacks](https://github.com/Midwess/compallm/wiki/Login-interface).
 
+## Page progress
+
+`PageProgress` accepts an `active` Boolean supplied by its consumer. The consumer owns
+request counting; the library owns delayed visibility, progress motion, completion,
+and fade behavior through the shared motion module. It exposes an indeterminate
+progressbar while active and respects reduced motion. Portal connects it to the
+shared GraphQL client; Storybook supplies local request simulations.
+
 ## Notifications
 
 `Toast` presents info, error, warning, success, or loading messages. It accepts a required `message`, an optional `title`, and an optional `action` containing a `label` and `onClick` callback. Both the Dismiss button and close icon call `onDismiss`; the action invokes its supplied callback. Consumers own visibility, timing, queueing, deduplication, and recovery actions. Toasts do not retry requests or perform navigation themselves. All non-error messages use polite status announcements; errors use an alert. Notifications do not take focus when mounted. Loading uses the shared motion helper and respects reduced motion. The Portal notification helper currently exposes info, error, and warning notifications; success and loading are available to library consumers.
