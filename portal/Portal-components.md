@@ -104,8 +104,8 @@ See [authentication page callbacks](https://github.com/Midwess/compallm/wiki/Log
 ## Page progress
 
 `PageProgress` accepts an `active` Boolean supplied by its consumer. The consumer owns
-request counting; the library owns delayed visibility, progress motion, completion,
-and fade behavior through the shared motion module. It exposes an indeterminate
+request counting; the library owns immediate visibility, a minimum visible time of
+220ms, progress motion, completion, and fade behavior through the shared motion module. It exposes an indeterminate
 progressbar while active and respects reduced motion. Portal connects it to the
 shared GraphQL client; Storybook supplies local request simulations.
 

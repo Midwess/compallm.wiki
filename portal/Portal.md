@@ -41,9 +41,10 @@ it in `finally` after response inspection, including HTTP errors, GraphQL errors
 network failures, and cancellation. Individual operations need no progress code.
 
 A single `RequestProgress` host outside the router subscribes to whether any requests
-remain pending. The library `PageProgress` component delays display by 150ms to avoid
-flashing for fast requests. It advances gently while work remains, completes when the
-last request settles, and fades away. Motion and reduced-motion behavior belong to the
+remain pending. The library `PageProgress` component appears immediately and remains
+visible for at least 220ms, including for fast requests. It advances gently while work
+remains, then completes and fades after the last request settles and the minimum
+visible time has elapsed. New requests during that interval keep the bar active. Motion and reduced-motion behavior belong to the
 shared motion module. The bar indicates activity rather than measured completion;
 local form and button pending states retain responsibility for their own interactions.
 Requests that bypass the shared GraphQL client do not participate automatically.
