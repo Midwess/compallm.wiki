@@ -44,8 +44,11 @@ A single `RequestProgress` host outside the router subscribes to whether any req
 remain pending. The library `PageProgress` component appears immediately and remains
 visible for at least 500ms, including for fast requests. It advances gently while work
 remains, then completes and fades after the last request settles and the minimum
-visible time has elapsed. New requests during that interval keep the bar active. Motion and reduced-motion behavior belong to the
-shared motion module. The bar indicates activity rather than measured completion;
+visible time has elapsed. New requests during that interval keep the bar active.
+BProgress owns the progress animation and completion lifecycle. The shared component
+uses one host, cancels stale completion timers when requests resume, and respects
+reduced motion. Errors and cancellations complete the bar through the same path as
+success; error feedback remains separate. The bar indicates activity rather than measured completion;
 local form and button pending states retain responsibility for their own interactions.
 Requests that bypass the shared GraphQL client do not participate automatically.
 

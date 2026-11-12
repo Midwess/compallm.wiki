@@ -105,8 +105,12 @@ See [authentication page callbacks](https://github.com/Midwess/compallm/wiki/Log
 
 `PageProgress` accepts an `active` Boolean supplied by its consumer. The consumer owns
 request counting; the library owns immediate visibility, a minimum visible time of
-500ms, progress motion, completion, and fade behavior through the shared motion module. It exposes an indeterminate
-progressbar while active and respects reduced motion. Portal connects it to the
+500ms, completion, and fade behavior through `@bprogress/core`. The component uses
+the documented custom-template and parent options to retain shared Tailwind styling.
+It starts once per loading cycle, advances smoothly toward 90% over 500ms, and calls
+`done()` after the final request settles and the minimum time elapses. A new request
+cancels any pending completion timer. It exposes an indeterminate progressbar while
+active and respects reduced motion. Portal connects it to the
 shared GraphQL client; Storybook supplies local request simulations.
 
 ## Notifications
