@@ -42,7 +42,7 @@ network failures, and cancellation. Individual operations need no progress code.
 
 A single `RequestProgress` host outside the router subscribes to whether any requests
 remain pending. The library `PageProgress` component appears immediately and remains
-visible for at least 220ms, including for fast requests. It advances gently while work
+visible for at least 300ms, including for fast requests. It advances gently while work
 remains, then completes and fades after the last request settles and the minimum
 visible time has elapsed. New requests during that interval keep the bar active. Motion and reduced-motion behavior belong to the
 shared motion module. The bar indicates activity rather than measured completion;
