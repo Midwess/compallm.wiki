@@ -115,11 +115,34 @@ on hover or keyboard focus; Escape dismisses it without changing form values.
 
 Shared styles and assets are packaged with the library. Import only required Phosphor SVG components; avoid a runtime registry that bundles the entire icon catalog. Decorative icons are hidden from assistive technology; icon-only actions have accessible names.
 
+Interface palettes define runtime semantic colors and shadow parameters in
+`libs/storybook/src/styles/themes/`. The shared `theme.css` maps those properties
+to Tailwind utilities. The root `data-theme` selects the palette; shadow colors,
+opacities, and control highlights belong to that palette rather than a separate
+appearance override. Components use the shared action, control, menu, and floating
+shadow utilities. Error backgrounds and their foregrounds have separate tokens
+from status text. Scrollbars and effort gradients consume runtime palette tokens.
+Code appearance retains its independent theme preference. The Foundations theme
+balance story previews the same controls and surfaces under each palette without
+application services.
+
 The shared stylesheet imports one global native-scrollbar stylesheet. It covers
 page content, tables, menus, dialogs, and other scroll containers in the consumer
 application. Standards-based properties provide the fallback; WebKit
 pseudo-elements handle Safari and Blink, with platform-property precedence
-handled explicitly. Forced-colors mode retains system contrast. This shared
+handled explicitly. The document, page panels, sidebars, menus, and dialogs
+suppress browser overscroll effects at their scroll boundaries. Ordinary nested
+content retains scroll chaining so wheel input over tables and other sections
+can scroll the enclosing page. One `ScrollMotion` host per application installs
+shared vertical wheel handling, choosing the nearest container that can scroll.
+It applies most of the requested movement immediately and settles the remainder
+through the shared Motion preset. Repeated input accumulates without losing
+distance; reversing direction, keyboard input, touch, and scrollbar dragging
+interrupt inertia. Touch gestures, horizontal wheel input, and browser zoom keep
+native behavior. Reduced motion disables wheel smoothing; native smooth
+scrolling applies to keyboard and programmatic scrolling only when the system
+allows motion. Motion follows the browser's frame clock without a fixed frame
+rate or continuous idle loop. Forced-colors mode retains system contrast. This shared
 browser integration uses concrete CSS rather than per-component utilities.
 
 See [authentication page callbacks](https://github.com/Midwess/compallm/wiki/Login-interface).
@@ -146,11 +169,17 @@ Keep field-specific validation inline. Use toasts for operation-level feedback w
 
 The library exports `Sidebar`, `SidebarHeader`, `SidebarSection`, `SidebarFolder`, and `SidebarItem`. Consumers compose workspace identity, grouped destinations, and nested model links from these primitives. Sections and folders use native disclosure elements, keeping their state independent. Disclosure behavior respects reduced-motion preferences. Consumers supply selected links, destination URLs, and workspace/search/create callbacks. The workspace header opens a dismissible options menu with a Settings action supplied by the consumer. Selecting Settings closes the menu and invokes its callback; the library does not choose an application route. Optional navigation callbacks integrate with client routers while modified clicks retain browser behavior.
 
+Sidebar labels do not allow text selection. Inputs, textareas, and editable
+content inside the sidebar retain selection for editing.
+
 Storybook supplies fictional providers, models, and conversations. The sidebar does not fetch data, infer permissions, or register application routes. Main-page and portal integration remain separate.
 
 ## Main-page composition
 
 `MainPage` provides the application shell with a caller-supplied `sidebar` slot and `children` for feature content. The shell owns viewport containment; sidebar navigation and main content scroll independently. Feature content supplies its own headings and data. The component does not instantiate controllers, register routes, or load workspace data. Consumers own any page controller and context.
+
+Main and settings shells use the dynamic viewport height and matching content
+panel bounds. Each panel owns its content scrolling.
 
 Import the shell through `@compallm/storybook/pages/main`. Storybook demonstrates the empty shell and content scrolling with local sidebar fixtures. Portal routing remains unchanged by this component.
 
