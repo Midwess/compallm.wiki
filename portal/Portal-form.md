@@ -67,7 +67,10 @@ not accepted. Missing production integrations must not mark a draft saved.
 The form applies returned values to the confirmed baseline. It replaces a visible
 field only when its edit version still matches the submitted snapshot. Programmatic
 reconciliation does not generate another commit. Rejections preserve drafts, pause
-automatic submission, and allow explicit retry with current values. Authentication
+automatic submission, and allow explicit retry with current values. Settings API
+failures use the shared error toast with the safe server message and an optional
+Retry action; they do not render above the settings page. Field validation and
+Cedar parser diagnostics remain contextual. Authentication
 writes and uncertain outcomes are never replayed automatically.
 
 Closing a form or changing its record cancels unsent commits and ignores obsolete

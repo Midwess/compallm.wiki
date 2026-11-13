@@ -242,6 +242,11 @@ submits the deletion, retains the dialog on failure, and removes the role from t
 sidebar and navigates to `settings/blank` after success. Roles assigned to a member or
 group must be unassigned before deletion; Core enforces this under its write lock.
 
+Settings API operation failures appear in error toasts, including name conflicts.
+The settings page does not render a top-of-page API error banner. Field validation
+and Cedar parser diagnostics retain their contextual displays. Portal uses the
+shared notification host; offline settings previews render the same Toast component.
+
 The shared API error notification offers a Retry action when the caller supplies
 a retry operation. Role metadata and policy save failures retain the draft; retries
 use the latest draft only while the same role remains open. Failed retries show a
