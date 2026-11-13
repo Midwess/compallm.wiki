@@ -8,7 +8,7 @@ Core implements email challenges, signup/signin, scoped sessions, read-only rene
 
 ## Authentication and scope
 
-Email login accepts valid addresses without an organization-domain allowlist and uses a six-digit emailed code. Signup rejects an existing account before sending email; signin requires an existing active user. Confirmation rechecks authority and uniqueness. Signup creates the user, personal organization, protected Owner assignment, and first session atomically. Signin selects the lowest-ID active organization membership independently of roles.
+Email login accepts valid addresses without an organization-domain allowlist and uses a six-digit emailed code. Signup rejects an existing account before sending email; signin requires an existing active user. Confirmation rechecks authority and uniqueness. Signup creates the user, personal organization, protected Owner assignment, and first session atomically. It derives a unique lowercase username from the email and leaves full name empty; username collisions use a domain-label suffix and then numeric suffixes. Username conflicts are retried without aborting the transaction. Signin selects the lowest-ID active organization membership independently of roles.
 
 Each session belongs to one user and organization. Signed access and refresh CWTs embed Session, including its identity, organization-name snapshot, and u32 authorization version. Only access credentials carry the bounded permission snapshot. Store session state rather than signed credentials; organization names never establish authority.
 

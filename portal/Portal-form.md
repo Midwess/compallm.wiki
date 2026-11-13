@@ -88,7 +88,7 @@ and Cedar source commit on blur, visual policy changes commit after domain
 transformation, and Owner protections remain enforced. Selecting New role still
 creates an empty persisted role before opening its editor.
 
-Profile display names commit on blur, and selecting an avatar starts its direct upload and confirmation. Other settings preserve their existing change timing. Group creation, provider/model
+Profile full names and usernames commit on blur, and selecting an avatar starts its direct upload and confirmation. Other settings preserve their existing change timing. Group creation, provider/model
 submission, chat send, and destructive confirmations remain explicit. Provider
 non-secret drafts are projected to the URL; credentials and header values remain
 memory-only. Unavailable provider, group, and other integrations remain
@@ -105,4 +105,4 @@ Forms use generated Rust contracts. Complete boundaries can supply the official 
 
 Validate on blur or submission. After an error appears, changes revalidate that boundary. Generation supplies issue messages; the UI adds no message overrides or tooltip rules. Compose `Form.Error` or `FormField.Error` explicitly for each field or group. The part anchors a red circular badge with a white filled warning triangle inside the control’s upper-right corner and marks the field invalid with a red border. The badge expands into one red capsule containing the contract message for five seconds when an error appears. Hover or keyboard focus reopens it; Escape dismisses it. Expansion reveals the message toward the right and flips left near the viewport edge. The badge remains until the error clears. Accessible error descriptions remain available while the message is collapsed. Portaled positioning preserves field dimensions and respects dialog boundaries; reduced motion removes the reveal animation. API operation failures use toasts, including authentication and provider failures. Cedar parser diagnostics remain beside the editor.
 
-Profile email is read-only. Missing settings/chat contracts are registered without executable placeholder operations. Their runtime integration remains pending. Preference reset requires a future dedicated API; it is distinct from resetting an unsaved local form.
+Profile full name may be empty, username uses generated Rust validation and uniqueness checks, and email uses TextField variant `constant`. Constant fields do not bind to Form or emit edits and cannot receive focus or pointer interaction. Missing settings/chat contracts are registered without executable placeholder operations. Their runtime integration remains pending. Preference reset requires a future dedicated API; it is distinct from resetting an unsaved local form.

@@ -29,6 +29,7 @@ See [template columns](https://github.com/Midwess/compallm/wiki/Database-schema-
 
 ```text
 `lower(email)` [unique, name: 'users_email_unique']
+username [unique, name: 'users_username_unique']; required; check username = lower(username)
 ```
 
 </details>

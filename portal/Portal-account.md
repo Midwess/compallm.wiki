@@ -4,7 +4,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Portal](https://github.com/Midwess/compallm/wiki/Portal) → Account settings
 
-Account-management actions remain planned. Personal settings cover preferences, profile information, and account management. Profile display-name edits commit on blur; selecting an image starts its upload. Signout must preserve the Core session revocation and planned cookie-clearing behavior in [Login](https://github.com/Midwess/compallm/wiki/Login).
+Account-management actions remain planned. Personal settings cover preferences, profile information, and account management. Profile full-name and username edits commit on blur; selecting an image starts its upload. Signout must preserve the Core session revocation and planned cookie-clearing behavior in [Login](https://github.com/Midwess/compallm/wiki/Login).
 
 The proposed account-deletion flow requires explicit confirmation identifying the signed-in account. The confirmation phrase is `I want to delete <account email>`; deletion cannot proceed until it matches. Opening or cancelling confirmation does not delete data. Account-deletion APIs are not implemented.
 
@@ -66,9 +66,9 @@ Before defining the remaining concrete contracts, specify the exact reset repres
 
 Decision: accepted. Core profile updates, upload authorization, public profile reads, and Portal profile integration are implemented.
 
-Core's `user::ProfileService` owns `update_profile` and `generate_url_avatar_url`. Both require current user access and an active user record. The service selects the user from verified session identity; callers cannot choose another user's target. Display names are trimmed and must contain 1–256 characters. Email and username updates are unsupported.
+Core's `user::ProfileService` owns `update_profile` and `generate_url_avatar_url`. Both require current user access and an active user record. The service selects the user from verified session identity; callers cannot choose another user's target. Full names are trimmed and may contain 0–256 characters, including an empty value. Usernames are trimmed, ASCII-lowercased, and must contain 1–256 permitted email-local-part characters; leading/trailing dots and consecutive dots are rejected. Username updates enforce global uniqueness. Email updates are unsupported.
 
-`ProfilePatch` accepts an optional display name and `avatar_uploaded`, defaulting to false. Omitted values preserve persisted fields. Name-only saves make no storage call. When `avatar_uploaded` is true, the service checks the fixed object exists through S3 HEAD before saving its relative path. A missing upload returns `AVATAR_NOT_UPLOADED`; storage failure prevents the profile write. The check happens outside a database transaction. PostgreSQL atomically changes only supplied fields on the active user row, preserving unrelated fields during concurrent updates. Saves to the same field use the last accepted write. The object check establishes existence at that moment; it does not validate image bytes or lock later object replacement.
+`ProfilePatch` accepts optional full name (`display_name`), optional username, and `avatar_uploaded`, defaulting to false. Omitted values preserve persisted fields. Name-only saves make no storage call. When `avatar_uploaded` is true, the service checks the fixed object exists through S3 HEAD before saving its relative path. A missing upload returns `AVATAR_NOT_UPLOADED`; storage failure prevents the profile write. The check happens outside a database transaction. PostgreSQL atomically changes only supplied fields on the active user row, preserving unrelated fields during concurrent updates. Saves to the same field use the last accepted write. The object check establishes existence at that moment; it does not validate image bytes or lock later object replacement.
 
 The object key is `avatars/{user_id}`, without an extension. `UserStorageSpace::get_avatar_path(id)` defines `/avatars/{id}` as the single source of truth. Storage trims the leading separator for S3 requests; the profile service uses its object-safe path projection and saves the relative path in nullable `users.avatar_path`. An unconfirmed user has null in this column. Never persist a signed upload URL or absolute delivery URL. The added nullable-column migration must be applied before using the updated persistence model.
 
@@ -76,19 +76,34 @@ The browser uploads directly to the final publicly readable object using signed 
 
 `compallm-storage::s3::user::S3UserSpace` shares DI-owned `Arc<S3Storage>` clients with other storage domains. Hero tokens propagate caller cancellation and deadlines directly around storage futures. Explicit provisioning owns policy and CORS; API startup constructs clients without provisioning.
 
-GraphQL exposes public `userProfile(id)`, authenticated `userProfileUpdate(input)`, and authenticated `generateUrlAvatarUrl(input)`. All use shared Payload outputs and native DI projections. Public profiles expose only ID, display name, and the avatar delivery URL; absent or disabled users return null. The public URL comes from the saved relative path and configured public base, without contacting storage. Session.avatarUrl derives the default avatar path without a database read. Both return null when storage is unavailable and add an unsigned version query parameter for cache refresh. Clients must show a fallback while the object is absent, loading, or failed. Avatar removal remains pending. See [API contract](https://github.com/Midwess/compallm/wiki/API-reference#profile-and-avatar-operations) and [local setup](https://github.com/Midwess/compallm/wiki/Setup#local-object-storage).
+GraphQL exposes public `userProfile(id)`, authenticated `userProfileUpdate(input)`, and authenticated `generateUrlAvatarUrl(input)`. All use shared Payload outputs and native DI projections. Public profiles expose ID, full name, username, and the avatar delivery URL; the email field separately requires verified ownership of that user. absent or disabled users return null. The public URL comes from the saved relative path and configured public base, without contacting storage. Session.avatarUrl derives the default avatar path without a database read. Both return null when storage is unavailable and add an unsigned version query parameter for cache refresh. Clients must show a fallback while the object is absent, loading, or failed. Avatar removal remains pending. See [API contract](https://github.com/Midwess/compallm/wiki/API-reference#profile-and-avatar-operations) and [local setup](https://github.com/Midwess/compallm/wiki/Setup#local-object-storage).
+
+## Signup names and username uniqueness
+
+Signup derives the initial username from the normalized email local part and
+leaves the full name empty. For `alex@gmail.com`, try `alex`, then `alex-gmail`,
+then `alex-gmail-2`, `alex-gmail-3`, and onward until available. The suffix uses
+the first label of the email domain. Usernames are global and stored in lowercase.
+PostgreSQL enforces uniqueness and lowercase storage. Signup uses conflict-safe
+insertion so competing usernames can be retried within the account-creation
+transaction without aborting it. Default organization labels use the username
+when full name is empty. Later username changes return `USERNAME_TAKEN` instead
+of automatically adding a suffix.
+
+The username-column migration backfills existing users in ID order with the same
+candidate sequence and preserves existing full names. It adds the required column,
+lowercase constraint, and unique index. It must be applied before the updated API
+runs; email, avatar paths, and existing full names remain unchanged.
 
 ## Profile controller
 
 Entering the profile page loads the verified current user's public profile through
 `userProfile`. Loading, missing, denied, and recoverable-error states are shown
-separately. Recoverable load errors support explicit retry. Username and email
-remain read-only; unavailable values are not inferred from public profile data.
+separately. Recoverable load errors support explicit retry. The username is editable; email is queried through its owner-protected field and displayed with TextField variant `constant`, without editing, focus, pointer interaction, or Form binding.
 
-React Hook Form owns name and file drafts. Display-name changes commit on blur;
+React Hook Form owns full-name, username, and file drafts. Full-name and username changes commit on blur;
 selecting an image commits that file immediately. No Save button or saved-status
-label is shown. Each commit sends only its triggered fields, so an avatar update
-cannot save a name that has not blurred. Form serializes pending operations and
+label is shown. Each commit sends only its triggered fields, so an avatar update cannot save a name that has not blurred. Form serializes pending operations and
 reconciles returned canonical values only where the draft still matches the
 submitted edit version.
 

@@ -100,6 +100,8 @@ preferences affect the shared preview and source editor through consumer values.
 
 ## Component behavior
 
+TextField supports `variant="constant"` for values that are displayed without editing. Constant fields stay outside Form binding, are disabled and removed from keyboard focus, and ignore pointer interaction. Profile email uses this variant.
+
 Form controls expose values, changes, validation, pending state, and disabled state through their public APIs. Preserve native semantics and accessible names. Floating option lists support keyboard selection, dismissal, and focus restoration without changing the surrounding document flow.
 
 Provider SVG assets are packaged locally with source attribution. Brand components
