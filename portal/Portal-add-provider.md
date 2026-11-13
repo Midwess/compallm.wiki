@@ -124,9 +124,11 @@ overwrite explicit edits.
 
 ## Controller integration
 
-The controller owns connection fields, headers, avatar selection, model drafts,
-filters, and operation state. UI events call controller actions; components do
-not mutate the controller store or invoke APIs. Optional capability callbacks
+Form owns connection fields, headers, avatar selection, and model drafts through
+TanStack values. The controller owns URL projection, discovery, domain transforms,
+filters, and operation state. Named controls report to their nearest Form; Form
+passes explicit snapshots to submit operations. Model dialogs have a separate
+submission scope over the shared model draft. See [Form ownership](https://github.com/Midwess/compallm/wiki/Portal-form). Optional capability callbacks
 allow existing consumers to adopt new connection controls without changing
 unrelated authentication or organization scopes. Preview controllers implement
 all supported actions. Legacy mode/protocol members remain compatibility data

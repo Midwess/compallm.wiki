@@ -37,6 +37,7 @@
 - [Usage and administration](https://github.com/Midwess/compallm/wiki/Usage-administration)
 - [Portal](https://github.com/Midwess/compallm/wiki/Portal)
   - [Session integration](https://github.com/Midwess/compallm/wiki/Portal-session)
+  - [Form ownership and submission](https://github.com/Midwess/compallm/wiki/Portal-form)
   - [Shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation)
 
 **Reference**

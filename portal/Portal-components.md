@@ -36,7 +36,7 @@ Consumers create a stable controller and wrap pages in the public `AuthControlle
 
 Pass the stable controller through scoped React Context. Context carries the instance, not a copy of its changing state. UI parts use selectors to subscribe to individual values; avoid whole-store subscriptions at page or form roots. Subscribe to primitive or stable derived values, and use shallow comparison when combining values into a new object. Changing a field or countdown must not rerender unrelated page sections. Local focus and disclosure state can remain in base components.
 
-UI events call controller methods; UI code does not mutate the store. Controller methods read the current snapshot when invoked and own asynchronous requests and state transitions. Keep API clients, authentication storage, application routing, and provider credentials outside the library. Consumer-created controllers are initialized once per page instance. Preview classes implement the same interfaces without a backend, and their owner starts and cleans up timers and pending-operation guards.
+Named editing controls report events to Form. Form owns editable values, commit timing, validation, and response reconciliation; controllers own domain operations, confirmed application state, and workflow transitions. The [Form contract](https://github.com/Midwess/compallm/wiki/Portal-form) defines binding, partial submission, recovery, and standalone behavior. Keep API clients, authentication storage, application routing, and provider credentials outside the library. Consumer-created controllers are initialized once per page instance. Preview classes implement the same interfaces without a backend, and their owner starts and cleans up timers and pending-operation guards.
 
 ## Shared primitives
 
@@ -194,10 +194,11 @@ Compose page headers as `<PageHeader><Title>…</Title><Functions>…</Functions
 
 Settings page compositions use one consumer-owned settings controller through
 `SettingsControllerContext`, defined in the library's public context module.
-Its vanilla Zustand store holds the active destination, preference values,
-account and organization drafts, memberships, groups, roles, and operation state.
-Components subscribe to the values they display and call controller methods for
-navigation and mutations. The settings page does not create its own controller.
+Its subscription snapshot combines workflow and shared entity state with Form-owned
+preference, account, organization, group, and role values. Editable values live in
+TanStack Form; the underlying Zustand workflow store does not retain another draft copy.
+Components subscribe to the values they display. Named editing controls report to
+their nearest Form; navigation and unrelated actions continue to use controllers. The settings page does not create its own controller.
 
 Storybook supplies an in-memory controller and fictional fixtures for personal,
 account, organization, permission, usage, and audit settings. Preview actions
@@ -230,9 +231,9 @@ does not establish built-in grants or replace server security checks.
 Role and group creation and record selection use the sidebar destinations; there
 are no separate list or view-only detail destinations. Create and edit use the
 same respective editor. Cancelling creation returns to general settings. Deleting a role or group opens
-the blank settings destination. Group drafts retain member and role selections independently
-of their respective searches. Selection changes update the draft; explicit save
-commits the group. Searching one set cannot clear its hidden selections or change
+the blank settings destination. Group Form values retain member and role selections independently
+of their respective searches. Selection changes update the form; explicit creation
+submits its snapshot. Searching one set cannot clear its hidden selections or change
 the other search. Server authority and delegation remain production-controller
 and backend responsibilities.
 

@@ -17,3 +17,5 @@
 
 - [Shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation)
 - [Session integration](https://github.com/Midwess/compallm/wiki/Portal-session)
+
+- [Form ownership and submission](https://github.com/Midwess/compallm/wiki/Portal-form)

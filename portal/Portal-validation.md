@@ -26,7 +26,7 @@ The preview export, provider/display snapshots, and obsolete auth request aliase
 
 ## Runtime boundaries
 
-Zod validates drafts/submissions locally; Rust remains authoritative. Draft guards allow deletion and incomplete editable values; final submission uses the full canonical schema. Normalization precedes validation. Preserve descriptions in generated schema documentation and TypeScript JSDoc. Detailed field-error messages/codes remain deferred: do not add independent UI messages or tooltips.
+The shared [Form](https://github.com/Midwess/compallm/wiki/Portal-form) invokes generated Zod schemas at each commit boundary; Rust remains authoritative. Named controls report events without choosing when to validate or persist. TanStack Form is the single editable-value source; controller stores expose projections rather than independent draft copies. Draft guards allow deletion and incomplete editable values; final submission uses the full canonical schema. Normalization precedes validation. Preserve descriptions in generated schema documentation and TypeScript JSDoc. Detailed field-error messages/codes remain deferred: do not add independent UI messages or tooltips.
 
 Ownership, permissions, uniqueness in persistent storage, tenant scope, and upstream checks stay server-side. Stateless cross-field provider rules have explicit browser equivalents. Adding a custom rule requires its export mapping and supported runtime behavior before generation succeeds.
 

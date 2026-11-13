@@ -66,7 +66,7 @@ replacement. Role creation and metadata reads are implemented; editing, source i
 
 ## Bidirectional editing and draft integrity
 
-Keep source text canonical. Switching editing modes alone never regenerates,
+Keep source text canonical in the shared [Form](https://github.com/Midwess/compallm/wiki/Portal-form). Form owns the editable source and commit timing; domain transforms and asynchronous parsing operate on explicit source snapshots. Switching editing modes alone never regenerates,
 formats, saves, or changes it. A visual edit updates the corresponding Cedar
 statements, and a successful parse of direct edits updates the visual projection.
 Support multiple statements, `permit`/`forbid`, principals, actions, resources,

@@ -14,13 +14,13 @@ The Rust build profile selects frontend serving. Debug builds (`cargo run -p com
 
 Storybook renders the same implementations with sample data and caller-supplied handlers. Previews run without a backend process, PostgreSQL, or authentication; forms use generated validators and types without making network calls. Library packaging, previews, and offline authentication previews are implemented; Portal authentication uses the generated GraphQL client.
 
-The [application API](https://github.com/Midwess/compallm/wiki/API-reference) defines the Rust-owned GraphQL schema and implemented single generation command. Genql supplies all API types; Rust input definitions supply shared Zod validation in `@compallm/contract`. Components keep local draft state and compose generated fields without retaining API snapshots. Authentication network integration is implemented; provider operations remain pending.
+The [application API](https://github.com/Midwess/compallm/wiki/API-reference) defines the Rust-owned GraphQL schema and implemented single generation command. Genql supplies all API types; Rust input definitions supply shared Zod validation in `@compallm/contract`. Shared Form components own editable TanStack values and compose generated validation without retaining API snapshots. Authentication network integration is implemented; provider operations remain pending.
 
 The portal renders signup and signin pages with a GraphQL controller. No authentication operation reports simulated success. React Router Data Mode lazy-loads signup, signin, and the protected organization/chat routes. Vite splits those imports into route chunks; shared authentication code is reused. Internal account links navigate without reloading the document. Unknown routes show a not-found page. A shared route boundary handles loading failures, and pending navigation is announced while the current page remains visible. Direct visits still load the application HTML through the Axum frontend fallback. `npm run lint` applies ESLint fixes and Prettier formatting; `npm run lint:check` validates without editing. Shared generated contracts and form behavior are checked independently.
 
 ## Application integration
 
-The portal owns routing, authenticated requests, and application state. The library’s public `AuthControllerContext` wraps the application once at the root with one stable controller. Its interface exposes current-user state, identity checks, and authentication-form actions. All portal pages and library components consume this same context; signup and signin add no providers. The library supplies a vanilla Zustand store factory with default state and optional initial overrides. Individual UI parts subscribe to the state values they display. UI events call controller methods, which update the store. Preview controllers do not send mail, persist credentials, or call provider APIs. The portal's single root `AuthController` owns current-user state and implements both authentication-page contracts. Entering signup or signin resets only its form state.
+The portal owns routing, authenticated requests, and application state. The library’s public `AuthControllerContext` wraps the application once at the root with one stable controller. Its interface exposes current-user state, identity checks, and authentication-form actions. All portal pages and library components consume this same context; signup and signin add no providers. The library supplies a vanilla Zustand store factory with default state and optional initial overrides. Individual UI parts subscribe to the state values they display. Named editing controls update their nearest Form. Form submits snapshots to controller operations, while controller subscription snapshots expose Form values alongside workflow state. Preview controllers do not send mail, persist credentials, or call provider APIs. The portal's single root `AuthController` owns current-user state and implements both authentication-page contracts. Entering signup or signin resets only its form state.
 
 Organization membership and backend authorization determine access to workspace resources. Component state and navigation do not establish permission.
 
@@ -31,7 +31,7 @@ including ASCII-only email normalization, exact OTP validation, and abort
 signals. Dependency use is a readability choice; performance claims require
 measurement of the relevant behavior and production bundle.
 
-See [component architecture](https://github.com/Midwess/compallm/wiki/Portal-components), [provider configuration](https://github.com/Midwess/compallm/wiki/Portal-add-provider).
+See [Form ownership and submission](https://github.com/Midwess/compallm/wiki/Portal-form), [component architecture](https://github.com/Midwess/compallm/wiki/Portal-components), [provider configuration](https://github.com/Midwess/compallm/wiki/Portal-add-provider).
 
 ## Request progress
 

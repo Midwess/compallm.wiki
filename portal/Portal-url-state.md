@@ -19,8 +19,8 @@ controllers do not call browser history or React Router navigation directly.
 
 The pathname selects the organization, resource, and workflow step. Search
 parameters contain restorable non-secret state. Feature controllers decode the
-location into their existing observable stores. Those stores are projections
-for granular subscriptions, not independently persisted copies of URL state.
+location into Form-owned TanStack values and workflow projections. Those projections
+support granular subscriptions without maintaining another editable draft copy.
 
 Server records remain authoritative for saved providers and permissions. URL
 values are untrusted input and cannot establish organization access, a saved

@@ -29,6 +29,7 @@ Compallm is an organization workspace for using LLMs across providers, governing
 | Translate Anthropic text requests incrementally | [Anthropic request codecs](https://github.com/Midwess/compallm/wiki/Llm-router-anthropic-request-codecs) |
 | Retain original request bytes for fallback | [Request replay](https://github.com/Midwess/compallm/wiki/Llm-router-request-replay) |
 | Understand browser session state | [Session integration](https://github.com/Midwess/compallm/wiki/Portal-session) |
+| Understand form ownership and commit behavior | [Form ownership](https://github.com/Midwess/compallm/wiki/Portal-form) |
 | Share API and UI input rules | [Shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation) |
 | Understand reusable provider defaults | [Provider templates](https://github.com/Midwess/compallm/wiki/Provider-templates) |
 | Integrate with the application | [API reference](https://github.com/Midwess/compallm/wiki/API-reference) |
