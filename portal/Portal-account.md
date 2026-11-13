@@ -64,13 +64,19 @@ Before defining the remaining concrete contracts, specify the exact reset repres
 
 ## Profile and direct avatar uploads
 
-Decision: accepted. Implementation: planned.
+Decision: accepted. Storage foundation implemented; profile operations remain planned.
 
 Profile data stays in `users`, edited through a planned ownership-scoped GraphQL operation. Store the avatar as a nullable absolute delivery-URL string in that table. The stored URL is stable and contains no expiring upload signature; avatar metadata does not require a JSONB object.
 
 The browser uploads image bytes directly to S3-compatible storage. Compallm authenticates the user and issues a short-lived presigned POST authorization containing the upload URL and signed form fields. The signed policy constrains the destination key and includes `content-length-range` so storage enforces the configured size bounds. Declared content type does not prove image validity. Only an authorized upload belonging to the current user may be attached to their profile; the server verifies completion before persisting its delivery URL. Image bytes do not pass through the profile API, and storage calls occur outside database transactions.
 
-Use the concrete `hero::s3::S3Client` from the owned Midwess Hero repository. Extend Hero with reusable presigned POST-policy support returning the destination URL and signed form fields; Compallm supplies avatar-specific limits, keys, and expiration. Hero 1.0.1 currently exposes presigned PUT and multipart helpers, but no POST-policy helper. Its existing `head_object` wrapper only reports existence; metadata verification requires its underlying client or a metadata-returning extension. Publish and consume the needed Hero capability before integrating direct uploads.
+Core defines `persistent::storage::user_space::UserSpaceStorage`. The `compallm-storage` crate implements it with `s3::user::S3UserSpace`, backed by a shared DI-owned `Arc<S3Storage>`. The backend reuses Hero 1.1 S3 clients; separate internal and browser endpoints are supported. Equal endpoints share one client. Core contains no S3 SDK types.
+
+The storage foundation generates signed POST authorizations, reads private staging objects and their metadata, publishes an inspected version, and deletes staged or published objects. Applications supply size bounds, content type, expiration, and a user ID derived from verified authority. Unpredictable object identities and server-owned keys separate users. Staging uses `uploads/users/{user_id}/avatars/{upload_id}`; public delivery uses `avatars/users/{user_id}/{publication_id}`.
+
+One GET returns the bytes, length, declared content type, and ETag while enforcing a caller-supplied memory limit. Publication conditionally copies that version to a fresh public key; a changed source fails without replacing an existing public avatar. Each publication returns a stable absolute URL. Staging deletion is explicit, and missing-object deletion succeeds. Caller cancellation and configured operation deadlines use Hero cancellation tokens, attached directly to storage futures.
+
+These are infrastructure capabilities. The future profile service must authorize ownership, validate actual image bytes before publication, persist the chosen delivery URL, and manage cleanup. No profile GraphQL operations or Portal avatar integration are implemented by this foundation. Storage calls remain outside database transactions.
 
 Acceptance covers direct browser-to-storage upload, storage rejection outside signed size bounds, expired-policy rejection, ownership and completion checks, stable absolute URL persistence/readback, and failed replacement preserving the current avatar. Rust owns request/response schemas and validation, exported through the planned GraphQL generation pipeline to Portal.
 

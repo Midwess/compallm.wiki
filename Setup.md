@@ -12,6 +12,59 @@ This deployment guide is a draft. Queued SMTP configuration is supported; OAuth 
 - A host name or IP address that users can reach
 - An SMTP account, GitHub OAuth application, or GitLab OAuth application when the corresponding login method is implemented and enabled
 
+## Local object storage
+
+Development uses RustFS 1.0.5 with a persistent `s3-data` volume. The S3 API is
+`http://127.0.0.1:9000`; the console is
+`http://127.0.0.1:9002/rustfs/console/`. Development credentials are `admin` /
+`shhshhshh`. RustFS requires a secret of at least eight characters.
+
+From the application repository root, run:
+
+```sh
+scripts/setup-storage.sh
+```
+
+The script uses Mocker, stops only the project S3 service, fixes the data-volume
+ownership for RustFS UID 10001, starts the service, waits for health, and runs:
+
+```sh
+cargo run -p compallm-api -- storage setup
+```
+
+The provisioning command loads the selected Loco YAML environment without
+booting the application, opening PostgreSQL, starting workers, or running
+migrations. Repeat it to apply the configured bucket policy and CORS. It manages
+the entire policy and CORS configuration of this dedicated bucket. It preserves
+existing objects. The API's normal startup only constructs storage clients.
+
+Development `settings.s3` configures region, internal endpoint, browser upload
+endpoint, credentials, addressing style, bucket, public base URL, operation
+timeout, and allowed origins. Environment overrides are `S3_ENABLED`, `S3_REGION`,
+`S3_ENDPOINT`, `S3_UPLOAD_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
+`S3_FORCE_PATH_STYLE`, `S3_BUCKET`, `S3_PUBLIC_BASE_URL`, and
+`S3_TIMEOUT_SECONDS`. Defaults are enabled, `us-east-1`, both endpoints at
+`http://127.0.0.1:9000`, path-style addressing, bucket `compallm`, public base URL
+`http://127.0.0.1:9000/compallm`, and a 30-second operation deadline.
+
+The bucket permits anonymous GET only under `avatars/`. Upload staging remains
+private; anonymous listing and writes are denied. Development CORS allows any
+origin with POST, GET, and HEAD, exposes ETag, and requires no cookie credentials.
+For production, explicitly configure `settings.s3` with deployment credentials,
+reachable endpoints, and a restricted origin list; missing configuration leaves
+storage unavailable. Enabled invalid settings fail initialization.
+
+Verify direct uploads and the storage lifecycle without database access:
+
+```sh
+cargo test -p compallm-test --test storage -- --ignored
+```
+
+The verification covers signed size bounds, altered keys/content types/policies,
+expiration, private staging, user isolation, ETag preconditions, stable public
+readback, cleanup, caller cancellation, and CORS preflight and responses. Fixture
+bytes exercise storage behavior; image validity remains a profile-service rule.
+
 ## Create the deployment files
 
 Create an empty directory for the deployment and add the following `compose.yaml`:
