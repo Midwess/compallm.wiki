@@ -8,19 +8,15 @@ The application API uses a Rust-owned GraphQL schema with Juniper and its Axum i
 
 Implementation: Rust input/output types and the authenticated `POST /api/graphql` session query are implemented. The previous REST endpoints, controllers/middleware, generated network clients, and generation toolchain are removed. Email-code requests/confirmation, explicit Bearer refresh and signout are restored as six fields under Mutation.authentication alongside Query.authentication.session. Organization role/group creation and metadata get/list operations are implemented; Portal loads their summaries. Editing, member assignments, policy-source inspection, and capability-aware administration remain pending. Provider management and catalog operations remain pending. Core authentication, session/token behavior, domain validation, persistence, and offline component previews remain. Portal authentication and session controllers use typed Genql selections for those operations.
 
-## Avatar URLs
+## Profile and avatar operations
 
-`User.avatarUrl` and authenticated `Session.avatarUrl` expose nullable public URLs.
-The resolver derives `users/{user_id}/avatar/asset` and combines it with the
-configured public base URL through the shared S3 dependency projected from DI.
-It makes no S3 request and returns null when storage is unavailable. URLs include
-an unsigned version query parameter to refetch replacements after identity or
-profile data is refreshed. Before the first upload the object is absent; clients
-must handle loading and failed images with a fallback.
+`userProfile(id: ID!)` is public and returns an optional `UserPayload`. Active users expose `node { id displayName avatarUrl }`; absent or disabled users return null. Email, account status, and stored object paths are not public fields. Reads query the repository directly through a fresh database scope and perform no writes.
 
-The signed-upload storage contract targets this public object directly. Public
-reads do not grant upload permission. The authenticated upload operation and its
-product-specific limits remain pending. See [avatar storage](https://github.com/Midwess/compallm/wiki/Portal-account#profile-and-direct-avatar-uploads).
+`userProfileUpdate(input: UserProfileUpdateInput!)` requires current user access and returns `UserPayload`. `displayName` is optional, trimmed, and limited to 1–256 characters. `avatarUploaded` defaults to false. Omitted fields preserve persisted values; explicit null is rejected. When avatarUploaded is true, Core verifies the user's fixed object exists before saving `/avatars/<id>` to users.avatar_path. The operation cannot update email or username. Missing avatars return a safe GraphQL error with code `AVATAR_NOT_UPLOADED` and status 409; denied accounts return `FORBIDDEN`, invalid inputs return `BAD_USER_INPUT`, and storage/persistence failures return `SERVICE_UNAVAILABLE`.
+
+`generateUrlAvatarUrl(input: ImageUploadInput!)` requires current user access and returns `AvatarUploadPayload` with `node { url fields { name value } expiresAt }`. Input mediaType is JPEG, PNG, or WEBP; size must be 1–5242880 bytes. Core issues a five-minute signed POST restricting the key to `avatars/<verified-user-id>`, content type, and the same size bounds. expiresAt is Unix seconds encoded as a string. Send every form field unchanged and append the file last; let the browser set the multipart boundary. The upload goes directly to public object storage. On success, call userProfileUpdate with avatarUploaded true. Upload authorization is sensitive bearer material and must not be logged or retained in browser storage.
+
+`S3Storage::public_url` combines a relative key with the configured public base without contacting S3. User.avatarUrl resolves the saved key; Session.avatarUrl derives the default key. Native FromContext projections borrow shared storage from DI. URLs are null when storage is unavailable and include an unsigned version parameter to refresh replaced objects after a new profile/session read. Before the first upload the object may be absent; clients handle image loading/failure with a fallback. See [profile architecture](https://github.com/Midwess/compallm/wiki/Portal-account#profile-and-direct-avatar-uploads).
 
 ## Rust-owned schema and one generation command
 

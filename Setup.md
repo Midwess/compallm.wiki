@@ -47,8 +47,8 @@ timeout, and allowed origins. Environment overrides are `S3_ENABLED`, `S3_REGION
 `http://127.0.0.1:9000`, path-style addressing, bucket `compallm`, public base URL
 `http://127.0.0.1:9000/compallm`, and a 30-second operation deadline.
 
-The bucket permits anonymous GET only under `users/*/avatar/*`. Each user uploads
-directly to `users/<id>/avatar/asset`; successful uploads are publicly readable
+The bucket permits anonymous GET only under `avatars/*`. Each user uploads
+directly to `avatars/<user-id>`; successful uploads are publicly readable
 immediately. Anonymous listing and writes are denied. Development CORS allows any
 origin with POST, GET, and HEAD, exposes ETag, and requires no cookie credentials.
 For production, explicitly configure `settings.s3` with deployment credentials,
