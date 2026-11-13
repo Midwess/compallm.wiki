@@ -72,7 +72,8 @@ writes and uncertain outcomes are never replayed automatically.
 Closing a form or changing its record cancels unsent commits and ignores obsolete
 responses. Unmounting never creates a new write. Existing provider discard guards
 remain responsible for navigation decisions. Secrets and upload objects remain in
-memory and are cleared by their owning workflow.
+memory and are cleared by their owning workflow. Form draft snapshots preserve
+Blob/File references so uploads retain their bytes, media type, size, and identity.
 
 Form and its controls render without browser globals. Browser listeners and
 requests begin during lifecycle setup or user events. This supports SSR without
@@ -87,10 +88,10 @@ and Cedar source commit on blur, visual policy changes commit after domain
 transformation, and Owner protections remain enforced. Selecting New role still
 creates an empty persisted role before opening its editor.
 
-Settings preserve their existing change timing. Group creation, provider/model
+Profile display names commit on blur, and selecting an avatar starts its direct upload and confirmation. Other settings preserve their existing change timing. Group creation, provider/model
 submission, chat send, and destructive confirmations remain explicit. Provider
 non-secret drafts are projected to the URL; credentials and header values remain
-memory-only. Unavailable provider, group, profile, and other integrations remain
+memory-only. Unavailable provider, group, and other integrations remain
 unavailable. Storybook controllers provide offline examples through the same
 contracts.
 

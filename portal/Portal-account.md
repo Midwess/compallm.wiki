@@ -4,7 +4,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Portal](https://github.com/Midwess/compallm/wiki/Portal) → Account settings
 
-Account-management actions remain planned. Personal settings cover preferences, profile information, and account management. Profile edits require an explicit save. Signout must preserve the Core session revocation and planned cookie-clearing behavior in [Login](https://github.com/Midwess/compallm/wiki/Login).
+Account-management actions remain planned. Personal settings cover preferences, profile information, and account management. Profile display-name edits commit on blur; selecting an image starts its upload. Signout must preserve the Core session revocation and planned cookie-clearing behavior in [Login](https://github.com/Midwess/compallm/wiki/Login).
 
 The proposed account-deletion flow requires explicit confirmation identifying the signed-in account. The confirmation phrase is `I want to delete <account email>`; deletion cannot proceed until it matches. Opening or cancelling confirmation does not delete data. Account-deletion APIs are not implemented.
 
@@ -64,7 +64,7 @@ Before defining the remaining concrete contracts, specify the exact reset repres
 
 ## Profile and direct avatar uploads
 
-Decision: accepted. Core profile updates, upload authorization, public profile reads, and their GraphQL contracts are implemented. Portal profile editing and upload submission remain pending.
+Decision: accepted. Core profile updates, upload authorization, public profile reads, and Portal profile integration are implemented.
 
 Core's `user::ProfileService` owns `update_profile` and `generate_url_avatar_url`. Both require current user access and an active user record. The service selects the user from verified session identity; callers cannot choose another user's target. Display names are trimmed and must contain 1–256 characters. Email and username updates are unsupported.
 
@@ -76,7 +76,36 @@ The browser uploads directly to the final publicly readable object using signed 
 
 `compallm-storage::s3::user::S3UserSpace` shares DI-owned `Arc<S3Storage>` clients with other storage domains. Hero tokens propagate caller cancellation and deadlines directly around storage futures. Explicit provisioning owns policy and CORS; API startup constructs clients without provisioning.
 
-GraphQL exposes public `userProfile(id)`, authenticated `userProfileUpdate(input)`, and authenticated `generateUrlAvatarUrl(input)`. All use shared Payload outputs and native DI projections. Public profiles expose only ID, display name, and the avatar delivery URL; absent or disabled users return null. The public URL comes from the saved relative path and configured public base, without contacting storage. Session.avatarUrl derives the default avatar path without a database read. Both return null when storage is unavailable and add an unsigned version query parameter for cache refresh. Clients must show a fallback while the object is absent, loading, or failed. Avatar removal and the Portal write flow remain pending. See [API contract](https://github.com/Midwess/compallm/wiki/API-reference#profile-and-avatar-operations) and [local setup](https://github.com/Midwess/compallm/wiki/Setup#local-object-storage).
+GraphQL exposes public `userProfile(id)`, authenticated `userProfileUpdate(input)`, and authenticated `generateUrlAvatarUrl(input)`. All use shared Payload outputs and native DI projections. Public profiles expose only ID, display name, and the avatar delivery URL; absent or disabled users return null. The public URL comes from the saved relative path and configured public base, without contacting storage. Session.avatarUrl derives the default avatar path without a database read. Both return null when storage is unavailable and add an unsigned version query parameter for cache refresh. Clients must show a fallback while the object is absent, loading, or failed. Avatar removal remains pending. See [API contract](https://github.com/Midwess/compallm/wiki/API-reference#profile-and-avatar-operations) and [local setup](https://github.com/Midwess/compallm/wiki/Setup#local-object-storage).
+
+## Profile controller
+
+Entering the profile page loads the verified current user's public profile through
+`userProfile`. Loading, missing, denied, and recoverable-error states are shown
+separately. Recoverable load errors support explicit retry. Username and email
+remain read-only; unavailable values are not inferred from public profile data.
+
+React Hook Form owns name and file drafts. Display-name changes commit on blur;
+selecting an image commits that file immediately. No Save button or saved-status
+label is shown. Each commit sends only its triggered fields, so an avatar update
+cannot save a name that has not blurred. Form serializes pending operations and
+reconciles returned canonical values only where the draft still matches the
+submitted edit version.
+
+The Portal profile controller requests `generateUrlAvatarUrl`, appends every
+signed field and then the file to FormData, and POSTs directly to object storage
+with credentials omitted. The browser supplies the multipart boundary. Only a
+successful upload is followed by `userProfileUpdate` with avatarUploaded true.
+The resulting URL updates the confirmed avatar and in-memory current-user state.
+Name-only changes send no upload request. The file preview is local and remains
+in memory; Form snapshots preserve Blob/File identities.
+
+Failures retain drafts and use the shared toast's explicit Retry action. If upload
+succeeds but confirmation fails, retry reuses that completed upload and retries
+confirmation without transferring bytes again. A failed upload never confirms
+the profile. Account changes and leaving profile cancel requests, discard obsolete
+responses, and clear selected files. No work is flushed on unmount. Signed fields
+and file bytes are never stored in URLs or persistent browser storage.
 
 ## Security and access
 
