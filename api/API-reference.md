@@ -20,6 +20,18 @@ Portal profile settings load the current user through userProfile. Full-name and
 
 `S3Storage::public_url` combines a relative key with the configured public base without contacting S3. User.avatarUrl resolves the saved key; Session.avatarUrl derives the default key. Native FromContext projections borrow shared storage from DI. URLs are null when storage is unavailable and include an unsigned version parameter to refresh replaced objects after a new profile/session read. Before the first upload the object may be absent; clients handle image loading/failure with a fallback. See [profile architecture](https://github.com/Midwess/compallm/wiki/Portal-account#profile-and-direct-avatar-uploads).
 
+## Organization profile operations
+
+`organizationProfile(id: ID!)` is public and returns an optional OrganizationPayload. Active organizations expose `node { id name avatarUrl canUpdateProfile }`; absent or disabled records return null. The capability field evaluates organization.settings.update for the caller's verified active organization and returns false for anonymous or unprivileged callers. Profile reads make no writes.
+
+`organizationProfileUpdate(input: OrganizationProfileUpdateInput!)` requires organization.settings.update. Input accepts optional name and avatarUploaded (default false), rejects explicit null, and preserves omitted fields. Names are trimmed and limited to 1–63 ASCII letters, digits, or hyphens. Core verifies the fixed object exists when avatarUploaded is true, then atomically saves only supplied values to the active organization. No client organization ID, object path, URL, or revision is accepted. The result is OrganizationPayload with canonical saved fields.
+
+`generateOrgAvatarUrl(input: ImageUploadInput!)` requires the same permission and returns AvatarUploadPayload with `node { url fields { name value } expiresAt }`. Rules match user avatars: JPEG/PNG/WebP, 1 byte–5 MiB, five minutes. The exact object is avatars/<verified-organization-id>. Browser multipart upload uses every signed field unchanged and appends the file last; only a successful upload is followed by profile confirmation. No file bytes pass through the API.
+
+Failures retain native GraphQL errors with safe extensions: FORBIDDEN/403, NOT_FOUND/404, BAD_USER_INPUT/400, AVATAR_NOT_UPLOADED/409, or SERVICE_UNAVAILABLE/503. Storage calls stay outside database transactions. The saved relative avatar path is converted to its public URL through shared DI configuration.
+
+Session.organizationName and the authenticated organization query resolve the current organization record by verified ID, so name changes survive session reload without a token-renewal write. Portal replaces the name segment of its route after a successful save and preserves page, query, and hash. See [organization profile architecture](https://github.com/Midwess/compallm/wiki/Organization-settings).
+
 ## Rust-owned schema and one generation command
 
 Define GraphQL objects, inputs, queries, mutations, and resolvers under `api/src/graphql`. The schema file is generated from Rust; it is never maintained independently. Frontend operation documents select the fields each consumer needs rather than redefining the schema.

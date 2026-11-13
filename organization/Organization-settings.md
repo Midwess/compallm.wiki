@@ -2,38 +2,36 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Organization](https://github.com/Midwess/compallm/wiki/Organization) → Organization settings
 
-Decision: accepted. Implementation: planned.
+## Profile contract
 
-## Storage
+Organization name and avatar management are implemented in Core, GraphQL, and Portal. Profile reads are public and expose only ID, name, and the avatar delivery URL. Missing or disabled organizations return null. The `canUpdateProfile` field is false for anonymous callers or callers without settings-update authority over that organization; authentication and authority-service failures remain errors.
 
-Organization identity stays in `organizations`. Retain `id BIGINT PRIMARY KEY`, `name TEXT` and the existing status enum. Add `slug TEXT UNIQUE NOT NULL`, `logo_url TEXT NULL` and `revision BIGINT NOT NULL DEFAULT 1 CHECK (revision > 0)`. Names are trimmed and nonempty. The slug is the canonical URL identifier; changing the name does not implicitly change it. Logo URLs are stable absolute delivery URLs without upload signatures. Status changes remain lifecycle operations, not ordinary settings edits.
+Core `organization::profile_service::ProfileService` checks `organization.settings.update` through verified `MemberPermission` before storage or database effects. The target ID comes from that active organization authority, never a client-selected write target. The existing name-update entry point delegates to the same profile rules. Names are trimmed and contain 1–63 ASCII letters, digits, or hyphens. Status remains lifecycle-owned.
 
-Add `organization_settings` with `organization_id BIGINT PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE`, non-null JSONB columns `reporting`, `welcome`, `announcements` and `navigation`, and `revision BIGINT NOT NULL DEFAULT 1 CHECK (revision > 0)`. Each JSONB column must be an object matching its Rust schema. Use Rust-defined field defaults; concrete initialization values must be specified before migration implementation. No generic creation/update timestamps are added. Deployment region is read-only deployment configuration, not an editable organization column.
+Updates accept optional name and `avatarUploaded`, default false. Omitted fields preserve persisted values. Name-only saves skip S3. Avatar confirmation performs HEAD against the fixed organization object outside a database transaction; a missing upload or storage failure prevents the profile write. PostgreSQL changes supplied fields atomically and requires an active organization row. Concurrent writes to different fields preserve one another; the last accepted write to the same field wins. This profile slice uses no revision argument.
 
-## Shared JSONB schemas
+## Storage and direct upload
 
-Reuse preference schemas from [account settings](https://github.com/Midwess/compallm/wiki/Portal-account#preference-storage-and-contracts) when semantics and validation match. `navigation` reuses `HomeDestination` and the applicable navigation schema. `reporting` composes reusable `FiscalCalendar` with a typed fiscal start month. `welcome` and `announcements` compose reusable `MessageContent` (enabled state and text), retaining their own delivery/publication rules. Reuse `Visual`, `ColorPalette` and `Font` for actual shared presentation fields when needed; do not introduce unused styling configuration or one generic object filled with optional fields.
+`organizations` retains ID/name/status and adds nullable `avatar_path TEXT`. The migration adds no generic timestamps and must be applied before using the updated persistence model. Store `/avatars/<organization-id>` only after confirming the upload. Never save full URLs or signed authorization in the database.
 
-Rust owns named types, defaults, normalization, validation and domain invariants. Rust-owned contracts exports shared named schemas and constraints into the API/TypeScript contract, retaining JSDoc. Portal consumes these generated types rather than repeating models or rules. PostgreSQL owns JSONB serialization, conversions, queries and concurrency guards.
+Core's organization-storage contract is implemented by `compallm-storage::s3::org::OrgStorage`. It shares the existing DI-owned `Arc<S3Storage>` with user storage. Both domains use the same Core path builder and avatar types. Organization IDs and user IDs are globally distinct, so both use the public `avatars/` prefix safely.
 
-## API and responsibilities
+The browser uploads directly to `avatars/<organization-id>` with no file extension. Core authorizes JPEG, PNG, or WebP, inclusive 1 byte–5 MiB, for five minutes. Hero signs the exact key, declared content type, size bounds, and expiration. Successful uploads become publicly readable immediately, with S3 serving Content-Type. Actual image bytes are not validated before publication. Upload authorization is reusable until expiration; later successful uploads overwrite the same key. No application endpoint receives file bytes.
 
-APIs address stable organization IDs; Portal URLs use the canonical slug.
+The shared storage client signs requests and performs HEAD with Hero cancellation tokens attached directly to the futures. `S3Storage::public_url` combines the saved relative path with deployment configuration without contacting storage. Avatar URLs use the same fallback and cache-refresh behavior as user avatars. Public reads grant no upload permission.
 
-Planned GraphQL operations read/update organization identity and settings and authorize direct logo uploads. Concrete fields and inputs remain to be defined.
+## GraphQL and Portal
 
-Updates pass through Core services for permissions, business rules and validation. Read handlers may query the repository directly after establishing authorized organization scope; no otherwise-empty read service is required. Repositories enforce scope rather than trusting an arbitrary requested organization ID.
+`organizationProfile(id)` returns an optional OrganizationPayload with `node { id name avatarUrl canUpdateProfile }`. `organizationProfileUpdate(input)` and `generateOrgAvatarUrl(input)` require verified active-organization authority and return shared Payload outputs. Generated Rust/Genql validation supplies the frontend rules. See the [API guide](https://github.com/Midwess/compallm/wiki/API-reference#organization-profile-operations).
 
-An update requires the expected revision and conditionally writes the new revision. Concurrent conflicts return 409 without overwriting another update. Omitted fields remain unchanged; a null logo explicitly removes it. Return canonical saved values and the new revision. Final nested-null/reset semantics and field limits must be defined in Rust before implementation.
+Organization Info loads authoritative profile data. Name edits save on blur; selecting a logo uploads it directly and confirms the avatar path. The page has no Save button or saved-status label. The organization URL is a constant field based on the saved name. Read-only members can view the profile without submitting writes. Loading, missing, denied, and retryable-error states remain distinct.
 
-Logo bytes upload directly to S3-compatible storage using the Hero presigned POST capability and size policy defined for [avatars](https://github.com/Midwess/compallm/wiki/Portal-account#profile-and-direct-avatar-uploads). Verify organization ownership, upload purpose and completion before attaching the URL. Test the storage integration against RustFS through the agreed mocker workflow. Preserve the current logo on failure, clean up abandoned/replaced objects, and keep storage calls outside database transactions.
+Failed writes retain drafts and support explicit retry. If upload succeeds but confirmation fails, retry reuses that upload. Form reconciliation preserves newer edits and unblurred names. Leaving the page, changing organization, or changing user cancels requests and ignores stale results. File drafts and signed fields remain memory-only.
 
-## Behavior and remaining contracts
+After a saved rename, Portal updates workspace identity and replaces only the organization segment of the current URL, preserving the page, search, and hash. Future settings navigation uses the new name. Session and active-organization queries read the current organization record rather than returning an older signed-name snapshot. Verified IDs continue to determine authority; no token or session is mutated by those reads.
 
-Fiscal start month controls fiscal reporting boundaries, not budget resets or historical charges. Organization default navigation applies only without a personal override and must resolve to a supported, permitted destination. Keep usage budgets in the [Gateway contract](https://github.com/Midwess/compallm/wiki/Llm-gateway-member-limits).
+## Deferred settings
 
-Welcome delivery frequency, a single announcement versus a feed, acknowledgement storage, slug validation/reserved names and old-slug redirects still require explicit decisions. Changing from current signed organization-name routes to slug routes requires corresponding routing and session-contract changes; existing names cannot silently become a new source of authorization. Exact permissions reuse the RBAC contract. Organization-wide sidebar defaults require a concrete supported behavior before adding storage.
+Time & region is hidden. Welcome message, announcements, and default destination move to Organization → Onboarding, with persistence explicitly unavailable. Fiscal reporting, deployment-region presentation, onboarding delivery/publication, organization default navigation, and sidebar defaults need their own supported contracts before implementation.
 
-Deletion and audit-log behavior belong to their separate contracts. Organization deletion's proposed confirmation phrase is `I want to delete <organization name>`; authorization, ownership, retention and recovery remain unresolved. No deletion API is established here.
-
-Acceptance covers authorized readback, denied cross-organization access, generated contract parity, validated updates preserving unrelated fields, revision conflicts without lost updates, logo size-policy rejection, and correct navigation after identity updates. Publishing this contract does not implement APIs or execute migrations.
+There is no separate editable slug or old-slug redirect contract. Independent slug routing, revision-checked settings documents, message acknowledgement, avatar removal/cleanup, deletion, and audit remain separate work. The profile implementation does not establish those business rules.

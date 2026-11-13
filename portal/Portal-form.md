@@ -88,7 +88,7 @@ and Cedar source commit on blur, visual policy changes commit after domain
 transformation, and Owner protections remain enforced. Selecting New role still
 creates an empty persisted role before opening its editor.
 
-Profile full names and usernames commit on blur, and selecting an avatar starts its direct upload and confirmation. Other settings preserve their existing change timing. Group creation, provider/model
+User full names/usernames and organization names commit on blur, and selecting an avatar starts its direct upload and confirmation. Other settings preserve their existing change timing. Group creation, provider/model
 submission, chat send, and destructive confirmations remain explicit. Provider
 non-secret drafts are projected to the URL; credentials and header values remain
 memory-only. Unavailable provider, group, and other integrations remain
