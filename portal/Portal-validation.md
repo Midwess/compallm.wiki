@@ -26,10 +26,16 @@ The preview export, provider/display snapshots, and obsolete auth request aliase
 
 ## Runtime boundaries
 
-The shared [Form](https://github.com/Midwess/compallm/wiki/Portal-form) invokes generated Zod schemas at each commit boundary; Rust remains authoritative. Named controls report events without choosing when to validate or persist. TanStack Form is the single editable-value source; controller stores expose projections rather than independent draft copies. Draft guards allow deletion and incomplete editable values; final submission uses the full canonical schema. Normalization precedes validation. Preserve descriptions in generated schema documentation and TypeScript JSDoc. Detailed field-error messages/codes remain deferred: do not add independent UI messages or tooltips.
+The shared [Form](https://github.com/Midwess/compallm/wiki/Portal-form) invokes generated Zod schemas at each commit boundary; Rust remains authoritative. Named controls report events without choosing when to validate or persist. React Hook Form is the single editable-value source; controller reads compose drafts lazily, while path subscriptions update only relevant consumers. Draft guards allow deletion and incomplete editable values; final submission uses the full canonical schema. Normalization precedes validation. Preserve descriptions in generated schema documentation and TypeScript JSDoc. Display existing generated Zod issue messages in explicitly positioned field-error parts. A new detailed message/code catalog remains deferred; do not add independent UI messages or tooltips.
 
 Ownership, permissions, uniqueness in persistent storage, tenant scope, and upstream checks stay server-side. Stateless cross-field provider rules have explicit browser equivalents. Adding a custom rule requires its export mapping and supported runtime behavior before generation succeeds.
 
 ## Verification
 
 The pipeline is implemented for actual GraphQL inputs. The parallel provider DTO tree is removed. Generation supports missing artifacts and byte-identical repeated output. A temporary Rust OTP-length change propagated to the generated Zod validator and Storybook adapter, then the six-digit rule was restored. Existing offline checks and frontend lint/type checks/builds pass. CI regenerates and rejects stale tracked artifacts. Keep tests in the shared test suite; add no Storybook test runner. Leave Storybook available for manual validation. Backend startup and migration execution are excluded.
+
+## Registered settings contracts
+
+Profile, preference, organization settings, image upload, credential naming, spending-limit, reporting-schedule, and chat inputs participate in the same generation pipeline. Registration supplies types and validation only; these inputs do not expose new operations or establish persistence, authorization, or security workflows. UI drafts retain display labels, file objects, and incomplete strings; submission adapters validate against generated input schemas.
+
+Profile email is not an editable update field. Image authorization inputs accept JPEG, PNG, or WebP declarations and sizes from one byte through 5 MiB. Planned upload authorization expires after five minutes; the server must verify and re-encode actual bytes before publication, support removal, and preserve existing images on failure. Those runtime capabilities remain tasks. Existing deletion, passkey, API-key, reset, and persistence tasks retain responsibility for their missing workflows. No reset API is implemented by the form migration.

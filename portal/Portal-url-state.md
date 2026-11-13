@@ -19,7 +19,7 @@ controllers do not call browser history or React Router navigation directly.
 
 The pathname selects the organization, resource, and workflow step. Search
 parameters contain restorable non-secret state. Feature controllers decode the
-location into Form-owned TanStack values and workflow projections. Those projections
+location into Form-owned React Hook Form values and workflow projections. Those projections
 support granular subscriptions without maintaining another editable draft copy.
 
 Server records remain authoritative for saved providers and permissions. URL

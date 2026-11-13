@@ -5,18 +5,15 @@
 ## Ownership
 
 The component library exports `createForm`, `Form`, `useFormField`, and
-`useFormValue`. TanStack Form owns editable values. A stable Form context carries
+`useFormValue`. React Hook Form owns editable values. A stable Form context carries
 one form model; controls subscribe to their named value and relevant metadata.
 The form model owns commit policy, validation, submitted snapshots, queues, and
 reconciliation. Controllers perform domain operations and update shared confirmed
 entities, session state, and navigation.
 
-`createFormStore` composes existing controller subscription snapshots from
-workflow state and TanStack values. Editable keys are removed from the underlying
-Zustand store. Reads include those keys through a projection; controller hydration
-and derived updates write through to TanStack. There is one editable value source.
-Confirmed baselines and in-flight snapshots are separate because they represent
-different stages of an operation.
+`createFormStore` keeps workflow state in Zustand and editable values in React Hook Form. Controller reads compose a snapshot lazily. Editing does not broadcast through the workflow store or rebuild a snapshot unless a consumer reads it. UI selectors declare the form paths they need; `useSyncExternalStoreWithSelector` keeps selected snapshots stable. Native text fields register refs and events without subscribing to values. Custom controls use `useController`; error parts subscribe by path. React Hook Form still checks shared observers internally for controlled subscriptions.
+
+The commit coordinator retains confirmed baselines and in-flight snapshots because they represent different stages of an operation. It owns policy and reconciliation, while React Hook Form owns drafts and errors.
 
 ## Binding controls
 
@@ -28,11 +25,10 @@ legacy value-writing callbacks.
 
 Text, email, OTP, multiline/code editors, selections, selects, choice pickers,
 header collections, effort mappings, and file/avatar controls support this boundary.
-Composite controls bind once; their internal digits, collection rows, and picker
-searches retain local interaction behavior. Searches, filters, disclosure, and
+OTP and effort controls bind once. Header collections use `useFieldArray` for structure and native named fields for cell editing; stable row identities preserve focus. Picker searches remain local interaction state. Searches, filters, disclosure, and
 navigation are not persisted form fields.
 
-Scopes restrict registration to a named subtree while sharing the same TanStack
+Scopes restrict registration to a named subtree while sharing the same React Hook Form
 values. A model dialog can own `modelDraft` and a settings dialog can own `dialog`.
 Their submission policies and pending operations are independent of the parent.
 Portal context follows the React tree through popup and dialog portals.
@@ -98,6 +94,14 @@ memory-only. Unavailable provider, group, profile, and other integrations remain
 unavailable. Storybook controllers provide offline examples through the same
 contracts.
 
-Storybook includes Form mode examples and one Form practice page. Library lint,
+Storybook includes Form mode examples and one Form practice page with completion commits, delayed responses, error recovery, reset, standalone fields, and 1,000 registered inputs. Library lint,
 type checks, builds, consumer controller checks, and manual previews validate the
 integration; no Storybook interaction runner is required.
+
+## Validation and error composition
+
+Forms use generated Rust contracts. Complete boundaries can supply the official Zod resolver; partial boundaries parse the generated update schema against the changed patch and submit its parsed output. Keep cross-field rules within their complete validation group. A named trigger does not make a full-schema resolver validate only that field. Cedar normalization applies to submitted values; parsing tracks the visible draft and clears its pending state even when wire formatting differs.
+
+Validate on blur or submission. After an error appears, changes revalidate that boundary. Generation supplies issue messages; the UI adds no message overrides or tooltip rules. Compose `Form.Error` or `FormField.Error` explicitly beside each field or group and connect accessible descriptions. API operation failures use toasts, including authentication and provider failures. Cedar parser diagnostics remain beside the editor.
+
+Profile email is read-only. Missing settings/chat contracts are registered without executable placeholder operations. Their runtime integration remains pending. Preference reset requires a future dedicated API; it is distinct from resetting an unsaved local form.

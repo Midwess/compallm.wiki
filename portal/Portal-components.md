@@ -138,7 +138,7 @@ shared GraphQL client; Storybook supplies local request simulations.
 
 `Toast` presents info, error, warning, success, or loading messages. It accepts a required `message`, an optional `title`, and an optional `action` containing a `label` and `onClick` callback. Both the Dismiss button and close icon call `onDismiss`; the action invokes its supplied callback. Consumers own visibility, timing, queueing, deduplication, and recovery actions. Toasts do not retry requests or perform navigation themselves. All non-error messages use polite status announcements; errors use an alert. Notifications do not take focus when mounted. Loading uses the shared motion helper and respects reduced motion. The Portal notification helper currently exposes info, error, and warning notifications; success and loading are available to library consumers.
 
-Keep field-specific validation inline. Use toasts for operation-level feedback with safe, actionable messages; never display raw exceptions, credentials, or provider payloads. The shared `RichMessage` sanitizes API-provided inline markup and safe links using DOMPurify before rendering; it never executes message HTML. Authentication form errors and toast messages share this renderer. The portal uses Sonner to host the shared toast UI. Controllers report operation failures through a shared notification function. It displays the API response’s `message` unchanged, uses a safe generic message for unexpected failures, and ignores cancelled requests. Authentication form errors use contextual inline feedback, with the API wording preserved; failures are not duplicated as toasts or replaced by status-derived messages.
+Keep field-specific validation inline. Use toasts for operation-level feedback with safe, actionable messages; never display raw exceptions, credentials, or provider payloads. The shared `RichMessage` sanitizes API-provided inline markup and safe links using DOMPurify before rendering; it never executes message HTML. Authentication form errors and toast messages share this renderer. The portal uses Sonner to host the shared toast UI. Controllers report operation failures through a shared notification function. It displays the API response’s `message` unchanged, uses a safe generic message for unexpected failures, and ignores cancelled requests. Authentication API failures use error toasts with the safe server wording preserved. Generated local validation issues remain inline; failures are not duplicated in a page banner.
 
 ## Sidebar composition
 
@@ -196,7 +196,7 @@ Settings page compositions use one consumer-owned settings controller through
 `SettingsControllerContext`, defined in the library's public context module.
 Its subscription snapshot combines workflow and shared entity state with Form-owned
 preference, account, organization, group, and role values. Editable values live in
-TanStack Form; the underlying Zustand workflow store does not retain another draft copy.
+React Hook Form; the underlying Zustand workflow store does not retain another draft copy.
 Components subscribe to the values they display. Named editing controls report to
 their nearest Form; navigation and unrelated actions continue to use controllers. The settings page does not create its own controller.
 

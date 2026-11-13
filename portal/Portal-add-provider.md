@@ -51,8 +51,7 @@ Authorization values require an authentication scheme with HTTP token syntax.
 Credentials, when present, use token68 or comma-separated authentication
 parameters with token or quoted-string values. Basic and Bearer require their
 token68 credentials; Bearer tokens cannot contain whitespace. Invalid headers
-prevent saving and connection testing. The editor rejects typed or pasted invalid
-header-name characters and value bytes. Basic and Bearer inputs also reject
+prevent saving and connection testing. Registered header cells retain editable drafts; generated schemas report invalid names or values at the collection boundary. Basic and Bearer inputs also reject
 invalid credential characters and embedded whitespace, while permitting partial
 values during entry. Editing may temporarily leave a name or value incomplete;
 complete validation still gates saving and testing. This checks syntax, not
@@ -125,7 +124,7 @@ overwrite explicit edits.
 ## Controller integration
 
 Form owns connection fields, headers, avatar selection, and model drafts through
-TanStack values. The controller owns URL projection, discovery, domain transforms,
+React Hook Form values. The controller owns URL projection, discovery, domain transforms,
 filters, and operation state. Named controls report to their nearest Form; Form
 passes explicit snapshots to submit operations. Model dialogs have a separate
 submission scope over the shared model draft. See [Form ownership](https://github.com/Midwess/compallm/wiki/Portal-form). Optional capability callbacks
