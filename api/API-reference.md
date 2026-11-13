@@ -8,6 +8,20 @@ The application API uses a Rust-owned GraphQL schema with Juniper and its Axum i
 
 Implementation: Rust input/output types and the authenticated `POST /api/graphql` session query are implemented. The previous REST endpoints, controllers/middleware, generated network clients, and generation toolchain are removed. Email-code requests/confirmation, explicit Bearer refresh and signout are restored as six fields under Mutation.authentication alongside Query.authentication.session. Organization role/group creation and metadata get/list operations are implemented; Portal loads their summaries. Editing, member assignments, policy-source inspection, and capability-aware administration remain pending. Provider management and catalog operations remain pending. Core authentication, session/token behavior, domain validation, persistence, and offline component previews remain. Portal authentication and session controllers use typed Genql selections for those operations.
 
+## Avatar URLs
+
+`User.avatarUrl` and authenticated `Session.avatarUrl` expose nullable public URLs.
+The resolver derives `users/{user_id}/avatar/asset` and combines it with the
+configured public base URL through the shared S3 dependency projected from DI.
+It makes no S3 request and returns null when storage is unavailable. URLs include
+an unsigned version query parameter to refetch replacements after identity or
+profile data is refreshed. Before the first upload the object is absent; clients
+must handle loading and failed images with a fallback.
+
+The signed-upload storage contract targets this public object directly. Public
+reads do not grant upload permission. The authenticated upload operation and its
+product-specific limits remain pending. See [avatar storage](https://github.com/Midwess/compallm/wiki/Portal-account#profile-and-direct-avatar-uploads).
+
 ## Rust-owned schema and one generation command
 
 Define GraphQL objects, inputs, queries, mutations, and resolvers under `api/src/graphql`. The schema file is generated from Rust; it is never maintained independently. Frontend operation documents select the fields each consumer needs rather than redefining the schema.

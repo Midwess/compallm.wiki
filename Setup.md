@@ -47,8 +47,9 @@ timeout, and allowed origins. Environment overrides are `S3_ENABLED`, `S3_REGION
 `http://127.0.0.1:9000`, path-style addressing, bucket `compallm`, public base URL
 `http://127.0.0.1:9000/compallm`, and a 30-second operation deadline.
 
-The bucket permits anonymous GET only under `avatars/`. Upload staging remains
-private; anonymous listing and writes are denied. Development CORS allows any
+The bucket permits anonymous GET only under `users/*/avatar/*`. Each user uploads
+directly to `users/<id>/avatar/asset`; successful uploads are publicly readable
+immediately. Anonymous listing and writes are denied. Development CORS allows any
 origin with POST, GET, and HEAD, exposes ETag, and requires no cookie credentials.
 For production, explicitly configure `settings.s3` with deployment credentials,
 reachable endpoints, and a restricted origin list; missing configuration leaves
@@ -61,9 +62,10 @@ cargo test -p compallm-test --test storage -- --ignored
 ```
 
 The verification covers signed size bounds, altered keys/content types/policies,
-expiration, private staging, user isolation, ETag preconditions, stable public
-readback, cleanup, caller cancellation, and CORS preflight and responses. Fixture
-bytes exercise storage behavior; image validity remains a profile-service rule.
+expiration, fixed-key replacement, public readback with Content-Type, user
+isolation, caller cancellation, and CORS preflight and responses. Fixture bytes
+exercise storage behavior. Image-byte validation is not part of this direct
+upload flow.
 
 ## Create the deployment files
 
