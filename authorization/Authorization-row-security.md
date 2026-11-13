@@ -14,6 +14,21 @@ Protection covers organization boundaries, resource IDs, enabled-model condition
 
 Application startup initializes the default connection once. `DbContext::default()` and fresh contexts share the pool without sharing request authority. `DbContext::current()` requires an active scope. Services resolve that scope when needed and retain no DbContext in constructors. Background and spawned tasks must enter an explicit scope.
 
+`context.scope(operation)` activates that context for the operation and restores
+the previous context on completion, failure, panic, or cancellation. It returns
+the operation's output directly and accepts both unrestricted and restricted
+contexts. Explicitly scoping a different context also switches away from an
+active transaction for that operation. To keep using a transaction, scope the
+context returned by `DbContext::current()` inside it.
+`context.transaction(operation)` starts a transaction using that context's
+connection and authority, activates its transaction context for the operation,
+and restores the previous scope afterward. A transaction context joins its own
+transaction, so nested work uses `DbContext::current()?.transaction(...)` to
+participate without a new BEGIN or savepoint. Passing another context explicitly
+starts independent work. No surrounding `scope()` call is needed for a transaction;
+ordinary scope entry does not create one. `request_scope()` remains the single-use HTTP request entry point
+and rejects an already active scope.
+
 Authentication middleware creates a fresh handler context and a separate trusted authentication context for every request. Authorization middleware attaches `.restrict(loader)` before handler database work. The loader uses the same `AuthorizationContext` supplied through request extensions. The first protected query verifies credentials and primary session freshness, prepares organization-bound `MemberPermission`, then prepares RLS settings. Public operations and anonymous introspection need not load membership.
 
 `AuthorizationContext::member_permission()` returns a shared `Arc<MemberPermission>`. DbContext clones, nested transactions and concurrent callers reuse the same permission, converted settings and failures. Cancelling one waiter preserves the loader future. A context and its clones cannot be reused for another request. Restrictions cannot be replaced after registration, a query or transaction begins.

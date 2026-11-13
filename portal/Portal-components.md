@@ -56,6 +56,27 @@ Confirming discard invokes the root close callback; keeping changes returns
 to the original dialog. Alert dialogs
 provide explicit confirmation actions. Popup primitives own menu dismissal,
 keyboard navigation, positioning, focus restoration, and shared entrance motion.
+`Popup` composes Base UI Menu with non-modal behavior. Opening a menu leaves page
+scrolling and outside controls available. Outside interaction dismisses the menu;
+selection and Escape restore focus appropriately, while Tab continues keyboard
+navigation. Submenus support pointer travel, arrow keys, and text navigation.
+Portaled positioning avoids ancestor clipping and adjusts to viewport edges.
+Single-choice filters use `Popup.RadioGroup` and `Popup.RadioItem`; selection
+closes the entire menu. `Popup.CheckboxItem` reports `onCheckedChange` and stays
+open for multiple choices. Controllers own filter values; opening, dismissing,
+and clearing filters do not change policy source.
+Select fields compose `Select.Root`, `Select.Trigger`, `Select.Value`,
+`Select.Content`, and `Select.Item` over Base UI Select. The option-list
+`Dropdown` and shorthand `Select` compose these same parts. Searchable multiple
+selection uses the shared `ChoicePicker` over Base UI Combobox. These primitives
+retain listbox semantics and own their interaction lifecycle. Menus, selects,
+and choice pickers share `FloatingMotion` for entrance and immediate dismissal.
+Page code supplies values and domain callbacks without implementing keyboard,
+outside-click, positioning, or exit-animation behavior. Dialog content supplies
+`FloatingContainerContext` so floating controls mount within the active native
+dialog; they remain inside its focus boundary. Ordinary pages use the document
+portal container. Closing a control or unmounting its owner removes its popup
+immediately.
 Fields associate labels and inputs; searchboxes include decorative SVG search
 icons. Checkboxes preserve native input semantics with SVG state indicators.
 Table parts preserve native table semantics and share overflow handling.
@@ -131,7 +152,7 @@ Storybook supplies fictional providers, models, and conversations. The sidebar d
 
 Import the shell through `@compallm/storybook/pages/main`. Storybook demonstrates the empty shell and content scrolling with local sidebar fixtures. Portal routing remains unchanged by this component.
 
-The workspace menu offers Settings, organization switching, and Sign out. Sign out closes the menu and invokes the consumer callback; session termination belongs to the consumer. Consumers supply organization IDs, names, the active ID, and a selection callback. The organization submenu opens on hover or keyboard activation; selecting an organization closes both menus and invokes the consumer callback. Selection does not itself change authorization or persist a session.
+The workspace menu offers Settings, organization switching, and Sign out. Sign out closes the menu and invokes the consumer callback; session termination belongs to the consumer. Consumers supply organization IDs, names, the active ID, and a selection callback. The workspace menu uses the shared `Popup` tree. The organization submenu opens on hover or keyboard activation; selecting an organization closes both menus and invokes the consumer callback. Selecting Settings or Sign out dismisses the entire tree. Navigation unmounts its portaled content immediately, so no workspace menu or organization submenu remains on the destination page. Selection does not itself change authorization or persist a session.
 
 ## Animation ownership
 
@@ -151,8 +172,10 @@ stops the previous transition before starting the next one.
 Overlay dismissal closes the native element immediately. A temporary inert,
 accessibility-hidden visual snapshot completes its exit without retaining focus
 or accepting input. Reopening an existing overlay cancels its previous visual
-exit. Notification hosts own toast placement and entrance/exit animation; the
-shared Toast supplies its content and dismiss action.
+exit. Popup menus use the shared Motion entrance preset and dismiss immediately,
+without creating visual snapshots or waiting for animation completion. Notification
+hosts own toast placement and entrance/exit animation; the shared Toast supplies
+its content and dismiss action.
 
 The Visual/Cedar switch shares the panel preset for its selection indicator and
 editor panels. The outgoing panel becomes inert immediately. Policy source,
@@ -181,7 +204,8 @@ account, organization, permission, usage, and audit settings. Preview actions
 change only that store. They do not authenticate users, invoke WebAuthn, authorize
 applications, create real credentials, remove persisted members, or write usage.
 Empty reporting states preserve unknown measurements rather than inventing totals.
-Production controllers and the corresponding server operations remain planned.
+Portal supplies production controllers for role creation, detail, editing, and
+deletion. Group editing, assignments, and reporting integrations remain pending.
 
 Role drafts keep Cedar source canonical across editing modes. Browser parsing is
 an injected controller capability; the preview uses the official Cedar WASM parser.
@@ -205,9 +229,24 @@ does not establish built-in grants or replace server security checks.
 
 Role and group creation and record selection use the sidebar destinations; there
 are no separate list or view-only detail destinations. Create and edit use the
-same respective editor. Cancelling creation or deleting a role or group returns
-to general settings. Group drafts retain member and role selections independently
+same respective editor. Cancelling creation returns to general settings. Deleting a role or group opens
+the blank settings destination. Group drafts retain member and role selections independently
 of their respective searches. Selection changes update the draft; explicit save
 commits the group. Searching one set cannot clear its hidden selections or change
 the other search. Server authority and delegation remain production-controller
 and backend responsibilities.
+
+Role detail includes a Danger section with a delete confirmation. The consumer
+submits the deletion, retains the dialog on failure, and removes the role from the
+sidebar and navigates to `settings/blank` after success. Roles assigned to a member or
+group must be unassigned before deletion; Core enforces this under its write lock.
+
+The shared API error notification offers a Retry action when the caller supplies
+a retry operation. Role metadata and policy save failures retain the draft; retries
+use the latest draft only while the same role remains open. Failed retries show a
+new notification.
+
+Role detail reads the server-provided Owner marker. Name, description, policy
+edits, formatting and deletion are disabled for the Owner role; their controls
+provide an explanation on hover and keyboard focus. Policy inspection and copying
+remain available.
