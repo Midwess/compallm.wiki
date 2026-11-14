@@ -59,7 +59,8 @@ scoped SeaORM reads directly, including narrow user-column privileges and RLS.
 
 `Group.memberIds` returns the complete set of assigned member IDs and requires both
 `group.read` and `member.read`. The editor combines those IDs with the paginated
-`members` query to determine inclusion. Search matches display names or email
+`members` query to determine inclusion and derives the member count from the IDs.
+Group update responses refresh the IDs. Search matches display names or email
 case-insensitively through typed filters. Pages default to 30 and are capped at
 100; ID ordering supplies deterministic boundaries. Cursors bind to the actor,
 organization, filters, and ordering. Loading or searching another page retains
@@ -69,8 +70,8 @@ memberships can be removed.
 ## Group mutations
 
 `groupCreate`, `groupUpdate`, and `groupDelete` delegate to Core RBAC. Creation and
-update return the shared Group payload. Detail exposes assigned roles, protected
-member counts, and member IDs; the complete role catalog requires `role.read`.
+update return the shared Group payload. Detail exposes assigned roles and protected
+member IDs; the complete role catalog requires `role.read`.
 
 `groupUpdate(id, input)` accepts optional name and description plus explicit
 `addMemberIds`, `removeMemberIds`, `addRoleIds`, and `removeRoleIds`. Omitted fields
