@@ -29,21 +29,27 @@ starts independent work. No surrounding `scope()` call is needed for a transacti
 ordinary scope entry does not create one. `request_scope()` remains the single-use HTTP request entry point
 and rejects an already active scope.
 
-Authentication middleware creates a fresh handler context and a separate trusted authentication context for every request. Authorization middleware attaches `.restrict(loader)` before handler database work. The loader uses the same `AuthorizationContext` supplied through request extensions. The first protected query verifies credentials and primary session freshness, prepares organization-bound `MemberPermission`, then prepares RLS settings. Public operations and anonymous introspection need not load membership.
+Authentication middleware creates a fresh handler context and a separate trusted authentication context for every request. Authorization middleware attaches `.restrict(loader)` before organization handler database work. Personal profile and preference handlers verify user access, create a fresh context, and attach `.restrict_user(access)` before repository calls. This context carries user identity without preparing Cedar or granting organization access. The loader uses the same `AuthorizationContext` supplied through request extensions. The first protected query verifies credentials and primary session freshness, prepares organization-bound `MemberPermission`, then prepares RLS settings. Public operations and anonymous introspection need not load membership.
 
 `AuthorizationContext::member_permission()` returns a shared `Arc<MemberPermission>`. DbContext clones, nested transactions and concurrent callers reuse the same permission, converted settings and failures. Cancelling one waiter preserves the loader future. A context and its clones cannot be reused for another request. Restrictions cannot be replaced after registration, a query or transaction begins.
 
-Authentication must not query through the restriction it is loading. `AuthenticationContext::execute(...)` runs Core authentication operations in its explicit trusted scope. Token selection, freshness and renewal use that scope internally. Authentication mutations use it for login, refresh and revocation. Completion restores the handler's restricted scope. Ordinary business queries cannot acquire trusted access from missing credentials. Middleware never examines GraphQL documents or resolver names.
+Authentication must not query through the restriction it is loading. `AuthenticationContext::execute(...)` runs Core authentication operations in its explicit trusted scope. Token selection, freshness and renewal use that scope internally. Authentication mutations use it for login, refresh and revocation. Completion restores the handler's restricted scope. Core AuthService entry points also select an explicit root context when invoked directly from a restricted context. An existing unrestricted context or transaction is retained, so signup and permission invalidation remain atomic with their caller. Authentication rejects a restricted transaction rather than replacing it with an independently committed root operation. Ordinary business queries cannot acquire trusted access from missing credentials. Middleware never examines GraphQL documents or resolver names.
+
+## Repository scope
+
+Member listing and identity lookup, role metadata listing, and group metadata listing and lookup obtain their organization authority from the current DbContext. They accept target IDs, filters, pagination and ordering as needed, without separate actor or organization parameters. Missing member authority is an error, including calls from an unrestricted root context. Member cursors remain bound to the verified actor and organization. RLS supplies mandatory organization predicates before pagination.
+
+Explicit organization IDs remain on compound lookups and writes used by trusted authentication, public organization profiles and root RBAC transactions. Those IDs identify an operation's target when RLS is intentionally unavailable; removing them would lose the scope needed for trusted execution. User-profile lookups also retain target user IDs because authenticated users can read other users.
 
 ## Prepared settings
 
-DbContext holds one connection handle and its lazy membership loader. `PostgresConnection` holds the shared pool, optional transaction state and a once-initialized optional `Rls`. Core contains no PostgreSQL or SeaORM types.
+DbContext holds one connection handle and either its lazy membership loader or its verified personal user identity. `PostgresConnection` holds the shared pool, optional transaction state and a once-initialized optional `Rls`. Core contains no PostgreSQL or SeaORM types.
 
 `Rls` is a lazy handle. Its first `get().await` prepares immutable `RlsSettings` and serializes settings once. Direct and group-inherited principal membership is resolved during preparation. Every defined action has separate permit and forbid conditions plus a mandatory organization boundary. No matching permit denies access; a matching forbid overrides permits.
 
 Supported conditions include entity identity/type/ancestry, organization and related-entity equality, enabled attributes and AND/OR/NOT. Specific-resource grants can restrict edits to model 17 in organization 42. Unsupported expressions fail the complete conversion. Role policy publication must enforce this subset before management operations are exposed.
 
-Settings contain `app.organization_id`, `app.rls_version = 1` and `app.<action name>` JSON permit/forbid data. PostgreSQL does not execute these values as SQL. Installed helpers bind resource and context fields to actual records and reject missing, malformed or unknown-version authority. PostgreSQL trusts the backend to supply these values; frontend claims cannot set them.
+Settings contain `app.user_id`, `app.organization_id`, `app.rls_version = 1` and `app.<action name>` JSON permit/forbid data. Organization authority supplies the same verified user identity as personal authority. Personal contexts carry no organization grants. PostgreSQL does not execute these values as SQL. Installed helpers bind resource and context fields to actual records and reject missing, malformed or unknown-version authority. PostgreSQL trusts the backend to supply these values; frontend claims cannot set them.
 
 ## Database enforcement
 
@@ -53,9 +59,19 @@ Role policy source is excluded from direct SELECT privileges and accessed throug
 
 Runtime protected operations explicitly switch to the restricted role. Superusers and BYPASSRLS roles bypass policies; table owners normally do too. Deployment and trusted authentication access must remain separate from exposed query execution. SECURITY DEFINER helpers have fixed search paths, bounded metadata results and independent scope checks.
 
+## Personal data policies
+
+Authenticated users can read all columns of all user rows at the database layer. Profile lookups require verified user access; absent or disabled users return null. Existing GraphQL fields retain their domain shape, and email is readable across user identities. Database visibility does not add new GraphQL fields.
+
+Only the current user can update their profile row. Column privileges allow updates to display name, username and avatar path; identity, email, account status and authentication metadata remain system-managed. Users cannot insert or delete user rows through ordinary restricted contexts. Signup and authentication retain their explicit trusted scopes.
+
+Preferences have separate SELECT, INSERT and UPDATE policies requiring `user_id = (SELECT compallm_rls.user_id())`. UPDATE checks both the existing and resulting row. Only preference JSONB columns are writable; user identity is immutable and DELETE is unavailable. Reset updates stored values rather than deleting the record. Missing or invalid identity denies personal data access. The user-ID helper checks the RLS version, returns BIGINT, and has a fixed search path.
+
+Policies compare bare indexed columns with statement-level identity subqueries. Existing primary keys on users.id and user_preferences.user_id support ownership lookups and updates without additional indexes. Restricted-role query plans must be inspected; RLS is not a guarantee of faster execution. Session, API-key and usage access rules remain separate decisions.
+
 ## Connection lifecycle
 
-Resolve membership before borrowing a physical connection. Ordinary queries acquire a private `ActiveConnection` guard, save the prior role, mark the connection dirty, apply the restricted role and bind settings in one parameterized batch. SeaORM executes on that same connection. Trusted queries use the guard without policy setup.
+Resolve the required user or member authority before borrowing a physical connection. Ordinary queries acquire a private `ActiveConnection` guard, save the prior role, mark the connection dirty, apply the restricted role and bind settings in one parameterized batch. SeaORM executes on that same connection. Trusted queries use the guard without policy setup.
 
 Successful execution explicitly awaits clearing the applied settings and restoring the prior role. Only then can the connection return to the pool. `Drop` cannot await cleanup: a dirty guard calls SQLx `close_on_drop`. Failed setup, query errors, cleanup errors, cancellation and unwinding therefore discard the connection. Explicit transactions bind transaction-local settings once; commit or rollback restores them.
 

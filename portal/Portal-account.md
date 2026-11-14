@@ -64,7 +64,7 @@ Before defining the remaining concrete contracts, specify the exact reset repres
 
 ## Profile and direct avatar uploads
 
-Decision: accepted. Core profile updates, upload authorization, public profile reads, and Portal profile integration are implemented.
+Decision: accepted. Core profile updates, upload authorization, authenticated profile reads, and Portal profile integration are implemented.
 
 Core's `user::ProfileService` owns `update_profile` and `generate_url_avatar_url`. Both require current user access and an active user record. The service selects the user from verified session identity; callers cannot choose another user's target. Full names are trimmed and may contain 0–256 characters, including an empty value. Usernames are trimmed, ASCII-lowercased, and must contain 1–256 permitted email-local-part characters; leading/trailing dots and consecutive dots are rejected. Username updates enforce global uniqueness. Email updates are unsupported.
 
@@ -76,7 +76,7 @@ The browser uploads directly to the final publicly readable object using signed 
 
 `compallm-storage::s3::user::S3UserSpace` shares DI-owned `Arc<S3Storage>` clients with other storage domains. Hero tokens propagate caller cancellation and deadlines directly around storage futures. Explicit provisioning owns policy and CORS; API startup constructs clients without provisioning.
 
-GraphQL exposes public `userProfile(id)`, authenticated `userProfileUpdate(input)`, and authenticated `generateUrlAvatarUrl(input)`. All use shared Payload outputs and native DI projections. Public profiles expose ID, full name, username, and the avatar delivery URL; the email field separately requires verified ownership of that user. absent or disabled users return null. The public URL comes from the saved relative path and configured public base, without contacting storage. Session.avatarUrl derives the default avatar path without a database read. Both return null when storage is unavailable and add an unsigned version query parameter for cache refresh. Clients must show a fallback while the object is absent, loading, or failed. Avatar removal remains pending. See [API contract](https://github.com/Midwess/compallm/wiki/API-reference#profile-and-avatar-operations) and [local setup](https://github.com/Midwess/compallm/wiki/Setup#local-object-storage).
+GraphQL exposes authenticated `userProfile(id)`, `userProfileUpdate(input)`, and `generateUrlAvatarUrl(input)`. All use shared Payload outputs and native DI projections. Profiles expose ID, full name, username, avatar delivery URL, and email to authenticated users; absent or disabled users return null. Profile repository operations run in a user-only restricted context. PostgreSQL permits reads of all user rows and updates only to the current user’s editable profile columns. The public URL comes from the saved relative path and configured public base, without contacting storage. Session.avatarUrl derives the default avatar path without a database read. Both return null when storage is unavailable and add an unsigned version query parameter for cache refresh. Clients must show a fallback while the object is absent, loading, or failed. Avatar removal remains pending. See [API contract](https://github.com/Midwess/compallm/wiki/API-reference#profile-and-avatar-operations) and [local setup](https://github.com/Midwess/compallm/wiki/Setup#local-object-storage).
 
 ## Signup names and username uniqueness
 
@@ -97,9 +97,9 @@ runs; email, avatar paths, and existing full names remain unchanged.
 
 ## Profile controller
 
-Entering the profile page loads the verified current user's public profile through
+Entering the profile page loads the verified current user's profile through
 `userProfile`. Loading, missing, denied, and recoverable-error states are shown
-separately. Recoverable load errors support explicit retry. The username is editable; email is queried through its owner-protected field and displayed with TextField variant `constant`, without editing, focus, pointer interaction, or Form binding.
+separately. Recoverable load errors support explicit retry. The username is editable; email is queried through its authenticated field and displayed with TextField variant `constant`, without editing, focus, pointer interaction, or Form binding.
 
 React Hook Form owns full-name, username, and file drafts. Full-name and username changes commit on blur;
 selecting an image commits that file immediately. No Save button or saved-status

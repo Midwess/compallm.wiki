@@ -54,8 +54,7 @@ group controller, with roles and the initial member page composed in one request
 
 `members` lists memberships in the verified active organization. The protected
 projection contains a string ID, display name, email, and availability. It requires
-`member.read`; public user profiles do not expose email. Repositories execute
-scoped SeaORM reads directly, including narrow user-column privileges and RLS.
+`member.read`. Authenticated user profiles can also expose email. Member repositories obtain organization and actor identity from DbContext rather than accepting duplicate parameters, and execute scoped SeaORM reads under RLS. Missing organization authority rejects the operation.
 
 `Group.memberIds` returns the complete set of assigned member IDs and requires both
 `group.read` and `member.read`. The editor combines those IDs with the paginated
