@@ -89,3 +89,9 @@ Controllers retain source snapshots, form ownership, edit debounce, and stale-re
 guards. The worker has no access to browser credentials or application services.
 See [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring#portal-worker-execution)
 for lifecycle and draft-integrity behavior.
+
+## Invitations and member directory
+
+The public `/invitation` route bypasses signed-in redirects and uses its own controller with the shared component-library page. It reads only safe cookie-backed context, shows the fixed email and expiry, and waits for Continue before requesting OTP. The existing email signup/signin operations verify and consume the invitation. A successful confirmation refreshes root identity and opens the invited organization. Retrying identity loading after confirmed acceptance does not submit the code again. Invalid links, wrong codes, and recoverable failures retain explicit feedback; tokens stay out of URL state and browser storage after exchange.
+
+Members settings loads persisted server-filtered, ordered directory pages, 20 at a time. It preserves confirmed rows on read failures, cancels obsolete requests, and ignores late results. Page-local counts and role filtering are absent. Invitation create/list/resend/revoke use permission render props and the same controller/Zustand ownership. New copy links remain memory-only, including when mail admission fails. Role assignment and member removal remain unavailable. See [membership administration](https://github.com/Midwess/compallm/wiki/Organization-members).

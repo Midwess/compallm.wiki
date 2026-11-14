@@ -77,3 +77,7 @@ checks.
 - Admission failure returns no challenge. SMTP failure after admission does not establish a session or automatically retry; the user can request another code after the pending recipient reservation clears.
 
 See [GitHub login](https://github.com/Midwess/compallm/wiki/Login-github) and [GitLab login](https://github.com/Midwess/compallm/wiki/Login-gitlab) for the other login methods, and the [login ADR](https://github.com/Midwess/compallm/wiki/Login) for shared decisions.
+
+## Invited recipients
+
+With an invitation cookie, email-code requests validate the pending invitation and require its normalized recipient. OTP issuance preserves the invitation cookie. Confirmation revalidates both credentials and invitation state. Invited signup creates default preferences and membership without a personal organization; signin selects the invited organization. Success clears the invitation cookie while replacing OTP with session cookies. Expiry, revocation, consumption, disabled accounts/organizations, or mismatched email fail before acceptance. See [membership invitations](https://github.com/Midwess/compallm/wiki/Organization-members#invitations).

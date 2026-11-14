@@ -7,7 +7,7 @@
 Membership records associate users with an organization, direct roles, and groups.
 Role/group assignment relations and generated role identities follow
 [role storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage).
-Default labels confer no authority; policies and assignments do. Group management and the member directory are implemented. Invitations and broader membership administration remain planned.
+Default labels confer no authority; policies and assignments do. Group management and the member directory are implemented. Invitations are implemented. Leave/removal and ownership transfer remain separate work.
 
 Member queries operate within the current organization. Membership creation times and presence activity are not recorded; do not infer joined dates or last-seen activity from IDs.
 
@@ -22,19 +22,29 @@ never infer ownership from a reserved ID or display name. Core update services e
 
 ## Invitations
 
-Proposed storage is `organization_invitations`: application-generated ID, organization ID, normalized recipient email, inviter user ID, unique token digest, expiration, optional accepted time/accepting user and revocation time. Store no plaintext invitation secret. Invitation role/group relations reference organization-scoped RBAC records. No generic timestamps are required.
+`organization_member_invitations` stores organization-scoped invitation IDs, normalized email, inviter, pending/accepted/revoked status, expiry, and concrete acceptance/revocation fields. Its compound primary key is `(organization_id, id)`; organization/email indexing supports duplicate checks. No plaintext token or generic timestamps are stored.
 
-Acceptance authenticates the recipient and checks the verified email, invitation state and permitted grants. Create or reactivate membership and apply explicit grants in a short transaction. Send email outside transactions. Proposed resend behavior rotates the secret and invalidates old links; final expiry, duplicate-invitation, resend and acceptance-time delegation checks remain to be agreed.
+Creation, resend, and revocation require `member.invite`; Owner and Admin include that action by default. Listing requires `member.read`. RLS restricts management records to the current organization and action. Core authorizes writes before trusted persistence. New members receive the designated built-in Member role. A persisted role marker keeps that identity stable after renaming; migration backfills existing roles named Member. Deployments that previously renamed or deleted that role must establish the intended designation before issuing invitations.
+
+Invitation links carry authenticated, encrypted claims containing invitation ID, organization ID, normalized recipient email, and exactly seven days of validity. Claims cannot authorize ordinary API calls. The matching pending database record remains authoritative. Active members and recipients with unexpired pending invitations cannot receive another invitation. An organization-row lock serializes duplicate checks, issuance, resend, and acceptance. Resend atomically revokes a pending row and creates a new identity with seven days of validity; old links stop working. Expired pending invitations can be resent or revoked.
+
+Opening the same-origin `/api/invitations/open?token=…` validates claims and storage, clears this browser's access/refresh/OTP and previous invitation cookies, sets a dedicated HttpOnly invitation cookie, and redirects to `/invitation`. The response uses `no-store` and `Referrer-Policy: no-referrer`. The token query is removed before request logging. Opening sends no OTP and consumes nothing. Sessions on other devices remain active.
+
+The landing page exposes organization, fixed recipient email, expiry, and signup/signin mode. Continue explicitly requests an email code. Existing email authentication operations independently verify the invitation cookie and bind the OTP to its invitation ID. Confirmation repeats invitation and account checks; missing invitation state cannot fall back to ordinary signup.
+
+Invited signup creates an account and default preferences without a personal organization. Existing-account acceptance signs into the invited organization. A short transaction locks the pending invitation, inserts Member membership or preserves an existing active membership's grants, records acceptance, and persists the organization-scoped session. Acceptance succeeds once, including concurrent confirmations. Invitations remain valid after the inviter loses permission. Disabled accounts/organizations and expired, revoked, or consumed invitations are ineligible. Inactive-membership rejoining remains deferred.
+
+Create/resend return fresh copyable URLs and email admission status. Lists expose no tokens. The simple HTML/plain-text email includes organization, inviter, recipient, link, seven-day expiry, and unexpected-invitation guidance. Mail admission occurs after commit. Admission failure retains the valid invitation and copyable link; resend is explicit. Reference-based email design remains separate until the supplied `.h2d` assets are available.
 
 ## APIs and shared queries
 
-The member directory is implemented below. Voluntary leave, administrative removal, and invitation operations remain planned. Authorized read handlers can use scoped repositories directly; writes use Core services.
+The member directory is implemented below. Voluntary leave and administrative removal remain planned. Flat invitation operations are documented in the [API reference](https://github.com/Midwess/compallm/wiki/API-reference#membership-invitations). Authorized read handlers can use scoped repositories directly; writes use Core services.
 
 Member directory pagination uses the shared query contract and PostgreSQL page planner, with scoped filtering before pagination and deterministic identity ordering.
 
 ## Remaining rules
 
-Invitation authority and exact grants, acceptance-time authority revalidation, ownership transfer, member visibility, resource retention/transfer, budget behavior on rejoin, final invitation constraints and error contracts remain to be settled. Account/organization deletion has separate retention requirements. Audit evidence covers invitation, acceptance, leave/removal and grant changes without exposing invitation secrets.
+Ownership transfer, resource retention/transfer, and budget behavior on rejoin remain to be settled. Custom invitation grants and inactive-membership rejoining remain deferred. Account/organization deletion has separate retention requirements. Audit evidence covers invitation, acceptance, leave/removal and grant changes without exposing invitation secrets.
 
 Per-member usage budgets are governed by the [Gateway](https://github.com/Midwess/compallm/wiki/Llm-gateway-member-limits), independently of membership role. See [organization architecture](https://github.com/Midwess/compallm/wiki/Organization).
 
@@ -70,7 +80,7 @@ only the current actor has known relationships.
 `group.read` and `member.read`. The editor combines those IDs with the paginated
 `members` query to determine inclusion and derives the member count from the IDs.
 Group update responses refresh the IDs. Search matches display names or email
-case-insensitively through typed filters. Pages default to 30 and are capped at
+case-insensitively through typed filters. Group-editor pages request 30; Members settings and omitted API page sizes default to 20. Pages are capped at
 100; ID ordering supplies deterministic boundaries. Cursors bind to the actor,
 organization, filters, and ordering. Loading or searching another page retains
 selections and unsaved edits. Inactive users cannot be newly added; existing
@@ -111,3 +121,9 @@ new assignments against deletion. Success removes the sidebar item and opens
 `settings/blank`; failure retains the group and confirmation dialog. API failures
 use the shared toast Retry action and retain drafts. Navigation cancels unsent
 commits and ignores obsolete reads and responses.
+
+## Members settings
+
+Members settings reads persisted directory pages with server-side name/email search and ordering. It requests 20 members per page, capped at 100 by PostgreSQL, and uses scoped cursors for next/previous navigation. It presents no page-local total or role filter. Recoverable failures retain confirmed rows; obsolete reads are cancelled and late responses are discarded. Role-assignment and member-removal controls remain unavailable.
+
+Invitation entry and the paginated invitation list use the existing permission render props. The list displays lifecycle state and expiry, with explicit resend/revoke actions. Fresh copy links remain in memory after issuance; lists cannot recover an old link. Successful issuance refreshes the list, and mail admission failure leaves its link available.

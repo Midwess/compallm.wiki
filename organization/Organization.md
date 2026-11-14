@@ -13,7 +13,7 @@ The following solution is planned; unresolved requirements are listed below.
 ## Solution
 
 - Provide an organization workspace for members, provider connections, plugins, notebooks, and usage settings.
-- Automatically create a personal organization owned by each user when they complete first-time onboarding.
+- Automatically create a personal organization for ordinary first-time signup; invitation signup joins the inviting organization.
 - Allow users to join and access other organizations according to those organizations' membership policies.
 - Manage membership, administrative permissions, and disabled accounts.
 - Restrict access to shared resources according to their owner and sharing settings.
@@ -21,7 +21,7 @@ The following solution is planned; unresolved requirements are listed below.
 
 ## Organization records
 
-Support multiple organizations. First-deployment bootstrap provisions an initial organization from environment configuration; the configuration fields remain unresolved. Signup creates a personal organization and owner membership atomically.
+Support multiple organizations. First-deployment bootstrap provisions an initial organization from environment configuration; the configuration fields remain unresolved. Ordinary signup creates a personal organization and owner membership atomically. Invitation signup creates only the invited organization membership and no personal organization.
 
 Organizations and memberships omit generic creation/update timestamps. Default membership selection uses the lowest organization ID among eligible active organizations. Signin accepts any active membership.
 
@@ -72,7 +72,7 @@ Organization settings updates require `&MemberPermission` and `organization.sett
 
 See [membership administration](https://github.com/Midwess/compallm/wiki/Organization-members) for operation boundaries and unresolved policies.
 
-- Does joining another organization require an invitation, administrator approval, or another membership rule?
+- Additional joining mechanisms beyond email invitations remain unresolved.
 - Which roles are needed, and what may each role administer, share, and access?
 - Do GitHub and GitLab identities follow exactly the same membership rules as email-code identities?
 - What initial-organization fields are configured, and which capabilities belong in the first release?
