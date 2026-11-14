@@ -30,6 +30,38 @@ the initial role IDs and Cedar internally. Creation inserts those roles and assi
 names do not establish authority; policies and assignments do. Ownership-transfer
 and last-owner safeguards remain decisions for management workflows. Organizations have no separate creator field or creator history. Membership foreign keys cascade on user or organization deletion.
 
+## Local testing workspace
+
+Migration `m20261114_000037_seed_testing_workspace` creates **Compallm org** in debug
+builds. Release builds skip its seed data. The migration runs once through the
+normal migration chain; restarting the application preserves later edits.
+
+| Email | Full name | Role |
+| --- | --- | --- |
+| owner@compallm.com | Morgan Hayes | Owner |
+| admin@compallm.com | Jordan Blake | Admin |
+| emma.wilson@compallm.com | Emma Wilson | Member |
+| liam.chen@compallm.com | Liam Chen | Member |
+| olivia.martinez@compallm.com | Olivia Martinez | Member |
+| noah.patel@compallm.com | Noah Patel | Member |
+| ava.nguyen@compallm.com | Ava Nguyen | Member |
+| ethan.brooks@compallm.com | Ethan Brooks | Member |
+| sophia.kim@compallm.com | Sophia Kim | Member |
+| lucas.anderson@compallm.com | Lucas Anderson | Member |
+
+All ten accounts and memberships are active, with verified email and default
+preferences. Each account has one direct role. The seed snapshots the initial
+Owner, Admin, and Member Cedar policies. Admin manages organization resources
+without deleting the organization or assigning the Owner role; Owner-role edits
+remain blocked by Core. Members can discover models and use enabled models.
+Signin uses the normal email OTP flow; debug builds print accepted codes to the
+application log as described in [email login](https://github.com/Midwess/compallm/wiki/Login-email).
+
+Seed identities are fixed positive BIGINT values in the 7000000000000000000 range.
+Conflicting emails, usernames, or identities fail the migration instead of changing
+existing accounts or grants. Debug downgrade is refused to preserve work created
+by these accounts. Use a disposable database when testing migration rollback.
+
 ## Permission design
 
 [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization)

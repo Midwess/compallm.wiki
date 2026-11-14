@@ -61,6 +61,13 @@ SMTP settings are passed directly to the queue and transport libraries without a
 
 SMTP credentials are optional only when the server permits unauthenticated delivery. Read secrets from the environment and keep them out of logs and browser responses. Production needs an explicit host and sender before enabling mailing. Local messages appear in MailDev at `http://127.0.0.1:1080` after `docker compose up`.
 
+Debug builds log the normalized recipient and six-digit OTP at debug level after
+mail queue admission succeeds. The development logger enables debug output by
+default, so `cargo run -p compallm-api -- start` prints the code for local signin
+and signup testing. Release builds compile out this log statement. Codes still
+require the issued challenge cookie or token and retain normal expiry and delivery
+checks.
+
 ## Expected outcomes
 
 - A matching, unexpired code establishes a session only after verification succeeds.
