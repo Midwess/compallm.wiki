@@ -56,6 +56,16 @@ group controller, with roles and the initial member page composed in one request
 projection contains a string ID, display name, email, and availability. It requires
 `member.read`. Authenticated user profiles can also expose email. Member repositories obtain organization and actor identity from DbContext rather than accepting duplicate parameters, and execute scoped SeaORM reads under RLS. Missing organization authority rejects the operation.
 
+`Member.effectiveRoleIds` contains direct and group-inherited role identities;
+`Member.groupIds` contains the member's group identities. Both fields require
+`member.read` and `group.read` and expose identities without policy source.
+The repository loads relationships in batches for the current page under RLS.
+The group controller selects these fields on initial, searched, and subsequent
+member pages and supplies confirmed facts to the Cedar worker. Unknown facts
+remain restricted; complete empty relationships are represented by empty lists.
+This lets contextual group changes evaluate other members without assuming that
+only the current actor has known relationships.
+
 `Group.memberIds` returns the complete set of assigned member IDs and requires both
 `group.read` and `member.read`. The editor combines those IDs with the paginated
 `members` query to determine inclusion and derives the member count from the IDs.
