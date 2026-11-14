@@ -132,28 +132,42 @@ contexts, Zustand subscriptions, and React Hook Form retain their responsibiliti
 
 ## Permission consumers
 
-usePermission accepts generated actions, a resource type/identity, optional
+`usePermission` accepts action names, a resource type/identity, optional
 relationship identities, and all/any matching (all by default). It returns the
-selected decision status, allowed/disabled flags, and an explicit retry operation.
-usePermissionChecks supports option lists with different resource/context checks.
-Both request first-use decisions through the injected PermissionController.
+selected decision status and allowed/disabled flags. `usePermissionChecks`
+supports lists with different resource/context checks.
 
-PermissionRequest composes the same decisions with hidden, disabled, or fallback
-behavior. Disabled composition requires one compatible asChild control or
-function children that apply the decision explicitly. It does not recursively
-disable arbitrary descendants. Existing disabled, busy, validation, Owner-role,
-and unavailable-operation states remain additional restrictions.
+`PermissionRequest` wraps the hook for use at the point of rendering. Its required
+function child receives an `allowed` boolean and runs for both allowed and
+restricted decisions. The caller chooses visibility, disabled controls, explanations,
+and fallback content. The wrapper adds no DOM and has no presentation-mode props.
 
-Loading and failed checks keep protected effects unavailable. Fallback boundaries
-and the workspace PermissionRecovery host expose retry for failed reads. Denial
-is distinct from a failed check. Direct restricted destinations retain an access
-state and a return path through the workspace navigation.
+```tsx
+<PermissionRequest actions={['role.create']}>
+  {(allowed) => <Button disabled={!allowed || busy}>Create role</Button>}
+</PermissionRequest>
+
+<PermissionRequest actions={['role.read']}>
+  {(allowed) => allowed ? <RoleList /> : <AccessDenied />}
+</PermissionRequest>
+```
+
+Existing busy, validation, Owner-role, and unavailable-operation states remain
+additional restrictions. Consumers compose `DisabledTooltip` when an explanation
+is needed. The function child is a render callback; hooks belong in a component
+rendered by that callback.
+
+Portal fetches the complete effective Cedar source and actor entities once when
+the workspace starts and parses the source in its Cedar worker. Component checks
+evaluate locally without fetching policies. Unevaluated and failed checks remain
+restricted. There is no permission-loading UI or retry API; a page reload starts
+initialization again. Backend authorization remains authoritative.
 
 Role metadata loading omits cedarSource without role.policy.read. Group loading
 omits protected role/member catalogs and relationships without their respective
 read decisions. Permission-aware wrappers do not make protected data safe to
 fetch or include in props before authorization. Offline stories supply a fixture
-controller and use the same generated action/resource types and CASL projection.
+controller implementing the same permission interface.
 
 ## Component behavior
 
