@@ -8,35 +8,21 @@ The application API uses a Rust-owned GraphQL schema with Juniper and its Axum i
 
 Implementation: Rust input/output types and the authenticated `POST /api/graphql` session query are implemented. The previous REST endpoints, controllers/middleware, generated network clients, and generation toolchain are removed. Email-code requests/confirmation, explicit Bearer refresh and signout are restored as six fields under Mutation.authentication alongside Query.authentication.session. Organization role/group creation and metadata get/list operations are implemented; Portal loads their summaries. Role/group metadata and policy editing, group assignments, and permission-aware Portal administration are implemented. Broader membership administration remains pending. Provider management and catalog operations remain pending. Core authentication, session/token behavior, domain validation, persistence, and offline component previews remain. Portal authentication and session controllers use typed Genql selections for those operations.
 
-## Permission decisions
+## Current user authority
 
-permissionDecisions(checks: [PermissionCheckInput!]!) is a flat root query requiring
-verified current user authority. It accepts at most 100 checks and returns
-PermissionDecisionConnection with edges { cursor node { index allowed } } and
-pageInfo. Index is the zero-based position in the submitted checks; every
-successful response contains one decision per check in input order. This is a
-complete collection with false next/previous flags.
+The flat `me` query requires verified current user access and returns `MePayload`.
+Select `node { id sessionId organizationId cedarSource cedarEntities }` as needed.
+Identity and organization scope come from verified access. `cedarSource` returns
+the user's complete effective Cedar source from that access snapshot.
+`cedarEntities` is a JSON string containing the verified principal and its
+organization, role, and group ancestry. The source and entity fields resolve only
+when selected; they expose no credential or other user's policy source.
 
-Each check supplies a generated PermissionAction and PermissionResourceType.
-resourceId is required for individual resources; organization checks use verified
-scope and may omit it. roleId, memberId, or providerModelId supplies the required
-related endpoint for contextual actions. Resource kinds and context must match
-the Core action declaration. IDs remain positive decimal strings. The caller
-cannot supply actor identity, policy source, attributes, or organization authority.
-
-Rust evaluates the verified combined Cedar authority, including explicit forbids.
-Related-role assignments also check role.assign/unassign. Resource reads preserve
-visibility; Core loads complete group/member relationship facts for decisions.
-Role, provider, provider-model, and model lookups reuse operation-local facts
-within a batch. Missing and
-inaccessible targets both return allowed false. Malformed requests use
-BAD_USER_INPUT; authentication, persistence, and evaluation failures remain safe
-GraphQL errors. No policy diagnostics or snapshots are returned.
-
-The query performs no business writes. Its results are advisory UI decisions:
-subsequent operations independently authenticate and authorize current authority.
-See [Portal session integration](https://github.com/Midwess/compallm/wiki/Portal-session#permission-controller-lifecycle)
-for the initial-only browser cache and explicit failure retry behavior.
+Portal fetches these fields once per workspace lifecycle and evaluates UI checks
+in its Cedar worker. The query makes no business writes. It does not accept
+permission checks or return per-control decisions. Protected operations continue
+to authenticate and authorize independently; browser decisions grant no authority.
+See [Portal session integration](https://github.com/Midwess/compallm/wiki/Portal-session#permission-controller-lifecycle).
 
 ## Profile and avatar operations
 

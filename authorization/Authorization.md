@@ -111,31 +111,27 @@ business query. Measure query cost, refresh bursts, and invalidation fan-out.
 
 ## Portal permission decisions
 
-Portal uses a workspace-scoped PermissionController and CASL Ability populated
-only from the authenticated permissionDecisions GraphQL query. Typed action and
-resource enums come from the Rust-generated contract. Each result describes one
-exact action/resource/context check; it does not grant authority or expose Cedar
-source, policy IDs, or signed snapshots.
+Portal initializes one workspace-scoped PermissionController from the authenticated
+`me` query. Selected fields return the current user's complete effective Cedar
+source and principal entity facts. The browser Cedar worker parses the source once
+and evaluates action/resource/context checks locally. Combined forbids and
+contextual role delegation remain part of evaluation. Missing required entity
+facts and evaluation errors keep the UI restricted.
 
-The query prepares current MemberPermission once, limits batches to 100 checks,
-and derives organization scope from verified identity. Read visibility is checked
-before resource decisions. Group/member decisions use Core RBAC orchestration to
-load complete relationship facts; ordinary metadata reads remain RLS-scoped.
-Contextual role assignments require both the relationship action and role
-assignment/unassignment authority. Missing or inaccessible targets are denied
-without distinguishing them; evaluation failures remain errors.
+Components use `usePermission` or the function child of `PermissionRequest`.
+The caller receives an allowed boolean and chooses visibility, disabled state,
+explanations, or fallback content. Existing Owner and workflow restrictions still
+apply. Policy editing changes the selected role draft and does not grant the
+current actor new authority.
 
-PermissionController preloads organization checks and loads exact resource checks
-on first use. Results stay in memory for the workspace/session lifecycle.
-Identity changes and sign-out cancel work and clear decisions. There is no polling,
-realtime delivery, focus refresh, or automatic refresh after permission writes or
-denied operations. Failed reads support explicit retry. Cached decisions can
-remain stale until the workspace lifecycle restarts; services authorize every
-protected operation independently.
+Component checks do not fetch additional policies. There is no permission-loading
+UI, retry/recovery API, polling, focus refresh, or automatic refresh after writes
+or denials. Workspace identity changes cancel work and clear local decisions.
+A page reload or new workspace lifecycle obtains current authority; services
+independently authorize every protected operation.
 
-Policy editing changes an unsaved role draft, never the current Ability. Personal
-profile/preferences and authentication retain identity and ownership checks.
-Provider/model/chat UI gates do not implement their pending production operations.
+Personal profile/preferences and authentication retain identity and ownership
+checks. Provider/model/chat UI gates do not implement pending production operations.
 
 ## Delivery and verification
 

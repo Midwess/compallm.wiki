@@ -27,21 +27,23 @@ Provider creation/testing, settings persistence and other previously offline fea
 ## Permission controller lifecycle
 
 One Portal PermissionController belongs to the verified session, user, and active
-organization. The workspace supplies its stable instance through the public
-PermissionControllerContext and its CASL Ability through PermissionAbilityProvider.
-Zustand stores per-check loading/allowed/denied/error states; CASL stores only
-server-approved exact action/resource/context keys. Controllers receive this
-interface explicitly when they need guarded loading or submission.
+organization. The workspace supplies its stable instance through
+PermissionControllerContext. Zustand stores local evaluation results; controllers
+receive the same interface explicitly for guarded reads and submissions.
 
-Workspace entry preloads organization checks. First-use resource checks are
-batched and deduplicated; up to 100 are sent per query. Successful allow and deny
-results remain cached across child navigation. There is no automatic background
-refresh. Failed requests can be retried explicitly without retrying writes.
-Permission changes made elsewhere may leave the UI stale until a new workspace
-lifecycle or page reload; backend freshness and Cedar checks remain authoritative.
+Workspace entry fetches the complete Cedar source and principal entity facts
+through one `me` selection. The Cedar worker parses that source before evaluating
+component checks. Components do not fetch policies. Equivalent checks share local
+work, and results remain cached across child navigation. Confirmed resource facts
+invalidate affected results; unknown required facts remain restricted.
 
-Leaving the workspace clears the cache and Ability, aborts requests, and resolves
-pending consumers without publishing late results. Session, user, or organization
-changes create a new controller. Organization display-name changes alone do not
-change authority or reset the cache. Denied writes preserve drafts and follow the
-existing safe API error path.
+Unevaluated and failed checks keep protected controls restricted. There is no
+permission-loading UI, retry API, polling, focus refresh, or automatic background
+refresh. A new workspace lifecycle or page reload initializes authority again.
+Permission changes elsewhere can leave UI results stale until then; backend
+freshness and Cedar checks remain authoritative on every protected operation.
+
+Leaving the workspace clears results and resource facts, aborts requests, and
+discards late responses. Session, user, or organization changes create a new
+controller. Organization display-name changes alone do not reset authority.
+Denied writes preserve drafts and follow the existing safe API error path.
