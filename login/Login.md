@@ -10,7 +10,7 @@ Core implements email challenges, signup/signin, scoped sessions, read-only rene
 
 Email login accepts valid addresses without an organization-domain allowlist and uses a six-digit emailed code. Signup rejects an existing account before sending email; signin requires an existing active user. Confirmation rechecks authority and uniqueness. Signup creates the user, personal organization, protected Owner assignment, and first session atomically. It derives a unique lowercase username from the email and leaves full name empty; username collisions use a domain-label suffix and then numeric suffixes. Username conflicts are retried without aborting the transaction. Signin selects the lowest-ID active organization membership independently of roles.
 
-Independent AuthService entry points use DbContext::root() directly. Signup owns its root transaction. Session invalidation uses its caller’s root transaction to commit together with authority changes. Credential, session and membership checks remain required before effects.
+Independent AuthService entry points use `#[db_context::root]`, which scopes their bodies through the existing DbContext::root() accessor. Signup owns its root transaction. Session invalidation uses `#[db_context::current]` to retain its caller’s root transaction and commit together with authority changes. Credential, session and membership checks remain required before effects.
 
 Each session belongs to one user and organization. Signed access and refresh CWTs embed Session, including its identity, organization-name snapshot, and u32 authorization version. Only access credentials carry the bounded permission snapshot. Store session state rather than signed credentials; organization names never establish authority.
 

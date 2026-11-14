@@ -20,6 +20,8 @@ the operation's output directly and accepts both unrestricted and restricted
 contexts. Explicitly scoping a different context also switches away from an
 active transaction for that operation. To keep using a transaction, scope the
 context returned by `DbContext::current()` inside it.
+For an async function whose whole body uses one scope, import `compallm_core::persistent::db_context` and prefer `#[db_context::root]` or `#[db_context::current]`. The attributes call the existing root/current accessor and scope the original body, restoring the caller's scope on completion or cancellation. Functions return Result with an error convertible from ConnectionError; borrowed inputs, early returns and `?` remain valid. The attributes add no transaction or permission decision. `current` retains an active transaction; `root` explicitly selects a separate unrestricted context. Ordinary repository functions inherit their scope without an attribute.
+
 `context.transaction(operation)` starts a transaction using that context's
 connection and authority, activates its transaction context for the operation,
 and restores the previous scope afterward. A transaction context joins its own
@@ -33,7 +35,7 @@ Authentication middleware creates a fresh handler context and a separate trusted
 
 `AuthorizationContext::member_permission()` returns a shared `Arc<MemberPermission>`. DbContext clones, nested transactions and concurrent callers reuse the same permission, converted settings and failures. Cancelling one waiter preserves the loader future. A context and its clones cannot be reused for another request. Restrictions cannot be replaced after registration, a query or transaction begins.
 
-Authentication must not query through the restriction it is loading. `AuthenticationContext::execute(...)` runs Core authentication operations in its explicit trusted scope. Token selection, freshness and renewal use that scope internally. Authentication mutations use it for login, refresh and revocation. Completion restores the handler's restricted scope. Independent Core AuthService entry points explicitly enter DbContext::root() without inspecting the caller’s restriction or transaction. Signup owns its root transaction. Permission invalidation participates in its caller’s root transaction so authority changes and session versions commit together. Ordinary business queries cannot acquire trusted access from missing credentials. Middleware never examines GraphQL documents or resolver names.
+Authentication must not query through the restriction it is loading. `AuthenticationContext::execute(...)` runs Core authentication operations in its explicit trusted scope. Token selection, freshness and renewal use that scope internally. Authentication mutations use it for login, refresh and revocation. Completion restores the handler's restricted scope. Independent Core AuthService entry points explicitly enter DbContext::root() without inspecting the caller’s restriction or transaction. Signup owns its root transaction. RBAC write phases use the root attribute on private write functions after caller-scoped prerequisites and authorization; transaction blocks still contain both persistence changes and session invalidation. Permission invalidation participates in its caller’s root transaction so authority changes and session versions commit together. Ordinary business queries cannot acquire trusted access from missing credentials. Middleware never examines GraphQL documents or resolver names.
 
 ## Repository scope
 
