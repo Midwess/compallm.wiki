@@ -43,7 +43,9 @@ Named editing controls report events to Form. Form owns editable values, commit 
 Reusable controls and interaction surfaces live in `src/components`, with
 supported package exports and independent stories. Feature pages compose them
 rather than maintaining their own checkbox, searchbox, field, table, dialog,
-or popup implementations. Use named parts such as `Dialog.Content`,
+or popup implementations. Use explicit roots such as `Dialog.Root`, `Popup.Root`, `Table.Root`,
+`Form.Root`, `FormField.Root`, `FormSection.Root`, `Searchbox.Root`, and
+`KeyValueEditor.Root`. Use named parts such as `Dialog.Content`,
 `Dialog.Header`, `Dialog.Title`, `Dialog.Body`, and `Dialog.Footer`; page code
 supplies children and domain callbacks. Distinct alert-dialog and menu
 components express different interaction contracts without mode flags.
@@ -52,7 +54,7 @@ Dialog primitives own native modal focus containment, Escape dismissal requests,
 and focus restoration. Outside clicks do not dismiss dialogs. Including `Dialog.Discard` adds automatic
 discard confirmation to dismissal requests. Consumers include that part only
 when confirmation is required; they do not implement a separate warning dialog.
-Confirming discard invokes the root close callback; keeping changes returns
+Confirming discard requests `onOpenChange(false)` from the root; keeping changes returns
 to the original dialog. Alert dialogs
 provide explicit confirmation actions. Popup primitives own menu dismissal,
 keyboard navigation, positioning, focus restoration, and shared entrance motion.
@@ -67,9 +69,12 @@ open for multiple choices. Controllers own filter values; opening, dismissing,
 and clearing filters do not change policy source.
 Select fields compose `Select.Root`, `Select.Trigger`, `Select.Value`,
 `Select.Content`, and `Select.Item` over Base UI Select. The option-list
-`Dropdown` and shorthand `Select` compose these same parts. Searchable multiple
-selection uses the shared `ChoicePicker` over Base UI Combobox. These primitives
-retain listbox semantics and own their interaction lifecycle. Menus, selects,
+`Dropdown` and `Select.Control` compose these same parts. Searchable multiple
+selection uses `ChoicePicker.Root`, `Trigger`, `Content`, `Input`, `List`,
+`Item`, and `Empty` over Base UI Combobox; `ChoicePicker.Control` supplies
+the complete standard picker. Tooltip and Popover expose Root, Trigger,
+and Content parts, with Control compositions for compact usage. Selects and
+choice pickers retain listbox semantics; each primitive owns its interaction lifecycle. Menus, selects,
 and choice pickers share `FloatingMotion` for entrance and immediate dismissal.
 Page code supplies values and domain callbacks without implementing keyboard,
 outside-click, positioning, or exit-animation behavior. Dialog content supplies
@@ -97,6 +102,33 @@ plain source. Native source editing keeps the caller's string canonical;
 highlighting never parses authorization semantics or replaces the draft.
 The official Cedar WASM parser still owns preview policy parsing. Code appearance
 preferences affect the shared preview and source editor through consumer values.
+
+## Component API conventions
+
+The library owns public prop contracts. Base UI remains an internal interaction
+implementation; its prop types and render API are not exposed by shared wrappers.
+Radix-inspired names describe composition without requiring a Radix dependency.
+
+Overlay and disclosure state uses open/defaultOpen/onOpenChange. Composite
+selection uses value/defaultValue/onValueChange. Defaults initialize local state
+once; controlled state remains caller-owned. Native inputs retain their native
+change events, reset behavior, and Form registration. Named fields report to Form
+without duplicating its drafts in component state.
+
+Behavior triggers, menu actions, dialog close controls, and Button support asChild
+for one compatible element. The child must forward props and its React 19 ref.
+Composition adds no wrapper element. Child handlers run first; preventDefault
+cancels the wrapper action. Disabled restrictions cannot be overridden by child
+props. Classes merge through the shared Tailwind utility; child classes and styles
+retain precedence. With
+asChild, the child supplies appearance; without it, the shared control retains
+its standard visual defaults. Native fields and structural table parts preserve
+their required elements.
+
+Composable parts forward refs to their interactive or named content element. Internal,
+consumer, and Form refs compose with cleanup. State attributes describe actual
+state where exposed; they do not establish authorization. Controllers, scoped
+contexts, Zustand subscriptions, and React Hook Form retain their responsibilities.
 
 ## Component behavior
 

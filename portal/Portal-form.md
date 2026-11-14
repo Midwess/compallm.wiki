@@ -4,7 +4,7 @@
 
 ## Ownership
 
-The component library exports `createForm`, `Form`, `useFormField`, and
+The component library exports `createForm`, `Form.Root`, `useFormField`, and
 `useFormValue`. React Hook Form owns editable values. A stable Form context carries
 one form model; controls subscribe to their named value and relevant metadata.
 The form model owns commit policy, validation, submitted snapshots, queues, and
