@@ -144,3 +144,9 @@ Cookie-backed `invitationContext` returns `InvitationContextPayload` with organi
 Confirmation commits single-use acceptance, membership, and invited-organization session together. New accounts receive default preferences and no personal organization. Existing active memberships retain grants. Success returns ordinary session lifetime metadata and clears invitation/OTP cookies without dropping unrelated Set-Cookie headers.
 
 Business failures use `INVITATION_CONFLICT`/409 or `INVITATION_UNAVAILABLE`/410. Invalid/expired token envelopes retain authentication errors; wrong codes use `INCORRECT_CODE`/401, disabled accounts/organizations and permission denial use `FORBIDDEN`/403, and persistence failures use `SERVICE_UNAVAILABLE`/503. No error echoes credentials. The one-root-mutation transport limit applies.
+
+## Member directory filters and ordering
+
+`members` accepts `filter: { roleId: { eq: "<role-id>" } }` to match a direct or group-inherited role in the verified organization. Role filtering requires `member.read`, `role.read`, and `group.read`. It composes with name/email predicates before pagination and retains RLS. Cursors bind to actor, organization, role, filters, and ordering; a cursor from another role selection is rejected.
+
+`currentUserFirst: true` orders the verified caller before the requested `orderBy` and deterministic identity tie-breaker. It is opt-in and defaults to false. The caller must still match every filter; the flag does not insert an extra row or bypass visibility. Ranking is computed in PostgreSQL before pagination, and subsequent pages do not repeat the caller. Cursor identity includes the ranking mode and verified user ID. Portal enables this option and marks its own row with “This is you.”
