@@ -130,6 +130,31 @@ consumer, and Form refs compose with cleanup. State attributes describe actual
 state where exposed; they do not establish authorization. Controllers, scoped
 contexts, Zustand subscriptions, and React Hook Form retain their responsibilities.
 
+## Permission consumers
+
+usePermission accepts generated actions, a resource type/identity, optional
+relationship identities, and all/any matching (all by default). It returns the
+selected decision status, allowed/disabled flags, and an explicit retry operation.
+usePermissionChecks supports option lists with different resource/context checks.
+Both request first-use decisions through the injected PermissionController.
+
+PermissionRequest composes the same decisions with hidden, disabled, or fallback
+behavior. Disabled composition requires one compatible asChild control or
+function children that apply the decision explicitly. It does not recursively
+disable arbitrary descendants. Existing disabled, busy, validation, Owner-role,
+and unavailable-operation states remain additional restrictions.
+
+Loading and failed checks keep protected effects unavailable. Fallback boundaries
+and the workspace PermissionRecovery host expose retry for failed reads. Denial
+is distinct from a failed check. Direct restricted destinations retain an access
+state and a return path through the workspace navigation.
+
+Role metadata loading omits cedarSource without role.policy.read. Group loading
+omits protected role/member catalogs and relationships without their respective
+read decisions. Permission-aware wrappers do not make protected data safe to
+fetch or include in props before authorization. Offline stories supply a fixture
+controller and use the same generated action/resource types and CASL projection.
+
 ## Component behavior
 
 TextField supports `variant="constant"` for values that are displayed without editing. Constant fields stay outside Form binding, are disabled and removed from keyboard focus, and ignore pointer interaction. Profile email uses this variant.

@@ -109,6 +109,34 @@ authorized can finish under its checked snapshot; sensitive deferred external wo
 reauthorizes before dispatch. One lookup concerns authority freshness, not every
 business query. Measure query cost, refresh bursts, and invalidation fan-out.
 
+## Portal permission decisions
+
+Portal uses a workspace-scoped PermissionController and CASL Ability populated
+only from the authenticated permissionDecisions GraphQL query. Typed action and
+resource enums come from the Rust-generated contract. Each result describes one
+exact action/resource/context check; it does not grant authority or expose Cedar
+source, policy IDs, or signed snapshots.
+
+The query prepares current MemberPermission once, limits batches to 100 checks,
+and derives organization scope from verified identity. Read visibility is checked
+before resource decisions. Group/member decisions use Core RBAC orchestration to
+load complete relationship facts; ordinary metadata reads remain RLS-scoped.
+Contextual role assignments require both the relationship action and role
+assignment/unassignment authority. Missing or inaccessible targets are denied
+without distinguishing them; evaluation failures remain errors.
+
+PermissionController preloads organization checks and loads exact resource checks
+on first use. Results stay in memory for the workspace/session lifecycle.
+Identity changes and sign-out cancel work and clear decisions. There is no polling,
+realtime delivery, focus refresh, or automatic refresh after permission writes or
+denied operations. Failed reads support explicit retry. Cached decisions can
+remain stale until the workspace lifecycle restarts; services authorize every
+protected operation independently.
+
+Policy editing changes an unsaved role draft, never the current Ability. Personal
+profile/preferences and authentication retain identity and ownership checks.
+Provider/model/chat UI gates do not implement their pending production operations.
+
 ## Delivery and verification
 
 Follow the ordered [implementation subtasks](https://github.com/Midwess/compallm/issues/54):

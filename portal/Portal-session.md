@@ -23,3 +23,25 @@ The accepted [versioned-session contract](https://github.com/Midwess/compallm/wi
 Keep the existing signup/signin entry and confirmation routes, email normalization, automatic complete-code submission, resend deadlines from server lifetime metadata, and workspace navigation after identity verification. Deduplicate concurrent identity checks; abort stale form/session work and discard late responses. Confirmation retries after a successful commit retry identity loading rather than submitting the code again. Signout cancels pending identity work and clears state only after revocation succeeds. Authentication/expired-challenge failures become anonymous/inline feedback; transport/storage errors remain recoverable. Keep credentials and OTP codes out of URL/browser storage; confirmation routes may retain non-secret email and timing hints.
 
 Provider creation/testing, settings persistence and other previously offline features retain their existing behavior. This work restores the API capabilities that were mounted before cleanup; it does not turn former documentation-only provider declarations into business operations.
+
+## Permission controller lifecycle
+
+One Portal PermissionController belongs to the verified session, user, and active
+organization. The workspace supplies its stable instance through the public
+PermissionControllerContext and its CASL Ability through PermissionAbilityProvider.
+Zustand stores per-check loading/allowed/denied/error states; CASL stores only
+server-approved exact action/resource/context keys. Controllers receive this
+interface explicitly when they need guarded loading or submission.
+
+Workspace entry preloads organization checks. First-use resource checks are
+batched and deduplicated; up to 100 are sent per query. Successful allow and deny
+results remain cached across child navigation. There is no automatic background
+refresh. Failed requests can be retried explicitly without retrying writes.
+Permission changes made elsewhere may leave the UI stale until a new workspace
+lifecycle or page reload; backend freshness and Cedar checks remain authoritative.
+
+Leaving the workspace clears the cache and Ability, aborts requests, and resolves
+pending consumers without publishing late results. Session, user, or organization
+changes create a new controller. Organization display-name changes alone do not
+change authority or reset the cache. Denied writes preserve drafts and follow the
+existing safe API error path.

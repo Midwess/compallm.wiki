@@ -6,7 +6,37 @@
 
 The application API uses a Rust-owned GraphQL schema with Juniper and its Axum integration. Core owns business rules and Cedar authorization; PostgreSQL owns SeaORM queries and persistence. Follow the [GraphQL guidelines](https://github.com/Midwess/compallm/wiki/GraphQL-guidelines).
 
-Implementation: Rust input/output types and the authenticated `POST /api/graphql` session query are implemented. The previous REST endpoints, controllers/middleware, generated network clients, and generation toolchain are removed. Email-code requests/confirmation, explicit Bearer refresh and signout are restored as six fields under Mutation.authentication alongside Query.authentication.session. Organization role/group creation and metadata get/list operations are implemented; Portal loads their summaries. Editing, member assignments, policy-source inspection, and capability-aware administration remain pending. Provider management and catalog operations remain pending. Core authentication, session/token behavior, domain validation, persistence, and offline component previews remain. Portal authentication and session controllers use typed Genql selections for those operations.
+Implementation: Rust input/output types and the authenticated `POST /api/graphql` session query are implemented. The previous REST endpoints, controllers/middleware, generated network clients, and generation toolchain are removed. Email-code requests/confirmation, explicit Bearer refresh and signout are restored as six fields under Mutation.authentication alongside Query.authentication.session. Organization role/group creation and metadata get/list operations are implemented; Portal loads their summaries. Role/group metadata and policy editing, group assignments, and permission-aware Portal administration are implemented. Broader membership administration remains pending. Provider management and catalog operations remain pending. Core authentication, session/token behavior, domain validation, persistence, and offline component previews remain. Portal authentication and session controllers use typed Genql selections for those operations.
+
+## Permission decisions
+
+permissionDecisions(checks: [PermissionCheckInput!]!) is a flat root query requiring
+verified current user authority. It accepts at most 100 checks and returns
+PermissionDecisionConnection with edges { cursor node { index allowed } } and
+pageInfo. Index is the zero-based position in the submitted checks; every
+successful response contains one decision per check in input order. This is a
+complete collection with false next/previous flags.
+
+Each check supplies a generated PermissionAction and PermissionResourceType.
+resourceId is required for individual resources; organization checks use verified
+scope and may omit it. roleId, memberId, or providerModelId supplies the required
+related endpoint for contextual actions. Resource kinds and context must match
+the Core action declaration. IDs remain positive decimal strings. The caller
+cannot supply actor identity, policy source, attributes, or organization authority.
+
+Rust evaluates the verified combined Cedar authority, including explicit forbids.
+Related-role assignments also check role.assign/unassign. Resource reads preserve
+visibility; Core loads complete group/member relationship facts for decisions.
+Role, provider, provider-model, and model lookups reuse operation-local facts
+within a batch. Missing and
+inaccessible targets both return allowed false. Malformed requests use
+BAD_USER_INPUT; authentication, persistence, and evaluation failures remain safe
+GraphQL errors. No policy diagnostics or snapshots are returned.
+
+The query performs no business writes. Its results are advisory UI decisions:
+subsequent operations independently authenticate and authorize current authority.
+See [Portal session integration](https://github.com/Midwess/compallm/wiki/Portal-session#permission-controller-lifecycle)
+for the initial-only browser cache and explicit failure retry behavior.
 
 ## Profile and avatar operations
 
