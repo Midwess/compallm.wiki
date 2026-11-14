@@ -7,8 +7,9 @@
 Accepted: the frontend generates Cedar policy source and lets authorized users
 inspect or edit that same source directly. Policy-write APIs accept a Cedar rules
 string, which Core parses and validates. Visual and source editing share one
-canonical unsaved source draft and synchronize in both directions. Implementation
-of the browser editor remains planned. Role creation accepts canonical source through GraphQL; policy editing and source-inspection operations remain pending.
+canonical unsaved source draft and synchronize in both directions. Portal uses
+the official Cedar WASM engine in a dedicated worker for parsing and transformations.
+Role creation, policy editing, and authorized source inspection use GraphQL.
 
 ## Source contract and responsibilities
 
@@ -117,7 +118,8 @@ uses `@cedar-policy/cedar-monaco-editor` and `@cedar-policy/cedar-wasm`.
 Use official WASM parsing, schema validation, formatting, and JSON conversions;
 Compallm owns the visual projection. The current React 19 Storybook preview uses
 a native editor with Shiki and the official Cedar grammar because the Monaco
-wrapper declares React 18 peers. Portal integration requires compatibility verification.
+wrapper declares React 18 peers. Portal uses the same native editor with worker-owned
+Cedar processing. A future Monaco integration requires compatibility verification.
 Highlighting never establishes policy validity or authority.
 
 Rust owns the application schema and exports it to the shared browser contract.
@@ -127,6 +129,30 @@ Lazy-load editor/parser modules, reuse instances, debounce bounded drafts, and
 associate results with the exact draft being validated. Slow validation must not replace newer edits.
 Source/snapshot size limits and performance budgets remain owning-task gates;
 editing and compilation stay outside the matching-version request fast path.
+
+## Portal worker execution
+
+Portal starts one module worker from main.tsx. The entry point at
+portal/src/workers/cedar.ts initializes and reuses Cedar WASM, parses policies,
+builds visual projections, normalizes and formats source, and applies complete
+visual action batches. The main thread retains the Form draft, controller state,
+network operations, and rendering. It sends structured-clone messages containing
+source snapshots, action catalogs, retained statements, and request IDs; replies
+contain results, parser diagnostics, or errors. Source remains in memory.
+
+The worker reports readiness only after WASM initializes. Editor operations wait
+for that handshake. Fatal startup/runtime errors reject outstanding work and
+terminate the worker; the next explicit editor operation can create a fresh one.
+Startup failure does not block unrelated Portal screens. Drafts remain available
+for repair or retry, and backend validation and authorization remain authoritative.
+
+The controller retains its 150 ms edit debounce and role/source/revision checks.
+New edits and record changes cancel obsolete requests. Cancellation removes the
+client subscription and can skip queued work; synchronous WASM already executing
+cannot be interrupted by a cancel message. Its late result is ignored. Visual
+batch edits run as one worker request. Formatting results are applied only to the
+same active role lifecycle, revision, and source. HMR disposal terminates the
+worker and rejects pending requests. No main-thread parser fallback is used.
 
 ## Acceptance
 

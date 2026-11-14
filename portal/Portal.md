@@ -78,3 +78,14 @@ explicit chooser/configuration paths and restores non-secret fields, configured
 models, searches, and model-dialog drafts from query parameters. Credentials
 remain memory-only. Saved-provider backend loading and large server-stored
 drafts remain planned.
+
+## Cedar worker
+
+main.tsx starts the Portal-owned Cedar module worker at application bootstrap.
+The worker initializes Cedar WASM once and owns role-policy parsing, projection,
+normalization, formatting, and visual action transformations. A typed request/reply
+client correlates messages and supports cancellation and restart after failure.
+Controllers retain source snapshots, form ownership, edit debounce, and stale-result
+guards. The worker has no access to browser credentials or application services.
+See [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring#portal-worker-execution)
+for lifecycle and draft-integrity behavior.
