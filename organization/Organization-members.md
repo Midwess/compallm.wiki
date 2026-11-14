@@ -7,7 +7,7 @@
 Membership records associate users with an organization, direct roles, and groups.
 Role/group assignment relations and generated role identities follow
 [role storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage).
-Default labels confer no authority; policies and assignments do. Administration operations are planned; their authorization and persistence contracts remain unresolved.
+Default labels confer no authority; policies and assignments do. Group management and the member directory are implemented. Invitations and broader membership administration remain planned.
 
 Member queries operate within the current organization. Membership creation times and presence activity are not recorded; do not infer joined dates or last-seen activity from IDs.
 
@@ -17,7 +17,7 @@ Decision: active, left and removed membership states, voluntary leave, and reinv
 
 Retain the `(organization_id, user_id)` key and introduce a dedicated membership-status enum rather than reusing UserStatus. There is no suspension/restoration operation. Leave and administrative removal retain membership and accounting records, clear direct role/group assignments, and revoke affected organization sessions and API keys atomically. Other organizations remain unaffected. Rejoining requires an invitation and explicit new grants; old privileges and revoked credentials are not restored.
 
-Protect the last active owner from leave/removal and authority changes, including concurrent role/group operations. The exact ownership-authority contract must be defined before these writes ship;
+Planned leave and administrative membership-removal workflows must define last-owner protection. Group relationship changes follow their Cedar authorization without an additional last-owner rule. The exact ownership-authority contract must be defined before these writes ship;
 never infer ownership from a reserved ID or display name. Core update services enforce lifecycle and delegation rules. Session renewal, organization switching, machine authorization and sensitive background work must reject inactive memberships. Preserve usage attribution; do not implement removal as a cascading hard delete.
 
 ## Invitations
@@ -28,9 +28,9 @@ Acceptance authenticates the recipient and checks the verified email, invitation
 
 ## APIs and shared queries
 
-Planned GraphQL operations cover member listing, voluntary leave, administrative removal, and invitation lifecycle. Their concrete contracts remain to be defined. Authorized read handlers can use scoped repositories directly; writes use Core services.
+The member directory is implemented below. Voluntary leave, administrative removal, and invitation operations remain planned. Authorized read handlers can use scoped repositories directly; writes use Core services.
 
-Core repository pagination remains an internal contract. Future GraphQL collections use bounded cursor connections, scoped filtering before counts/pagination, deterministic ordering, and a unique tie-breaker. Define adapters and numerical limits before exposure.
+Member directory pagination uses the shared query contract and PostgreSQL page planner, with scoped filtering before pagination and deterministic identity ordering.
 
 ## Remaining rules
 
@@ -40,6 +40,63 @@ Per-member usage budgets are governed by the [Gateway](https://github.com/Midwes
 
 The accepted [permission architecture](https://github.com/Midwess/compallm/wiki/Authorization)
 includes custom roles and groups, scoped enforcement, and atomic invalidation of
-affected sessions when grants or group membership change. Implementation is
-planned. Exact delegation, role-assignment, private-resource, and last-owner
-policies must be accepted before the corresponding management writes are exposed.
+affected sessions when grants or group membership change. Group writes and their
+Core checks are implemented below; broader membership workflows remain separate.
+
+
+## Group editor and member directory
+
+The group editor creates an empty persisted group from the sidebar add action and
+opens the same detail page used for existing groups. Metadata commits on blur or
+Enter; membership switches and role selections commit on change. The settings
+sidebar requests only group ID and name. Group detail loading belongs to the
+group controller, with roles and the initial member page composed in one request.
+
+`members` lists memberships in the verified active organization. The protected
+projection contains a string ID, display name, email, and availability. It requires
+`member.read`; public user profiles do not expose email. Repositories execute
+scoped SeaORM reads directly, including narrow user-column privileges and RLS.
+
+`Group.memberOptions` combines paginated member records with `included` state for
+that group, requiring both `group.read` and `member.read`. Search matches display
+names or email case-insensitively through typed filters. Pages default to 30 and
+are capped at 100; ID ordering supplies deterministic boundaries. Cursors bind to
+the actor, organization, group, filters, and ordering. Loading or searching another
+page retains selections and unsaved edits. Inactive users cannot be newly added;
+existing memberships can be removed.
+
+## Group mutations
+
+`groupCreate`, `groupUpdate`, and `groupDelete` delegate to Core RBAC. Creation and
+update return the shared Group payload. Detail exposes assigned roles, protected
+member counts, and member options; the complete role catalog requires `role.read`.
+
+`groupUpdate(id, input)` accepts optional name and description plus explicit
+`addMemberIds`, `removeMemberIds`, `addRoleIds`, and `removeRoleIds`. Omitted fields
+remain unchanged. Membership changes never replace a collection reconstructed from
+paged results. Inputs reject overlapping endpoints and duplicate identities. Names
+trim to 1–128 characters, descriptions allow up to 128, and groups retain the
+32-role limit. One mutation can apply several authorized deltas atomically.
+
+Metadata requires `group.metadata.update`. Member changes require the actual
+contextual `group.member.add/remove` action. Role changes require contextual
+`group.role.assign/unassign` and the target role's `role.assign/unassign`. Both
+endpoints must belong to the verified organization. Authorized changes can remove
+an Owner role from a group or remove membership in such a group. These operations
+have no additional last-owner restriction; direct Owner-role protections remain
+separate.
+
+Core loads the scoped resource for authorization before writes, then rechecks the
+locked current group in an explicit root write transaction. Writes lock referenced roles, the group, and affected memberships
+in deterministic order. Relationship changes preserve direct member roles and
+other groups. Changed members' sessions are invalidated in the same transaction;
+role changes invalidate all affected group members. Metadata-only changes and
+idempotent relationship operations do not invalidate sessions.
+
+Deletion requires `group.delete` and zero group members, rechecked under the group
+lock. A populated group returns `GROUP_ASSIGNED` with status 409. Role links alone
+do not block deletion of an empty group. Foreign-key and management locks serialize
+new assignments against deletion. Success removes the sidebar item and opens
+`settings/blank`; failure retains the group and confirmation dialog. API failures
+use the shared toast Retry action and retain drafts. Navigation cancels unsent
+commits and ignores obsolete reads and responses.

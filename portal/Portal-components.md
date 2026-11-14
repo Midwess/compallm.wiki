@@ -236,8 +236,9 @@ account, organization, permission, usage, and audit settings. Preview actions
 change only that store. They do not authenticate users, invoke WebAuthn, authorize
 applications, create real credentials, remove persisted members, or write usage.
 Empty reporting states preserve unknown measurements rather than inventing totals.
-Portal supplies production controllers for role creation, detail, editing, and
-deletion. Group editing, assignments, and reporting integrations remain pending.
+Portal supplies production controllers for role and group creation, detail, editing,
+and deletion. The group controller owns paged member options and role catalogs,
+while settings owns lightweight sidebar summaries. Reporting integrations remain pending.
 
 Role drafts keep Cedar source canonical across editing modes. Browser parsing is
 an injected controller capability; the preview uses the official Cedar WASM parser.
@@ -263,8 +264,9 @@ Role and group creation and record selection use the sidebar destinations; there
 are no separate list or view-only detail destinations. Create and edit use the
 same respective editor. Cancelling creation returns to general settings. Deleting a role or group opens
 the blank settings destination. Group Form values retain member and role selections independently
-of their respective searches. Selection changes update the form; explicit creation
-submits its snapshot. Searching one set cannot clear its hidden selections or change
+of their respective searches. The sidebar add action creates an empty persisted group and opens its editor.
+Metadata commits on blur or Enter; member and role selections submit deltas on change.
+The shared Form coordinator owns validation, queues, retries, and response reconciliation. Searching one set cannot clear its hidden selections or change
 the other search. Server authority and delegation remain production-controller
 and backend responsibilities.
 

@@ -21,15 +21,15 @@ Role construction normalizes and validates its name before generating an ID;
 group construction normalizes and validates its name before generating an ID.
 Groups contain a positive application-generated ID, organization ID, nonblank
 case-preserved name unique within that organization, description defaulting to an
-empty string. Roles include an org_owner boolean, identifying the organization Owner role independently of its name or generated ID. Role::org_owner() exposes the marker. Organization bootstrap marks its Owner role; custom roles are unmarked. Role::ensure_deletable rejects deletion of a marked Owner role. The migration marks existing roles currently named Owner; organizations without one require manual recovery. Only one role per organization may be marked. An Owner role assignment cannot be removed from any member: removing a group that carries the Owner role is also rejected. Owner policy editing remains open. Actors holding the relevant Cedar permissions may publish policies and delegate roles or groups, subject to organization scope and Owner safeguards; those permissions can confer authority broader than the actor currently holds. Roles and groups have no edit revision; only sessions carry the
+empty string. Roles include an org_owner boolean, identifying the organization Owner role independently of its name or generated ID. Role::org_owner() exposes the marker. Organization bootstrap marks its Owner role; custom roles are unmarked. Role::ensure_deletable rejects deletion of a marked Owner role. The migration marks existing roles currently named Owner; organizations without one require manual recovery. Only one role per organization may be marked. Direct Owner role assignments remain protected. Authorized group-role and group-member changes may remove Owner authority inherited through a group. Owner policy editing remains open. Actors holding the relevant Cedar permissions may publish policies and delegate roles or groups, subject to organization scope and Owner safeguards; those permissions can confer authority broader than the actor currently holds. Roles and groups have no edit revision; only sessions carry the
 authorization version. No generic timestamps
 or persisted visual projections are added.
 
 Members can receive multiple distinct roles directly and through groups.
 Group membership references organization membership, not a bare user identity.
 Groups contain members and assigned roles; nested groups are not represented.
-Each group can have at most 32 distinct assigned roles from its organization. Group construction rejects foreign or duplicate roles and more than 32 roles before allocating an ID; future role-assignment writes must enforce
-the same limit atomically under concurrent assignments.
+Each group can have at most 32 distinct assigned roles from its organization. Group construction rejects foreign or duplicate roles and more than 32 roles before allocating an ID; group role updates enforce
+the same limit atomically under the group lock.
 Assignment tables have no surrogate ID or timestamps. Composite primary keys
 prevent duplicate assignments. Every new table contains `organization_id` and
 every new primary, unique, and secondary index begins with that column.
@@ -40,7 +40,7 @@ unassign_role and unassign_group methods remove direct assignments by ID and are
 idempotent; inherited roles remain attached through their groups. Saving
 membership assignments replaces direct role and group links, never the group's own
 roles. Save compares the previously read assignments under a membership lock and
-rejects concurrent changes. OrganizationMember::unassign_role rejects the removal of any directly assigned Owner role. Removing a group containing the Owner role is also rejected; other role and group removals are idempotent. The repository saves validated changes without Owner-specific decisions. Assignment writes and affected active-session version
+rejects concurrent changes. OrganizationMember::unassign_role rejects the removal of any directly assigned Owner role. Group removal is idempotent, including groups containing the Owner role; the RBAC service authorizes it using the actual group and member. The repository saves validated changes without Owner-specific decisions. Assignment writes and affected active-session version
 increments commit together. An unchanged save does not invalidate sessions. This
 storage operation does not authorize a caller; management workflows must perform
 the applicable Cedar and delegation checks before invoking it.

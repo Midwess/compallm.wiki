@@ -88,10 +88,10 @@ and Cedar source commit on blur, visual policy changes commit after domain
 transformation, and Owner protections remain enforced. Selecting New role still
 creates an empty persisted role before opening its editor.
 
-User full names/usernames and organization names commit on blur, and selecting an avatar starts its direct upload and confirmation. Other settings preserve their existing change timing. Group creation, provider/model
+User full names/usernames and organization names commit on blur, and selecting an avatar starts its direct upload and confirmation. Other settings preserve their existing change timing. Group creation happens on the sidebar add action. Group metadata commits on blur or Enter, and group member/role deltas commit on change. Provider/model
 submission, chat send, and destructive confirmations remain explicit. Provider
 non-secret drafts are projected to the URL; credentials and header values remain
-memory-only. Unavailable provider, group, and other integrations remain
+memory-only. Unavailable provider and other integrations remain
 unavailable. Storybook controllers provide offline examples through the same
 contracts.
 
