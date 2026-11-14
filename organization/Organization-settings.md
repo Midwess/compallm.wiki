@@ -24,7 +24,7 @@ The shared storage client signs requests and performs HEAD with Hero cancellatio
 
 `organizationProfile(id)` returns an optional OrganizationPayload with `node { id name avatarUrl canUpdateProfile }`. `organizationProfileUpdate(input)` and `generateOrgAvatarUrl(input)` require verified active-organization authority and return shared Payload outputs. Generated Rust/Genql validation supplies the frontend rules. See the [API guide](https://github.com/Midwess/compallm/wiki/API-reference#organization-profile-operations).
 
-Organization Info loads authoritative profile data. Name edits save on blur; selecting a logo uploads it directly and confirms the avatar path. The page has no Save button or saved-status label. The organization URL is a constant field based on the saved name. Read-only members can view the profile without submitting writes. Loading, missing, denied, and retryable-error states remain distinct.
+Organization Info loads authoritative profile data. Name edits save on blur; selecting a logo uploads it directly and confirms the avatar path. The page has no Save button or saved-status label. The organization URL combines the current website origin with the saved name; it opens in a new tab and can be copied. Read-only members can view the profile without submitting writes. Loading, missing, denied, and retryable-error states remain distinct.
 
 Failed writes retain drafts and support explicit retry. If upload succeeds but confirmation fails, retry reuses that upload. Form reconciliation preserves newer edits and unblurred names. Leaving the page, changing organization, or changing user cancels requests and ignores stale results. File drafts and signed fields remain memory-only.
 
