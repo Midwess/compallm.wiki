@@ -9,7 +9,7 @@ Role/group assignment relations and generated role identities follow
 [role storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage).
 Default labels confer no authority; policies and assignments do. Group management and the member directory are implemented. Invitations are implemented. Leave/removal and ownership transfer remain separate work.
 
-Member queries operate within the current organization. Membership creation times and presence activity are not recorded; do not infer joined dates or last-seen activity from IDs.
+Member queries operate within the current organization. Membership lifecycle timestamps and presence activity are not recorded. The directory Joined value is derived from the member/user distributed ID through Hero’s UTC timestamp extraction. It is an ID-derived date, not a separately persisted membership event. Last-seen activity remains unavailable.
 
 ## Membership lifecycle
 
@@ -65,6 +65,10 @@ group controller, with roles and the initial member page composed in one request
 `members` lists memberships in the verified active organization. The protected
 projection contains a string ID, display name, email, and availability. It requires
 `member.read`. Authenticated user profiles can also expose email. Member repositories obtain organization and actor identity from DbContext rather than accepting duplicate parameters, and execute scoped SeaORM reads under RLS. Missing organization authority rejects the operation.
+
+`Member.directRoles` returns the member's direct role metadata and requires `member.read` plus `role.read`. `Member.groups` returns all joined groups with ID, name, and description, requiring `member.read` plus `group.read`. PostgreSQL loads these relationships in batches for the page under RLS. Group-inherited roles remain in `effectiveRoleIds`; they are not displayed as additional direct roles.
+
+Members settings presents one direct role in a single-selection picker and group memberships in a separate Groups column. Multiple groups remain visible through the group list. Existing records with multiple direct grants are identified explicitly; reading them never silently chooses a role or removes grants. Role-assignment writes remain separate work.
 
 `Member.effectiveRoleIds` contains direct and group-inherited role identities;
 `Member.groupIds` contains the member's group identities. Both fields require
@@ -126,4 +130,10 @@ commits and ignores obsolete reads and responses.
 
 Members settings reads persisted directory pages with server-side name/email search and ordering. It requests 20 members per page, capped at 100 by PostgreSQL, and uses scoped cursors for next/previous navigation. Search applies on Enter. The Role filter includes direct and group-inherited grants and requires `role.read` plus `group.read` in addition to `member.read`. PostgreSQL applies it before pagination, and cursors bind to the selected role. Changing the role resets paging and preserves the last submitted search; unsubmitted typing sends no request. Partial-page counts are identified as shown rows. Portal requests `members(currentUserFirst: true)` to order the verified caller first before pagination; remaining rows retain the requested order. The flag never bypasses search, role filters, or RLS. Cursors bind to the pinned caller and ordering mode. The caller row has a “This is you” marker. Recoverable failures retain confirmed rows; obsolete reads are cancelled and late responses are discarded. Role-assignment and member-removal controls remain unavailable.
 
-Invitation entry and the paginated invitation list use the existing permission render props. The invitation section is always present; an empty section starts collapsed and displays “Empty.” when expanded. The list displays lifecycle state and expiry, with explicit resend/revoke actions. Fresh copy links remain in memory after issuance; lists cannot recover an old link. Successful issuance refreshes the list, and mail admission failure leaves its link available.
+Invitation entry and the paginated invitation list use the existing permission render props. The invitation section appears first only when unexpired pending invitations exist. Revoked, accepted, and expired invitations are excluded before pagination. The list displays lifecycle state and expiry, with explicit resend/revoke actions. Fresh copy links remain in memory after issuance; lists cannot recover an old link. Successful issuance refreshes the list, and mail admission failure leaves its link available.
+
+## Batch invitation entry
+
+The multiline recipient input splits on whitespace, semicolons, commas, and pipes. Frontend normalization deduplicates recipients and validates the complete list with Rust-generated email rules. `invitationCreateMany` accepts 1–100 recipient inputs in one root mutation. Core repeats validation and authorization and creates the batch in one transaction; a conflicting recipient rolls back all invitation rows. Mail admission happens after commit. Results retain a copyable URL and admission status per recipient. No authentication or uncertain invitation write is replayed automatically.
+
+Members settings allows multiple group memberships. The trigger displays None for an empty selection, but the option list contains only actual groups; users deselect each group individually. Changes send explicit group member additions/removals through the existing authorized group mutations. Confirmed changes survive a later failure; uncommitted selections remain editable for explicit retry. Invitation group grants remain separate work.
