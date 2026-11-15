@@ -37,10 +37,27 @@ every new primary, unique, and secondary index begins with that column.
 OrganizationMember assigns direct roles and group memberships by organization-scoped
 identity; duplicate assignments are no-ops and foreign records are rejected. Role replacement changes the scalar role. Group unassignment removes only that group; inherited roles remain attached through the other groups. Saving membership assignments replaces the required direct role and group links, never the group's own
 roles. Save compares the previously read assignments under a membership lock and
-rejects concurrent changes. Core RBAC checks the active Owner set under the marked Owner-role lock before removing a direct Owner assignment. Group removal is idempotent, including groups containing the Owner role; the RBAC service authorizes it using the actual group and member. The repository saves validated changes without Owner-specific decisions. Assignment writes and affected active-session version
+rejects concurrent changes. Ownership administration must preserve an active direct Owner; its management API owns the concurrency guard. Group removal is idempotent; the RBAC service authorizes it using the actual group and member. The repository saves validated changes. Group-role constraints reject Owner links independently of the caller. Assignment writes and affected active-session version
 increments commit together. An unchanged save does not invalidate sessions. This
 storage operation does not authorize a caller; management workflows must perform
 the applicable Cedar and delegation checks before invoking it.
+
+## Required direct role
+
+`m20261115_000040_single_member_role` changes `organization_member_roles` to one row
+per `(organization_id, user_id)`. A deferred foreign key from the membership requires
+that row by transaction commit. Creation and role replacement can write both sides
+in a short transaction. Hydration rejects missing or multiple direct roles.
+
+Before applying the migration, repair memberships with zero or multiple direct roles.
+The migration refuses ambiguous grants. It removes legacy Owner links from groups,
+increments affected active-session authorization versions, and preserves direct roles
+and group memberships. A false-only group assignment marker participates in a foreign
+key to the role’s Owner marker, so a group cannot grant Owner or promote a grouped
+role to Owner. Downgrading schema constraints does not restore removed group grants.
+
+Policy snapshots carry one direct-role identity; follow the coordinated token cutover
+in [Policy snapshot](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot#payload).
 
 ## Query indexes
 
@@ -80,7 +97,7 @@ ordering using mock connections. Real migration execution requires explicit auth
 
 Core Role stores organization/id, name, description, canonical Cedar source.
 Group stores organization/id, name/description and assigned
-roles. OrganizationMember exposes direct roles and groups separately; group roles
+roles. OrganizationMember exposes its required direct role and groups separately; group roles
 remain inherited. Checked TryFrom conversions produce Cedar entities/entity slices
 and parse Role source fallibly. Cross-organization relationships and conflicting
 role identities fail. Schema validation does not establish a trusted actor.

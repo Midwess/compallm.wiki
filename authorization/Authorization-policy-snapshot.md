@@ -11,14 +11,13 @@ PolicySnapshot packs an already-loaded OrganizationMember without length checks 
 | Field | Meaning |
 | --- | --- |
 | cedar_source | Role Cedar sources compacted for transport and joined in deterministic order; repeated assignment paths for the same role and source appear once. |
-| role_ids | Sorted distinct direct-role IDs. |
+| role_id | The member’s required direct-role ID. |
 | group_roles | Sorted map of group ID to sorted distinct assigned role IDs; map keys establish group membership. |
 
-Effective roles include direct and group-assigned roles. Construction preserves each distinct role/source pair without interpreting it; empty groups remain represented. Role/group metadata and display names are omitted.
+Effective roles include the required direct role and all group-assigned roles. Construction preserves each distinct role/source pair without interpreting it; empty groups remain represented. Role/group metadata and display names are omitted.
 
 User ID, organization ID, revocation, and the u32 authorization_version remain in
-Session and are not duplicated in this bundle. Serialized token variants and their nested claim fields use short Serde keys to reduce wire size; Rust retains descriptive field names. The compressed wrapper uses v for dictionary version and d for data. The CWT envelope uses the standard integer claim keys 4 (expiry) and 6 (issued-at), with a private claim for the encoded token. Empty relationship collections may
-be omitted; unknown snapshot fields are rejected on deserialization. No persisted
+Session and are not duplicated in this bundle. Serialized token variants and their nested claim fields use short Serde keys to reduce wire size; Rust retains descriptive field names. The compressed wrapper uses v for dictionary version and d for data. The CWT envelope uses the standard integer claim keys 4 (expiry) and 6 (issued-at), with a private claim for the encoded token. The direct role and group map are always present; unknown snapshot fields are rejected on deserialization. No persisted
 role/group revisions or extra snapshot version counter are introduced.
 
 `MemberPermission::try_from(UserAccessToken)` derives user and organization IDs from the same Session, parses the compact Cedar policy set and builds the member, direct-role and group-role Cedar entities once. It must validate identity bounds and construct relationships within that organization. It does not verify signatures, expiry or session freshness: only an already-authenticated and freshness-checked boundary may supply it to protected services. It cannot be serialized into a token and adds no wire fields or database reads.
@@ -31,7 +30,12 @@ IDs are organization-local. Consumers must reconstruct principal entities using
 verified Session scope and supply current resource ownership/availability/context.
 This payload alone is not an authorization entry point.
 
-Construction uses infallible `PolicySnapshot::new(&OrganizationMember)` or `From<&OrganizationMember>`. It sorts and packs role sources and assignment IDs, using Cedar tokenization to remove only unnecessary whitespace. It removes comments and preserves token boundaries; if tokenization fails it retains that source unchanged. Stored role source is never modified. PolicySet conversion parses the packed source when a consumer needs Cedar. Publication, organization-scope checks, and any role, group, or member limits belong to the relevant write workflows; a group currently supports at most 32 roles. Member-level limits remain to be defined.
+Construction uses `PolicySnapshot::new(&OrganizationMember)` or `TryFrom<&OrganizationMember>` and rejects conflicting definitions of the same role. It sorts and packs role sources and assignment IDs, using Cedar tokenization to remove only unnecessary whitespace. It removes comments and preserves token boundaries; if tokenization fails it retains that source unchanged. Stored role source is never modified. PolicySet conversion parses the packed source when a consumer needs Cedar. Publication, organization-scope checks, and any role, group, or member limits belong to the relevant write workflows; a group currently supports at most 32 roles. A member has exactly one direct role and can join multiple groups.
+
+The compact `r` field contains one integer role ID. Access tokens using the former
+role-ID array fail decoding. Deploy the schema and application together; clients
+must obtain a new access token through authentication or explicit refresh. Refresh
+tokens carry no policy snapshot and retain their existing shape.
 
 ## Size budget
 

@@ -67,7 +67,7 @@ projection contains a string ID, display name, email, and availability. It requi
 
 `Member.role` returns the member's required direct role metadata and requires `member.read` plus `role.read`. `Member.groups` returns all joined groups with ID, name, and description, requiring `member.read` plus `group.read`. PostgreSQL loads these relationships in batches for the page under RLS. Group-inherited roles remain in `effectiveRoleIds`; they are not displayed as additional direct roles.
 
-Members settings presents one direct role in a single-selection picker and group memberships in a separate Groups column. Multiple groups remain visible through the group list. The database and Core entity both enforce exactly one direct role. Direct role assignment and unassignment use the operations below.
+Members settings presents one direct role in a single-selection picker and group memberships in a separate Groups column. Multiple groups remain visible through the group list. The database and Core entity both enforce exactly one direct role. Direct role replacement uses the operation below; a membership cannot clear its direct role.
 
 `Member.effectiveRoleIds` contains direct and group-inherited role identities;
 `Member.groupIds` contains the member's group identities. Both fields require
