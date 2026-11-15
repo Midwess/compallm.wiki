@@ -8,8 +8,7 @@ Organization-scoped role/group storage and direct/group assignments are accepted
 Migration definitions are supplied without execution. This foundation defines roles,
 groups, memberships, Cedar schema/conversions, and default-role creation during
 organization creation. Role management services, publication checks, mutation APIs,
-session invalidation, permission snapshots, and request revalidation remain planned. Membership assignments use the join tables exclusively; the single
-organization_members.role column and its enum are removed by a new migration.
+session invalidation, permission snapshots, and request revalidation remain planned. The required direct role is stored in `organization_members.role_id`; group memberships and group-role assignments use join tables.
 
 Roles retain canonical Cedar source as defined in
 [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring#role-persistence).
@@ -44,10 +43,13 @@ the applicable Cedar and delegation checks before invoking it.
 
 ## Required direct role
 
-`m20261115_000040_single_member_role` changes `organization_member_roles` to one row
-per `(organization_id, user_id)`. A deferred foreign key from the membership requires
-that row by transaction commit. Creation and role replacement can write both sides
-in a short transaction. Hydration rejects missing or multiple direct roles.
+`m20261115_000040_single_member_role` copies each member’s required direct role into
+`organization_members.role_id` and drops `organization_member_roles`. The column is
+non-null and has a composite foreign key `(organization_id, role_id)` to the role’s
+organization-scoped identity. The `(organization_id, role_id)` index supports direct
+assignee reads. A role referenced by a membership cannot be deleted. Membership
+creation writes its role in the same row; replacement updates that column under the
+membership lock without rebuilding group links.
 
 Before applying the migration, repair memberships with zero or multiple direct roles.
 The migration refuses ambiguous grants. It removes legacy Owner links from groups,
@@ -65,13 +67,12 @@ in [Policy snapshot](https://github.com/Midwess/compallm/wiki/Authorization-poli
 | --- | --- | --- | --- |
 | `organization_roles` | `(organization_id, id)` | unique `(organization_id, name)` | Organization role listing and identity lookup |
 | `organization_groups` | `(organization_id, id)` | unique `(organization_id, name)` | Organization group listing and identity lookup |
-| `organization_member_roles` | `(organization_id, user_id)` | `(organization_id, role_id, user_id)` | Required direct role; affected members for role changes |
+| `organization_members` | `(organization_id, user_id)` | `(organization_id, role_id)` | Required direct role; affected members for role changes |
 | `organization_group_members` | `(organization_id, group_id, user_id)` | `(organization_id, user_id, group_id)` | Group members; groups for a member |
 | `organization_group_roles` | `(organization_id, group_id, role_id)` | `(organization_id, role_id, group_id)` | Group roles; groups affected by a role change |
 
 All relationship foreign keys include organization ID. They reference scoped role,
-group, and membership keys, preventing cross-organization assignment. Deleting a
-role, group, or membership cascades to its assignment rows; future runtime deletion
+group, and membership keys, preventing cross-organization assignment. Deleting a group or membership cascades to its group links; direct role references block role deletion; future runtime deletion
 must invalidate all affected sessions in the same commit. Organization deletion
 cascades to roles and groups. Rollback drops relationships before parents.
 

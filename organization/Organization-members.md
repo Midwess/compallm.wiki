@@ -157,7 +157,13 @@ Ownership changes write an organization-scoped event with generated identity, ac
 
 OrganizationMember contains one Role and a collection of groups. Policy snapshots contain a scalar direct role ID plus each group’s role IDs. Groups keep their role collection private and validate the complete collection before construction or replacement. Effective permissions combine the direct role and all joined groups without changing their provenance.
 
-organization_member_roles has primary key (organization_id, user_id), so a member cannot have a second role row. A deferred foreign key from organization_members requires that assignment by transaction commit. This permits atomic membership creation and role replacement while rejecting a committed membership without a role. The group-role foreign key includes the role’s Owner marker and a false-only assignment column, preventing group Owner grants or promotion of a grouped role to Owner.
+`organization_members.role_id` is required and references `(organization_id, id)`
+on `organization_roles`. The `(organization_id, role_id)` index supports direct
+assignee queries. The member row contains its only direct role, so creation and
+replacement need no role-link insert or delete. Group changes stay independent.
+The group-role foreign key includes the role’s Owner marker and a false-only
+assignment column, preventing group Owner grants or promotion of a grouped role
+to Owner.
 
 The migration refuses existing zero-role or multiple-role memberships for explicit repair. It never selects one role from ambiguous grants. Existing group Owner links are removed with affected-session invalidation; direct roles are preserved.
 
