@@ -149,7 +149,7 @@ An organization has one marked Owner role and may have several active human memb
 
 The role lookup and collection accept includeUnseen, default false. Direct Owners see every role. Other callers see the Owner role only when includeUnseen is explicitly true and role.read is permitted. Visibility never authorizes delegation: owner changes also require an active direct Owner and the applicable Cedar actions.
 
-The Portal uses default visibility for its sidebar and assignment controls. Unavailable role options are omitted. Ownership changes use a confirmation; the last Owner has no role-change control. Successful self-demotion refreshes local permission authority. No automatic write retry is added.
+The Portal uses default visibility for its sidebar and assignment controls. Unavailable role options are omitted. Ownership confirmation waits for the save result. While pending, repeated confirmation and dismissal are disabled. Success closes the dialog; failure retains the selection for an explicit retry. Cancelling restores the confirmed role. The last Owner has no role-change control. Successful self-demotion refreshes local permission authority. No automatic write retry is added.
 
 Ownership changes write an organization-scoped event with generated identity, actor, target member, and resulting ownership state in the same transaction as assignment and session invalidation. The event identity supplies its UTC occurrence time. Restricted clients have no direct access to the event table; an audit-read API remains separate work.
 
