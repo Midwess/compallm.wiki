@@ -21,7 +21,7 @@ Planned leave and administrative membership-removal workflows must preserve the 
 
 ## Invitations
 
-`organization_member_invitations` stores organization-scoped invitation IDs, normalized email, inviter, pending/accepted/revoked status, expiry, and concrete acceptance/revocation fields. Its compound primary key is `(organization_id, id)`; organization/email indexing supports duplicate checks. No plaintext token or generic timestamps are stored.
+`organization_member_invitations` stores organization-scoped invitation IDs, normalized email, inviter, a PostgreSQL `organization_member_invitation_status` enum (`pending`, `accepted`, `revoked`), expiry, and concrete acceptance/revocation fields. Its compound primary key is `(organization_id, id)`; organization/email indexing supports duplicate checks. No plaintext token or generic timestamps are stored.
 
 Creation, resend, and revocation require `member.invite`; Owner and Admin include that action by default. Listing requires `member.read`. RLS restricts management records to the current organization and action. Core authorizes writes before trusted persistence. New members receive the designated built-in Member role. Organization creation designates the generated Member role in its creation transaction. A persisted role marker keeps that identity stable after renaming; migration backfills existing roles named Member. Deployments that previously renamed or deleted that role must establish the intended designation before issuing invitations.
 
