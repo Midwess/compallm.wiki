@@ -85,6 +85,15 @@ immediately.
 Fields associate labels and inputs; searchboxes include decorative SVG search
 icons. Checkboxes preserve native input semantics with SVG state indicators.
 Table parts preserve native table semantics and share overflow handling.
+`Table.Content` accepts column definitions with an ID, optional sizing classes,
+and `visibilityClassName`, such as `hidden md:table-cell`. Headers and cells
+reference that ID through `column`; the shared implementation applies visibility
+to the column, header, and body cells together. Tables fit their container, and
+shared cells constrain overflowing content while preserving column gutters.
+Callers can explicitly clamp multiline content inside a cell. Full-width cells
+and category headers adapt their spans to the visible header columns when the
+viewport changes. Consumers retain responsibility for choosing essential columns
+and providing accessible names for controls.
 Feature controllers retain request, validation, navigation, and persistence
 responsibilities; shared primitives do not import feature state.
 
