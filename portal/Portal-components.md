@@ -73,8 +73,10 @@ Select fields compose `Select.Root`, `Select.Trigger`, `Select.Value`,
 selection uses `ChoicePicker.Root`, `Trigger`, `Content`, `Input`, `List`,
 `Item`, and `Empty` over Base UI Combobox; `ChoicePicker.Control` supplies
 the complete standard picker. Tooltip and Popover expose Root, Trigger,
-and Content parts, with Control compositions for compact usage. Selects and
-choice pickers retain listbox semantics; each primitive owns its interaction lifecycle. Menus, selects,
+and Content parts, with Control compositions for compact usage. Single-value selects close after selection and omit the multi-selection check indicator.
+Their selected labels clamp to two lines and remain left-aligned.
+Choice pickers retain multi-selection indicators and stay open while toggling values.
+Selects and choice pickers retain listbox semantics; each primitive owns its interaction lifecycle. Menus, selects,
 and choice pickers share `FloatingMotion` for entrance and immediate dismissal.
 Page code supplies values and domain callbacks without implementing keyboard,
 outside-click, positioning, or exit-animation behavior. Dialog content supplies
