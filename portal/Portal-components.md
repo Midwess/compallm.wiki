@@ -101,6 +101,8 @@ responsibilities; shared primitives do not import feature state.
 grouping and disclosure. Callers supply the label, count, action slot, rows,
 and optional controlled expansion state. The shared part owns category behavior;
 permission pages do not implement a separate table or category primitive.
+The directory variant keeps category rows expanded and supplies the shared sticky
+section behavior without exposing a disclosure control.
 
 Shared code blocks use a lazily loaded Shiki core instance with the JavaScript
 engine and explicit language imports. TypeScript uses its bundled grammar;

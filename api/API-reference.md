@@ -147,6 +147,10 @@ Business failures use `INVITATION_CONFLICT`/409 or `INVITATION_UNAVAILABLE`/410.
 
 ## Member directory filters and ordering
 
+Member reads default to 20 rows and are capped at 100. The directory’s read-only
+integration uses confirmed role/group metadata; assignment and invitation actions
+require their separate management operations.
+
 `members` accepts `filter: { roleId: { eq: "<role-id>" } }` to match a direct or group-inherited role in the verified organization. Role filtering requires `member.read`, `role.read`, and `group.read`. It composes with name/email predicates before pagination and retains RLS. Cursors bind to actor, organization, role, filters, and ordering; a cursor from another role selection is rejected.
 
 `currentUserFirst: true` orders the verified caller before the requested `orderBy` and deterministic identity tie-breaker. It is opt-in and defaults to false. The caller must still match every filter; the flag does not insert an extra row or bypass visibility. Ranking is computed in PostgreSQL before pagination, and subsequent pages do not repeat the caller. Cursor identity includes the ranking mode and verified user ID. Portal enables this option and marks its own row with “This is you.”
