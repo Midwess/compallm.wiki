@@ -26,7 +26,7 @@ All limits belong to SMTP settings supplied to the service constructor. The defa
 | SMTP attempt | Whole delivery attempt times out after 60 seconds |
 | Recipient cooldown | Skip duplicate delivery for 30 seconds after successful SMTP acceptance |
 
-Reserve normalized recipient addresses while waiting for admission, queued, or sending, so concurrent duplicates are suppressed before the first delivery. Duplicate OTP requests return throttling and no new challenge; the first challenge remains usable. Failed, cancelled, or timed-out admission releases its reservation. Failed SMTP attempts release the recipient without automatic retries.
+Reserve normalized recipient addresses separately for verification codes and invitation messages while waiting for admission, queued, or sending. Each purpose retains its own cooldown and duplicate suppression, so an invitation does not block the first verification code and does not reset an existing code cooldown. Duplicate OTP requests return throttling and no new challenge; the first challenge remains usable. Failed, cancelled, or timed-out admission releases its reservation. Failed SMTP attempts release the recipient without automatic retries.
 
 ## Responsibilities and tradeoffs
 
