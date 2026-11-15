@@ -275,7 +275,12 @@ Overlay dismissal closes the native element immediately. A temporary inert,
 accessibility-hidden visual snapshot completes its exit without retaining focus
 or accepting input. Reopening an existing overlay cancels its previous visual
 exit. Popup menus use the shared Motion entrance preset and dismiss immediately,
-without creating visual snapshots or waiting for animation completion. Notification
+without creating visual snapshots or waiting for animation completion. Closed
+popup content becomes inert and accessibility-hidden while its exit runs.
+
+Dialog content retains a stable composed ref across renders, so updating its
+children does not restart the native modal or overlay lifecycle. Exit snapshots
+require a connected source and are appended to a connected parent. Notification
 hosts own toast placement and entrance/exit animation; the shared Toast supplies
 its content and dismiss action.
 
