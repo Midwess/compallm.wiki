@@ -4,7 +4,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Organization](https://github.com/Midwess/compallm/wiki/Organization) → Membership administration
 
-Membership records associate users with an organization, direct roles, and groups.
+Membership records associate users with an organization, one required direct role, and zero or more groups.
 Role/group assignment relations and generated role identities follow
 [role storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage).
 Default labels confer no authority; policies and assignments do. Group management and the member directory are implemented. Invitations are implemented. Multiple direct Owners and ownership changes are implemented. Leave/removal remains separate work.
@@ -65,9 +65,9 @@ group controller, with roles and the initial member page composed in one request
 projection contains a string ID, display name, email, and availability. It requires
 `member.read`. Authenticated user profiles can also expose email. Member repositories obtain organization and actor identity from DbContext rather than accepting duplicate parameters, and execute scoped SeaORM reads under RLS. Missing organization authority rejects the operation.
 
-`Member.directRoles` returns the member's direct role metadata and requires `member.read` plus `role.read`. `Member.groups` returns all joined groups with ID, name, and description, requiring `member.read` plus `group.read`. PostgreSQL loads these relationships in batches for the page under RLS. Group-inherited roles remain in `effectiveRoleIds`; they are not displayed as additional direct roles.
+`Member.role` returns the member's required direct role metadata and requires `member.read` plus `role.read`. `Member.groups` returns all joined groups with ID, name, and description, requiring `member.read` plus `group.read`. PostgreSQL loads these relationships in batches for the page under RLS. Group-inherited roles remain in `effectiveRoleIds`; they are not displayed as additional direct roles.
 
-Members settings presents one direct role in a single-selection picker and group memberships in a separate Groups column. Multiple groups remain visible through the group list. Existing records with multiple direct grants are identified explicitly; reading them never silently chooses a role or removes grants. Direct role assignment and unassignment use the operations below.
+Members settings presents one direct role in a single-selection picker and group memberships in a separate Groups column. Multiple groups remain visible through the group list. The database and Core entity both enforce exactly one direct role. Direct role assignment and unassignment use the operations below.
 
 `Member.effectiveRoleIds` contains direct and group-inherited role identities;
 `Member.groupIds` contains the member's group identities. Both fields require
@@ -104,11 +104,7 @@ trim to 1–128 characters, descriptions allow up to 128, and groups retain the
 
 Metadata requires `group.metadata.update`. Member changes require the actual
 contextual `group.member.add/remove` action. Role changes require contextual
-`group.role.assign/unassign` and the target role's `role.assign/unassign`. Both
-endpoints must belong to the verified organization. Authorized changes can remove
-an Owner role from a group or remove membership in such a group. These operations
-have no additional last-owner restriction; direct Owner-role protections remain
-separate.
+`group.role.assign/unassign` and the target role's `role.assign/unassign`. Both endpoints must belong to the verified organization. Owner is ineligible for group assignment, including when the actor is an Owner. Groups grant only non-owner roles.
 
 Core loads the scoped resource for authorization before writes, then rechecks the
 locked current group in an explicit root write transaction. Writes lock referenced roles, the group, and affected memberships
@@ -127,7 +123,7 @@ commits and ignores obsolete reads and responses.
 
 ## Members settings
 
-Members settings reads persisted directory pages with server-side name/email search and ordering. It requests 20 members per page, capped at 100 by PostgreSQL, and uses scoped cursors for next/previous navigation. Search applies on Enter. The Role filter includes direct and group-inherited grants and requires `role.read` plus `group.read` in addition to `member.read`. PostgreSQL applies it before pagination, and cursors bind to the selected role. Changing the role resets paging and preserves the last submitted search; unsubmitted typing sends no request. Partial-page counts are identified as shown rows. Portal requests `members(currentUserFirst: true)` to order the verified caller first before pagination; remaining rows retain the requested order. The flag never bypasses search, role filters, or RLS. Cursors bind to the pinned caller and ordering mode. The caller row has a “This is you” marker. Recoverable failures retain confirmed rows; obsolete reads are cancelled and late responses are discarded. Direct role selection persists through roleAssign; choosing No role calls roleUnassign. Ownership transitions require confirmation, including self-demotion. Member removal remains unavailable.
+Members settings reads persisted directory pages with server-side name/email search and ordering. It requests 20 members per page, capped at 100 by PostgreSQL, and uses scoped cursors for next/previous navigation. Search applies on Enter. The Role filter includes direct and group-inherited grants and requires `role.read` plus `group.read` in addition to `member.read`. PostgreSQL applies it before pagination, and cursors bind to the selected role. Changing the role resets paging and preserves the last submitted search; unsubmitted typing sends no request. Partial-page counts are identified as shown rows. Portal requests `members(currentUserFirst: true)` to order the verified caller first before pagination; remaining rows retain the requested order. The flag never bypasses search, role filters, or RLS. Cursors bind to the pinned caller and ordering mode. The caller row has a “This is you” marker. Recoverable failures retain confirmed rows; obsolete reads are cancelled and late responses are discarded. Direct role selection persists through roleAssign. A membership cannot clear its direct role. Ownership transitions require confirmation, including self-demotion. Member removal remains unavailable.
 
 Invitation entry and the paginated invitation list use the existing permission render props. The invitation section appears first only when unexpired pending invitations exist. Revoked, accepted, and expired invitations are excluded before pagination. The list displays lifecycle state and expiry, with explicit resend/revoke actions. Fresh copy links remain in memory after issuance; lists cannot recover an old link. Successful issuance refreshes the list, and mail admission failure leaves its link available.
 
@@ -139,9 +135,9 @@ Members settings allows multiple group memberships. The trigger displays None fo
 
 ## Direct role changes
 
-`roleAssign(id: ID!, memberId: ID!)` replaces all direct roles with the selected role in the verified active organization. It returns `RolePayload` with the selected role. `roleUnassign(id: ID!, memberId: ID!)` removes that direct assignment and returns `BooleanPayload`. Group memberships and group-inherited roles are preserved. Selecting the current sole direct role or removing an absent assignment is an authorized no-op.
+`roleAssign(id: ID!, memberId: ID!)` replaces the member’s required direct role in the verified active organization and returns RolePayload. Group memberships and inherited roles are preserved. Selecting the current role is an authorized no-op. There is no role-unassignment operation.
 
-Both operations require `member.read` and `role.read`. Assignment checks `member.role.assign` with the selected role context and `role.assign`; replacement additionally checks `member.role.unassign` and `role.unassign` for every removed role. Unassignment checks the same removal actions. Only an active direct Owner may grant or remove Owner. Demotion requires another active direct Owner. The last-owner failure is LAST_OWNER/409.
+Role replacement requires `member.read` and `role.read`. Assignment checks `member.role.assign` with the selected role context and `role.assign`; replacement additionally checks `member.role.unassign` and `role.unassign` for the previous role. Only an active direct Owner may grant or remove Owner. Demotion requires another active direct Owner. The last-owner failure is LAST_OWNER/409.
 
 Core loads complete membership state, authorizes the actual scoped endpoints, and saves under PostgreSQL’s membership lock with an optimistic comparison of the previous assignments. Assignment locks the selected role and the organization’s marked Owner role in identity order. All direct-role writes share the Owner-role lock; concurrent demotions cannot leave the organization without an active direct Owner. When the selected role is already inherited through a group, Core reuses that hydrated role for the new direct assignment so both paths describe the same role. Concurrent membership changes return a conflict instead of overwriting grants. Changed assignments and all affected organization-session version increments commit together; no-ops leave versions unchanged. Other organizations remain unaffected.
 
@@ -149,10 +145,18 @@ Portal’s single-role dropdown submits through the shared Form. Successful assi
 
 ## Ownership visibility and history
 
-An organization has one marked Owner role and may have several active human members directly assigned to it. Group-inherited authority does not establish ownership or count toward the last-owner check. Owner cannot be newly assigned to a group; legacy group-derived grants retain their ordinary Cedar semantics until explicitly removed.
+An organization has one marked Owner role and may have several active human members directly assigned to it. Group-inherited authority does not establish ownership or count toward the last-owner check. Owner cannot be assigned to a group. Group construction, rehydration, role replacement, and PostgreSQL constraints reject Owner. The migration removes legacy group Owner links and invalidates affected sessions while preserving direct membership roles.
 
 The role lookup and collection accept includeUnseen, default false. Direct Owners see every role. Other callers see the Owner role only when includeUnseen is explicitly true and role.read is permitted. Visibility never authorizes delegation: owner changes also require an active direct Owner and the applicable Cedar actions.
 
 The Portal uses default visibility for its sidebar and assignment controls. Unavailable role options are omitted. Ownership changes use a confirmation; the last Owner has no role-change control. Successful self-demotion refreshes local permission authority. No automatic write retry is added.
 
 Ownership changes write an organization-scoped event with generated identity, actor, target member, and resulting ownership state in the same transaction as assignment and session invalidation. The event identity supplies its UTC occurrence time. Restricted clients have no direct access to the event table; an audit-read API remains separate work.
+
+## Single-role persistence
+
+OrganizationMember contains one Role and a collection of groups. Policy snapshots contain a scalar direct role ID plus each group’s role IDs. Groups keep their role collection private and validate the complete collection before construction or replacement. Effective permissions combine the direct role and all joined groups without changing their provenance.
+
+organization_member_roles has primary key (organization_id, user_id), so a member cannot have a second role row. A deferred foreign key from organization_members requires that assignment by transaction commit. This permits atomic membership creation and role replacement while rejecting a committed membership without a role. The group-role foreign key includes the role’s Owner marker and a false-only assignment column, preventing group Owner grants or promotion of a grouped role to Owner.
+
+The migration refuses existing zero-role or multiple-role memberships for explicit repair. It never selects one role from ambiguous grants. Existing group Owner links are removed with affected-session invalidation; direct roles are preserved.

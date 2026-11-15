@@ -21,11 +21,11 @@ Role construction normalizes and validates its name before generating an ID;
 group construction normalizes and validates its name before generating an ID.
 Groups contain a positive application-generated ID, organization ID, nonblank
 case-preserved name unique within that organization, description defaulting to an
-empty string. Roles include an org_owner boolean, identifying the organization Owner role independently of its name or generated ID. Role::org_owner() exposes the marker. Organization bootstrap marks its Owner role; custom roles are unmarked. Role::ensure_deletable rejects deletion of a marked Owner role. The migration marks existing roles currently named Owner; organizations without one require manual recovery. Only one role per organization may be marked. Direct Owner assignments may change only through an active direct Owner while at least one active direct Owner remains. Authorized group-role and group-member changes may remove Owner authority inherited through a group. Owner policy editing remains open. Actors holding the relevant Cedar permissions may publish policies and delegate roles or groups, subject to organization scope and Owner safeguards; those permissions can confer authority broader than the actor currently holds. Roles and groups have no edit revision; only sessions carry the
+empty string. Roles include an org_owner boolean, identifying the organization Owner role independently of its name or generated ID. Role::org_owner() exposes the marker. Organization bootstrap marks its Owner role; custom roles are unmarked. Role::ensure_deletable rejects deletion of a marked Owner role. The migration marks existing roles currently named Owner; organizations without one require manual recovery. Only one role per organization may be marked. Direct Owner assignments may change only through an active direct Owner while at least one active direct Owner remains. Owner cannot be assigned through groups; entity validation and database constraints enforce this. Owner policy editing remains open. Actors holding the relevant Cedar permissions may publish policies and delegate roles or groups, subject to organization scope and Owner safeguards; those permissions can confer authority broader than the actor currently holds. Roles and groups have no edit revision; only sessions carry the
 authorization version. No generic timestamps
 or persisted visual projections are added.
 
-Members can receive multiple distinct roles directly and through groups.
+Every member has exactly one required direct role and can join multiple groups. Effective grants also include the groups’ non-owner roles.
 Group membership references organization membership, not a bare user identity.
 Groups contain members and assigned roles; nested groups are not represented.
 Each group can have at most 32 distinct assigned roles from its organization. Group construction rejects foreign or duplicate roles and more than 32 roles before allocating an ID; group role updates enforce
@@ -35,10 +35,7 @@ prevent duplicate assignments. Every new table contains `organization_id` and
 every new primary, unique, and secondary index begins with that column.
 
 OrganizationMember assigns direct roles and group memberships by organization-scoped
-identity; duplicate assignments are no-ops and foreign records are rejected. Its
-unassign_role and unassign_group methods remove direct assignments by ID and are
-idempotent; inherited roles remain attached through their groups. Saving
-membership assignments replaces direct role and group links, never the group's own
+identity; duplicate assignments are no-ops and foreign records are rejected. Role replacement changes the scalar role. Group unassignment removes only that group; inherited roles remain attached through the other groups. Saving membership assignments replaces the required direct role and group links, never the group's own
 roles. Save compares the previously read assignments under a membership lock and
 rejects concurrent changes. Core RBAC checks the active Owner set under the marked Owner-role lock before removing a direct Owner assignment. Group removal is idempotent, including groups containing the Owner role; the RBAC service authorizes it using the actual group and member. The repository saves validated changes without Owner-specific decisions. Assignment writes and affected active-session version
 increments commit together. An unchanged save does not invalidate sessions. This
@@ -51,7 +48,7 @@ the applicable Cedar and delegation checks before invoking it.
 | --- | --- | --- | --- |
 | `organization_roles` | `(organization_id, id)` | unique `(organization_id, name)` | Organization role listing and identity lookup |
 | `organization_groups` | `(organization_id, id)` | unique `(organization_id, name)` | Organization group listing and identity lookup |
-| `organization_member_roles` | `(organization_id, user_id, role_id)` | `(organization_id, role_id, user_id)` | Direct roles; affected members for role changes |
+| `organization_member_roles` | `(organization_id, user_id)` | `(organization_id, role_id, user_id)` | Required direct role; affected members for role changes |
 | `organization_group_members` | `(organization_id, group_id, user_id)` | `(organization_id, user_id, group_id)` | Group members; groups for a member |
 | `organization_group_roles` | `(organization_id, group_id, role_id)` | `(organization_id, role_id, group_id)` | Group roles; groups affected by a role change |
 
