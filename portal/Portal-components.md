@@ -378,3 +378,12 @@ Role detail reads the server-provided Owner marker. Name, description, policy
 edits, formatting and deletion are disabled for the Owner role; their controls
 provide an explanation on hover and keyboard focus. Policy inspection and copying
 remain available.
+
+
+## Optional onboarding previews
+
+`@compallm/storybook/pages/onboarding` exports OnboardingPage and its controller contracts. The consumer supplies OnboardingControllerContext from the public context module. Controllers own confirmed profile data, the current step, optional organization introduction content, save operations, and navigation. Shared Form owns editable profile, work-type, appearance, and photo values. Profile validation uses the generated UserProfileUpdateInput rules; the work-type answer has no permission effect.
+
+Storybook provides offline new-account and invited-member flows, personal setup, appearance selection, organization introduction, ready states, failed-save recovery, and long-content examples. Existing users joining an organization skip personal setup. Save failures retain field values and allow explicit retry or skipping. Preview saves change only in-memory data; photo object URLs are released when the preview ends. External team resources use ordinary links supplied by the consumer.
+
+The Portal does not mount this page yet. Account creation, default personal organizations, invitation acceptance, membership grants, and session selection retain their existing behavior. Onboarding is optional setup after authentication, and incomplete onboarding must not block workspace access. Production analytics storage, organization-onboarding settings, completion/resume persistence, and later settings editing remain separate integration work. The reusable controller contract leaves those operations to the consuming application.
