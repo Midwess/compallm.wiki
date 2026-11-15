@@ -88,7 +88,9 @@ client correlates messages and supports cancellation and restart after failure.
 Controllers retain source snapshots, form ownership, edit debounce, and stale-result
 guards. The worker has no access to browser credentials or application services.
 Vite excludes the Cedar WASM package from dependency prebundling so its browser
-module and WASM asset resolve together in development. Production builds bundle the
+module and WASM asset resolve together in development. The Portal dev server uses
+a separate dependency cache from consumer test servers, preventing test startup
+from invalidating live browser module URLs. Production builds bundle the
 worker and its WASM asset through Vite.
 See [policy authoring](https://github.com/Midwess/compallm/wiki/Authorization-policy-authoring#portal-worker-execution)
 for lifecycle and draft-integrity behavior.
