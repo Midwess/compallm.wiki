@@ -147,6 +147,8 @@ Portal’s single-role dropdown submits through the shared Form. Successful assi
 
 An organization has one marked Owner role and may have several active human members directly assigned to it. Group-inherited authority does not establish ownership or count toward the last-owner check. Owner cannot be assigned to a group. Group construction, rehydration, role replacement, and PostgreSQL constraints reject Owner. The migration removes legacy group Owner links and invalidates affected sessions while preserving direct membership roles.
 
+Ownership read resolvers call the organization repository directly in the active request scope and retain field authorization. The member entity exposes its direct Owner state and checks ownership transitions against the current active Owner identities; the assignment transaction supplies that set after locking the marked Owner role.
+
 The role lookup and collection accept includeUnseen, default false. Direct Owners see every role. Other callers see the Owner role only when includeUnseen is explicitly true and role.read is permitted. Visibility never authorizes delegation: owner changes also require an active direct Owner and the applicable Cedar actions.
 
 The Portal uses default visibility for its sidebar and assignment controls. Unavailable role options are omitted. Ownership confirmation waits for the save result. While pending, repeated confirmation and dismissal are disabled. Success closes the dialog; failure retains the selection for an explicit retry. Cancelling restores the confirmed role. The last Owner has no role-change control. The current member’s direct role is read-only. No automatic write retry is added.
