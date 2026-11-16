@@ -7,6 +7,7 @@
 **Features**
 
 - [Login](https://github.com/Midwess/compallm/wiki/Login)
+  - [Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys)
 - [Permissions and authorization](https://github.com/Midwess/compallm/wiki/Authorization)
   - [Policy snapshot](https://github.com/Midwess/compallm/wiki/Authorization-policy-snapshot)
   - [PostgreSQL row security](https://github.com/Midwess/compallm/wiki/Authorization-row-security)
