@@ -72,9 +72,32 @@ images, gRPC, and server-sent events.
 
 GraphQL request and response documents remain JSON. Browsers advertise supported
 encodings and decompress responses automatically, so Portal uses its existing
-Genql client and `response.json()` without a decoding library. Request bodies are
-not compressed. Status codes, cookies, and cache policies retain their existing
-meaning.
+Genql client and `response.json()` without a decoding library. Status codes,
+cookies, and cache policies retain their existing meaning.
+
+## Request compression
+
+`POST /api/graphql` accepts ordinary JSON and gzip-encoded JSON with
+`Content-Type: application/json` and `Content-Encoding: gzip`. Decompression runs
+before JSON extraction. The configured `settings.graphql.max_body_bytes` limit
+applies independently to transferred and decompressed bytes; compressed content
+cannot bypass the decoded-body limit. Malformed gzip returns 400, unsupported
+encodings return 415, and oversized bodies return 413 before resolver effects.
+
+Portal registers `/request-compression-sw.js` at root scope in secure contexts
+(HTTPS or trusted localhost). After activation, the Service Worker intercepts
+same-origin JSON POST requests to `/api/graphql`. Bodies of at least 16 KiB are
+compressed with native `CompressionStream('gzip')` only when the result is
+smaller. Inspection buffers at most 1 MiB; larger bodies pass through unchanged
+and remain subject to server limits. Already encoded requests are untouched.
+
+Portal keeps ordinary `fetch()` calls. Before worker control, after registration
+failure, or without Service Worker/CompressionStream support, requests remain
+uncompressed. Registration does not delay startup. Compression failure can fall
+back only before sending; network failures and writes are never replayed. The
+worker preserves request credentials and the abort signal, caches no requests or
+responses, and never stores credentials. Installation activates the updated
+worker immediately and claims existing clients without reloading the page.
 
 ## Credential selection and context
 

@@ -177,6 +177,22 @@ events are excluded by the middleware's standard predicate. Eligible responses
 vary by `Accept-Encoding`; preserve that header when configuring a reverse proxy
 or cache.
 
+## GraphQL request compression
+
+Portal uses a root-scoped Service Worker to gzip same-origin GraphQL JSON bodies
+of at least 16 KiB when compression saves bytes. Deploy
+`request-compression-sw.js` from the Portal build at the origin root with a
+JavaScript content type. Service Workers require HTTPS or a trusted localhost
+origin; HTTP deployments on other hosts continue sending ordinary JSON.
+
+Registration is asynchronous. Early requests and browsers without the required
+APIs remain uncompressed. The worker does not cache application data and activates
+updates without a page reload. Preserve `Content-Encoding: gzip` and encoded
+request bytes through reverse proxies; if a proxy decompresses requests, it must
+remove the encoding header. The server applies `settings.graphql.max_body_bytes`
+to both transferred and decoded bodies. No separate size limit is added for
+compressed requests. See [request compression](https://github.com/Midwess/compallm/wiki/GraphQL-transport#request-compression).
+
 ## Update
 
 Pull the latest configured image and recreate the containers:
