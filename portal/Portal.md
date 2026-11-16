@@ -36,7 +36,7 @@ See [Form ownership and submission](https://github.com/Midwess/compallm/wiki/Por
 ## Request progress
 
 Every query and mutation using the shared `graphql()` client participates in one
-request-activity counter. The fetch adapter increments it before sending and releases
+request-activity counter. The Genql custom fetcher parses each response once, applies safe HTTP/GraphQL error handling to the parsed envelope, and returns that envelope to Genql. It increments the counter before sending and releases
 it in `finally` after response inspection, including HTTP errors, GraphQL errors,
 network failures, and cancellation. Individual operations need no progress code.
 
