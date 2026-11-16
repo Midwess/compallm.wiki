@@ -174,3 +174,22 @@ Me.organizationOwner returns whether the verified actor is an active direct Owne
 The Member output exposes one non-null role, protected by member.read and role.read. The input to groupCreate and groupUpdate cannot assign Owner, regardless of the actor’s ownership. Group construction and replacement enforce this before persistence, and PostgreSQL rejects bypasses. Group role collections remain multi-valued; member role assignment is scalar.
 
 roleAssign rejects replacing the verified actor’s own direct role with SELF_ROLE_CHANGE/403, regardless of Owner status or Cedar grants. The entity requires an actor identity and Core supplies verified user identity before persistence. Re-selecting the current role is an authorized no-op. Other-member writes retain their normal permissions, last-owner checks and atomic session invalidation.
+
+## Onboarding and analytic user profiles
+
+All operations are flat roots using shared Payload outputs, verified user access, existing cookie Origin protection, and the one-root-mutation limit.
+
+| Operation | Contract |
+| --- | --- |
+| `onboardingContext` | Nullable own membership context: required, flow, step, snapshot settings, and shouldPresent for this sign-in session. Read-only. |
+| `onboardingPresent(manual: Boolean! = false)` | Record presentation for the current session; manual opening may initialize a legacy member's welcome flow. |
+| `onboardingAdvance(back: Boolean! = false)` | Persist the preceding/next allowed step; validate required profile fields when leaving profile. |
+| `onboardingComplete` | Validate the final step and saved profile, clear the member requirement atomically, and return context. Idempotent. |
+| `organizationOnboardingSettings` | Current organization's management settings; requires organization.onboarding.read. |
+| `organizationOnboardingSettingsUpdate(input)` | Save the settings document; requires organization.onboarding.update. Returns confirmed settings. |
+| `analyticUserProfile(key: String!)` | Nullable own key/value record. |
+| `analyticUserProfilePut(input)` | Upsert an own key/value record and return the saved value. |
+
+Organization settings contain welcome (up to 4096 characters), up to 20 ordered links (label 1–128 characters, HTTP(S) URL up to 2048), destination, nullable six-digit artwork color, requireFullName, and requireAvatar. Changes affect newly initialized onboarding only. `ONBOARDING_REQUIREMENTS`/422 means required persisted profile fields are missing; `ONBOARDING_CONFLICT`/409 requires reloading progress.
+
+AnalyticsService accepts opaque, case-sensitive keys of 1–64 Unicode characters and values of 0–256 characters. `analytic_users_profile` uses `(user_id, key)` as its primary key and replaces the current value without history or generic timestamps. Identity comes from the verified credential. Self-only RLS protects reads and writes. Future analytic tables use the `analytic_` prefix. Listing, deletion, and administrative reporting are not exposed. Analytics cannot change eligibility, requirements, completion, or authorization.

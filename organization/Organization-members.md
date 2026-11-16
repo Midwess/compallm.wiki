@@ -172,3 +172,13 @@ The migration refuses existing zero-role or multiple-role memberships for explic
 ## Self-role protection
 
 OrganizationMember.assign_role requires the actor identity and rejects a different role when actor and target are the same member. Core RBAC supplies the verified permission’s user ID, so internal callers and GraphQL use the same invariant. The API returns SELF_ROLE_CHANGE/403 without persisting assignments or session invalidation. Re-selecting the same role remains an authorized no-op. Another authorized Owner can change an Owner’s role while preserving the last-owner rule. Portal renders the current member’s role as text and rejects direct controller attempts before sending a mutation.
+
+## Onboarding requirements
+
+`organization_members.requirement` is a non-null JSONB object with `onboarding: true | false`. True means onboarding remains pending. Core clears the flag only after validating completion; dismissing the panel leaves it true. Existing deployment memberships default to false and receive no automatic onboarding. New signup and invitation flows initialize it to true. Other requirement keys survive onboarding completion and role/group assignment.
+
+`organization_member_onboarding` stores resumable steps, flow type, a frozen settings snapshot, and presented sign-in session identities under the membership's compound key. It has no duplicate completion flag. Reads never initialize records. Explicit manual opening can initialize a legacy member's welcome flow.
+
+Personal signup confirms username/avatar, the existing workspace name, optional work, and appearance before celebration. Invited signup omits workspace naming and adds organization welcome/resources. Existing accounts accepting invitations receive welcome/resources and celebration only. Existing registration, personal organization creation, and invited-session selection remain unchanged.
+
+The centered panel can be dismissed while the workspace remains usable. Each unfinished membership is presented once per sign-in session, with manual reopening from Profile settings. Refreshes and navigation do not count as new sessions. Requirements determine completion, not workspace authorization. Core serializes step transitions and completion; repeated completion is idempotent. Final navigation uses the saved destination without changing personal navigation preferences, falling back to Chat when access is unavailable.

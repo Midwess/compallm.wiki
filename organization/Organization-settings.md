@@ -32,6 +32,18 @@ After a saved rename, Portal updates workspace identity and replaces only the or
 
 ## Deferred settings
 
-Time & region is hidden. Welcome message, announcements, and default destination move to Organization → Onboarding, with persistence explicitly unavailable. Fiscal reporting, deployment-region presentation, onboarding delivery/publication, organization default navigation, and sidebar defaults need their own supported contracts before implementation.
+Time & region is hidden. Announcements, fiscal reporting, deployment-region presentation, organization default navigation outside onboarding, and sidebar defaults need separate contracts.
 
 There is no separate editable slug or old-slug redirect contract. Independent slug routing, revision-checked settings documents, message acknowledgement, avatar removal/cleanup, deletion, and audit remain separate work. The profile implementation does not establish those business rules.
+
+## Onboarding settings
+
+`organization_onboarding_settings` stores one settings document per organization. It contains a welcome message, ordered useful links, final destination (Chat, Models, or Providers), nullable artwork color, and full-name/avatar requirements. Color accepts six-digit hex; clearing it restores the default artwork. Both requirements default to false.
+
+Reading management settings requires `organization.onboarding.read`; writes require `organization.onboarding.update`. New Owner and Admin policies grant both. Migration grants both to marked Owners and unchanged built-in Admin policies without identifying roles by name or replacing customized policy source. Affected direct and group assignees receive authorization-version invalidation.
+
+Portal saves valid text on blur and switches, destination, and color on change. Failed writes retain drafts and expose explicit retry through Form. The preview above the controls uses confirmed saved settings and has independent navigation; its actions do not change profiles, analytics, or onboarding progress.
+
+Signup or invitation acceptance initializes onboarding atomically with membership and snapshots settings. Later settings changes apply to new flows only. Required full name and uploaded avatar apply only to accounts created through invitation signup. Existing accounts accepting invitations are exempt. The fallback initial avatar does not satisfy an uploaded-avatar requirement. Ordinary profile editing retains its own optional fields.
+
+See [onboarding lifecycle](https://github.com/Midwess/compallm/wiki/Organization-members#onboarding-requirements).
