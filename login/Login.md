@@ -30,7 +30,7 @@ Signout revokes only the selected session through Core. Cookie delivery clears c
 
 Core organizes authentication under `authentication` and organization permission checks under `authorization`. Core owns identity, memberships, sessions, and business validation. PostgreSQL owns scoped reads, conditional writes, and concurrency guards. Axum and GraphQL own transport and verified request context. Portal owns form state, cancellation, and navigation; components cannot grant access.
 
-The [GraphQL transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport) defines operation/error contracts and enforces a generic single-root mutation limit at the endpoint. Provider discovery visibility and Cedar business operations remain separate. OAuth linking, sensitive-operation reauthentication, and single-use OTP enforcement remain separate decisions. See [application API](https://github.com/Midwess/compallm/wiki/API-reference), [email login](https://github.com/Midwess/compallm/wiki/Login-email), and [authentication integration](https://github.com/Midwess/compallm/wiki/Login-interface).
+The [GraphQL transport](https://github.com/Midwess/compallm/wiki/GraphQL-transport) defines operation/error contracts and enforces a generic single-root mutation limit at the endpoint. Provider discovery visibility and Cedar business operations remain separate. OAuth linking and single-use OTP enforcement remain separate decisions. Passkey management uses the purpose-bound, three-minute restricted grant described in [Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys). See [application API](https://github.com/Midwess/compallm/wiki/API-reference), [email login](https://github.com/Midwess/compallm/wiki/Login-email), and [authentication integration](https://github.com/Midwess/compallm/wiki/Login-interface).
 
 ## Invitation authentication
 
@@ -44,4 +44,4 @@ Authentication returns a usable organization session before Portal presents onbo
 
 ## Passkey integration
 
-[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, discoverable passkey signin, credential management, dedicated reauthentication, GraphQL contracts and RP configuration. The implementation requires its migrations before deployment; existing email login remains available.
+[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, discoverable passkey signin, credential management, restricted reauthentication grants, GraphQL contracts and RP configuration. The implementation requires its migrations before deployment; existing email login remains available.
