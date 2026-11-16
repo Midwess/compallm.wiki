@@ -15,6 +15,8 @@ entities, session state, and navigation.
 
 The commit coordinator retains confirmed baselines and in-flight snapshots because they represent different stages of an operation. It owns policy and reconciliation, while React Hook Form owns drafts and errors.
 
+CollectionForms retains row Form models across virtual unmounts. A consuming feature controller owns/disposes the registry, and each row/form key identifies one editable model. Dirty drafts and in-flight saves survive control detachment; clean unmounted models are evicted. See [bounded rendering](https://github.com/Midwess/compallm/wiki/Portal-rendering).
+
 ## Binding controls
 
 A base control with a registered `name` binds to the nearest Form. It reads its
