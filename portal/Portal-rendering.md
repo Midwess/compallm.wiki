@@ -16,7 +16,9 @@ The virtual range contains visible rows, two overscan rows on each side, and exp
 
 Newly visible rows mount in batches of at most three. Shared yieldToBrowser uses scheduler.yield(), loading scheduler-polyfill only when needed in a browser. processInSlices applies a four-millisecond deadline to application-owned processing and checks cancellation between items and yields. Obsolete reveals are cancelled. These budgets do not interrupt a single React commit or guarantee frame deadlines; simplify an expensive row or defer its controls when necessary.
 
-The existing ScrollMotion behavior remains active. The collection adds no vertical scroll container. Page/document and explicitly bounded element scrolling are supported. Appending preserves the viewport; replacement search/filter/order data resets through the controller's authoritative result. Closed categories unmount their data rows.
+The existing ScrollMotion behavior remains active. The collection adds no vertical scroll container. Page/document and explicitly bounded element scrolling are supported. Measurement corrections use instant scroll writes so the global smooth-scroll style cannot animate internal offsets. The shared offset observer reports native scroll events synchronously to keep measurements current. Appending preserves the viewport; replacement search/filter/order data resets through the controller's authoritative result. Closed categories unmount their data rows.
+
+Confirmed record updates replace only the affected object. Workflow selectors preserve unchanged references, and stable row renderers allow memoized row content to skip unrelated updates. Editing a member role reconciles its mutation result without reloading the directory or resetting its cursor.
 
 ## Editing and keyboard lifetime
 
