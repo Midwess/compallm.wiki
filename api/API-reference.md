@@ -196,4 +196,4 @@ AnalyticsService accepts opaque, case-sensitive keys of 1–64 Unicode character
 
 ## Passkey integration
 
-[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, discoverable passkey signin, credential management, dedicated reauthentication, GraphQL contracts and RP configuration. The implementation requires its migration before deployment; existing email login remains available.
+[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, discoverable passkey signin, credential management, dedicated reauthentication, GraphQL contracts and RP configuration. The implementation requires its migrations before deployment; existing email login remains available.

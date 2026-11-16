@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Login](https://github.com/Midwess/compallm/wiki/Login) → Passkeys
 
-Decision: accepted. Core services, GraphQL operations and Portal integration are implemented. Deployment requires the passkey migration. Live PostgreSQL and real-device verification remain pending.
+Decision: accepted. Core services, GraphQL operations and Portal integration are implemented. Deployment requires the passkey migrations. PostgreSQL upgrade and local HTTP/Portal flows are verified with a browser virtual authenticator; real-device verification remains pending.
 
 ## Signin and enrollment
 
@@ -24,7 +24,7 @@ Anonymous authentication state has no account binding. Completion requires a mat
 
 Enrollment/removal requires current-session OTP/passkey evidence within five minutes. Signup, invitation confirmation and signin record evidence; enrollment and passkey reauthentication also attribute the verified credential. Refresh remains read-only and never advances evidence. Legacy sessions without evidence reauthenticate. Dedicated email reauthentication preserves login cookies, uses a session-bound single-use five-minute challenge and permits five incorrect attempts, with existing mail admission/resend throttling. Email delivery stays outside transactions.
 
-The migration adds users.webauthn_user_handle, user_identities, webauthn_credentials, webauthn_challenges and session_authentication_methods, including nullable passkey_id evidence. Business timestamps use exact Unix-second BIGINT values. Existing users receive email identities; old sessions receive no fabricated evidence. An identity-deletion trigger removes its credential atomically, including account cascades. Cleanup processes up to 1,000 expired challenges/orphans per minute. All ceremony tokens have purpose-separated signatures and five-minute expiry, checked against persisted state; they never grant ordinary API access.
+The migration adds users.webauthn_user_handle, user_identities, webauthn_credentials, webauthn_challenges and session_authentication_methods, with nullable passkey_id evidence added by the forward session-passkey-evidence migration. Business timestamps use exact Unix-second BIGINT values. Existing users receive email identities; old sessions receive no fabricated evidence. An identity-deletion trigger removes its credential atomically, including account cascades. Cleanup processes up to 1,000 expired challenges/orphans per minute. All ceremony tokens have purpose-separated signatures and five-minute expiry, checked against persisted state; they never grant ordinary API access.
 
 ## API and configuration
 
@@ -33,3 +33,9 @@ POST /api/graphql exposes passkeys; passkeyRegistrationStart without name; passk
 Rust owns typed base64url WebAuthn envelopes and name validation; Genql supplies consumer types. Credential summaries contain id, credentialId, name, registeredAt and lastUsedAt. Names/credential IDs grant no authority. Ceremony tokens and pending responses stay outside URLs, persistent browser storage and logs. Uncertain enrollment/removal is reconciled by explicit reads before retry; unchanged records and drafts are retained.
 
 Configure PASSKEY_RP_ID and exact PASSKEY_ORIGIN; production requires HTTPS. Development defaults to localhost and http://localhost:3000; override origin for the actual port. Blank production values disable WebAuthn while preserving email login. Apply migrations only with separate authorization. Conditional autofill, Google/SSO, passkey-only signup and broader session/application-grant management remain separate work.
+
+## Database upgrades
+
+Databases that already applied m20261116_000042_passkeys must also apply m20261116_000043_session_passkey_evidence before using the updated API. The forward migration adds nullable session_authentication_methods.passkey_id and its credential foreign key, preserving existing evidence and clearing the reference when a credential is deleted. It also accepts databases whose earlier passkey migration already included this column. Changing an applied migration file does not upgrade a database.
+
+Without this column, OTP session evidence writes and passkey/session relationship reads fail. Apply pending migrations before deploying the matching API binary. Passkey persistence failures return SERVICE_UNAVAILABLE through the safe authentication error contract. CI exercises an earlier schema, runs the forward upgrade, and verifies evidence writes and passkey reads afterward in a disposable database.
