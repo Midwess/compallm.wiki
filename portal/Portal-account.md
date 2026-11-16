@@ -124,6 +124,4 @@ and file bytes are never stored in URLs or persistent browser storage.
 
 ## Security and access
 
-Planned account capabilities include reviewing and revoking sessions, managing passkeys, and reviewing and revoking authorized application grants. Passkeys are authentication credentials; authorized applications represent consented application access and remain distinct from personal API keys and organization roles. These capabilities are not implemented.
-
-Before implementation, define WebAuthn registration and verification, credential naming and removal, recovery and last-authenticator protection, sensitive-action reauthentication, and the supported application authorization/consent protocol. Application access must identify the granted scope and support revocation; its interaction with existing sessions and issued tokens requires an explicit contract. Do not infer those security rules from the prototype.
+Passkey enrollment, signin, listing, removal and recent-verification checks are implemented. Signup and every invitation OTP confirmation present a separate optional security step before onboarding; normal signin uses email-first passkey preference with an explicit OTP alternative. See [Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) for ownership, recovery, concurrency, configuration and API contracts. The new migration must be applied before deployment. Session management and authorized application grants remain planned with separate lifecycle and consent contracts.

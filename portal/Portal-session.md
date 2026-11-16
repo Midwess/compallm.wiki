@@ -47,3 +47,7 @@ Leaving the workspace clears results and resource facts, aborts requests, and
 discards late responses. Session, user, or organization changes create a new
 controller. Organization display-name changes alone do not reset authority.
 Denied writes preserve drafts and follow the existing safe API error path.
+
+## Passkey integration
+
+[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, email-first passkey signin, credential management, dedicated reauthentication, GraphQL contracts and RP configuration. The implementation requires its migration before deployment; existing email login remains available.

@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Login](https://github.com/Midwess/compallm/wiki/Login) → Passkeys
 
-Decision: accepted. Implementation: in progress; requires the passkey migration before deployment.
+Decision: accepted. Core services, GraphQL operations and Portal integration are implemented. Deployment requires the passkey migration. Live PostgreSQL verification remains pending.
 
 ## Flow
 
@@ -26,8 +26,16 @@ POST /api/graphql exposes flat emailAuthenticationMethods(email), passkeys, pass
 
 Rust owns typed WebAuthn envelopes, binary base64url fields and validation. Genql supplies Portal types. Ceremony tokens stay in request bodies and memory, outside URLs, logs and persistent browser storage. Portal cancels obsolete work, ignores late results, preserves drafts and never automatically replays authentication, invitation acceptance or uncertain writes.
 
-Configure RP ID and exact origins explicitly; production requires HTTPS. Passkey-only signup, username-free discovery/autofill, OAuth, application grants and broader session management are deferred.
+Configure `PASSKEY_RP_ID` and `PASSKEY_ORIGIN` explicitly; production requires HTTPS. Development defaults to RP ID `localhost` and origin `http://localhost:3000`. Browse through that exact origin, or override it for the actual API port. An origin includes scheme and port; the RP ID is the hostname without either. Empty production values leave WebAuthn unavailable while email login remains supported. Passkey-only signup, username-free discovery/autofill, OAuth, application grants and broader session management are deferred.
 
 ## Acceptance
 
 Verify signup and all invitation flows, Add/Skip/reload, OTP fallback, native cancellation and unsupported browsers. Cover expiry/replay, purpose/origin/RP/user-verification failures, foreign ownership, disabled users, revoked sessions and concurrent completion/removal. Denied business operations create no credentials or sessions. Apply migrations only with separate authorization.
+
+## Persistence and operation results
+
+The migration adds users.webauthn_user_handle (nullable unique UUID), user_identities, webauthn_credentials, webauthn_challenges and session_authentication_methods. V1 stores email/passkey identity providers only; external-provider contracts remain deferred. Business timestamps are exact Unix-second BIGINT values. Existing users receive email identities, while old sessions receive no fabricated verification evidence. An identity-deletion trigger removes its credential in the same transaction, including account cascades. A once-per-minute cleanup removes up to 1,000 expired challenges and orphan credentials per batch.
+
+Authenticated passkey summaries include ID, credentialId, name, registeredAt and nullable lastUsedAt. credentialId is base64url verification metadata used to reconcile enrollment after a lost response. It grants no authority. Query.emailAuthenticationMethods returns Payload<Boolean>: true means prefer passkey, false means OTP. Passkey options contain typed challenge, RP/user, algorithms, descriptors and user-verification fields. Finish inputs carry token, id/rawId, clientDataJson and either attestationObject/transports or authenticatorData/signature/userHandle. Authentication supports existing COOKIE/TOKEN delivery; Portal uses COOKIE.
+
+Sensitive management returns REAUTHENTICATION_REQUIRED when current-session evidence is missing or older than five minutes. PASSKEY_INVALID indicates failed verification; PASSKEY_CONFLICT indicates an existing credential; PASSKEY_LIMIT enforces 20 credentials; PASSKEY_UNAVAILABLE indicates missing configuration. Other errors retain the existing authentication contract. A lost enrollment/removal response is reconciled by an explicit read before retry. A confirmed or uncertain signin retries identity restoration before another ceremony.

@@ -41,3 +41,7 @@ Single-use acceptance and the organization-scoped session commit together. Exist
 ## Post-authentication onboarding
 
 Authentication returns a usable organization session before Portal presents onboarding. Ordinary signup initializes personal onboarding in its existing account/organization transaction. Invitation acceptance initializes the corresponding new-account or existing-account flow in its acceptance transaction. Onboarding never creates another personal organization and unfinished onboarding does not block workspace access. See [member requirements](https://github.com/Midwess/compallm/wiki/Organization-members#onboarding-requirements).
+
+## Passkey integration
+
+[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, email-first passkey signin, credential management, dedicated reauthentication, GraphQL contracts and RP configuration. The implementation requires its migration before deployment; existing email login remains available.

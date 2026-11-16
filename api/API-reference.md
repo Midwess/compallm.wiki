@@ -193,3 +193,7 @@ All operations are flat roots using shared Payload outputs, verified user access
 Organization settings contain welcome (up to 4096 characters), up to 20 ordered links (label 1–128 characters, HTTP(S) URL up to 2048), destination, nullable six-digit artwork color, requireFullName, and requireAvatar. Changes affect newly initialized onboarding only. `ONBOARDING_REQUIREMENTS`/422 means required persisted profile fields are missing; `ONBOARDING_CONFLICT`/409 requires reloading progress.
 
 AnalyticsService accepts opaque, case-sensitive keys of 1–64 Unicode characters and values of 0–256 characters. `analytic_users_profile` uses `(user_id, key)` as its primary key and replaces the current value without history or generic timestamps. Identity comes from the verified credential. Self-only RLS protects reads and writes. Future analytic tables use the `analytic_` prefix. Listing, deletion, and administrative reporting are not exposed. Analytics cannot change eligibility, requirements, completion, or authorization.
+
+## Passkey integration
+
+[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, email-first passkey signin, credential management, dedicated reauthentication, GraphQL contracts and RP configuration. The implementation requires its migration before deployment; existing email login remains available.
