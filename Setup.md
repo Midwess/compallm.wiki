@@ -162,6 +162,21 @@ docker compose logs -f compallm
 
 The API logs its selected listening port and listens on all IPv4/IPv6 interfaces. With the Compose mapping above, keep container port `3000` available and open `http://server.example.com:3000`. If the server selects another port, update the container mapping or reverse-proxy target to match it.
 
+## HTTP response compression
+
+The API server compresses eligible API responses and Portal downloads with Brotli
+or gzip at level 4, according to the client's `Accept-Encoding` header. This is
+enabled in development and production without an environment setting. Clients
+without a supported encoding receive uncompressed content. Browsers decompress
+automatically; JSON clients keep using their ordinary JSON decoder.
+
+Compression runs after frontend routing is assembled, covering the development
+Vite proxy and production HTML, JavaScript, and CSS. Existing content encodings
+are preserved. Known bodies smaller than 32 bytes, images, gRPC, and server-sent
+events are excluded by the middleware's standard predicate. Eligible responses
+vary by `Accept-Encoding`; preserve that header when configuring a reverse proxy
+or cache.
+
 ## Update
 
 Pull the latest configured image and recreate the containers:

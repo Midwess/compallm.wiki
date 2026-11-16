@@ -60,6 +60,22 @@ Portal currently loads role and group summaries through generated selections;
 editing, deletion, member assignment, policy-source inspection, and capability-aware
 administration remain separate work.
 
+## Response compression
+
+The shared Axum server negotiates Brotli or gzip response compression through
+`Accept-Encoding`, at compression level 4. The layer wraps API routes and Portal
+routing, including the development Vite proxy and production static assets.
+Responses without a supported encoding remain uncompressed. Eligible responses
+include `Vary: Accept-Encoding`; existing content encodings are preserved.
+The standard middleware predicate skips known bodies smaller than 32 bytes,
+images, gRPC, and server-sent events.
+
+GraphQL request and response documents remain JSON. Browsers advertise supported
+encodings and decompress responses automatically, so Portal uses its existing
+Genql client and `response.json()` without a decoding library. Request bodies are
+not compressed. Status codes, cookies, and cache policies retain their existing
+meaning.
+
 ## Credential selection and context
 
 Shared Axum middleware is independent of GraphQL documents and operation names. The request context lazily parses standard Authorization/Cookie/Origin headers, verifies the requested credential and checks user-session freshness on first use. Concurrent callers share request-local successes and failures; public operations perform no credential verification. A supplied Authorization header takes precedence and never falls back to cookies. The middleware retains shared service/configuration dependencies between requests and enters a fresh request-scoped DbContext without a transaction. Authorization middleware attaches a lazy membership loader to that context before handler execution. Authentication uses a separate explicit trusted scope for credential verification, freshness, renewal and login/session mutations, restoring the restricted handler scope afterward. Public operations need no membership. See [database scope](https://github.com/Midwess/compallm/wiki/Authorization-row-security).
