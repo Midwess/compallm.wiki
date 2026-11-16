@@ -6,7 +6,7 @@ Decision: accepted. Core services, GraphQL operations and Portal integration are
 
 ## Signin and enrollment
 
-Login offers Continue with email and Log in with passkey. Email opens address entry and the existing OTP flow. Passkey immediately starts a discoverable WebAuthn ceremony without email or an account-specific credential list. The browser/password manager offers credentials available for this RP, including connected authenticators. Account labels originate from the email/name stored during enrollment, not an anonymous server account directory. The site identifies a candidate through the returned credential ID and opaque UUID user handle, then verifies the assertion before creating a session.
+Login offers Continue with email and Continue with passkey. Email opens address entry and the existing OTP flow. Passkey immediately starts a discoverable WebAuthn ceremony without email or an account-specific credential list. The browser/password manager offers credentials available for this RP, including connected authenticators. Account labels originate from the email/name stored during enrollment, not an anonymous server account directory. The site identifies a candidate through the returned credential ID and opaque UUID user handle, then verifies the assertion before creating a session.
 
 While the device prompt is open, the button reads Waiting for passkey. Cancellation, timeout and safe failures appear beneath it. Email remains an explicit alternative; no failure sends OTP automatically. Confirmed or uncertain signin retries identity restoration before another ceremony. Older credentials remain stored; nondiscoverable credentials require OTP recovery and enrollment of a discoverable passkey.
 
@@ -14,7 +14,7 @@ Signup verifies email and creates the account/session first. A separate Enhance 
 
 New passkey opens device enrollment first. After native verification, the browser holds its response in memory and asks for a name. Save submits name and response together; server verification and persistence happen then. Cancel creates no site credential. The authenticator may retain a credential created before cancellation. Expired challenges require device verification again while preserving the name draft. Names are trimmed, 1–64 characters; an account supports 20 passkeys.
 
-Settings supports inline Rename with Save/Cancel, explicit revoke confirmation and success feedback. Renaming requires current user ownership and a passkey-change grant; it changes only the label. A current-session label is derived from Session.passkey, backed by the latest credential-specific verification evidence. Removing the final passkey remains permitted because verified email login is available. Removal preserves sessions and clears deleted credential references.
+Settings supports inline Rename with Save/Cancel, explicit revoke confirmation and success feedback. Renaming requires current user ownership and a passkey-change grant; it changes only the label. A current-session label is derived from Session.passkey, backed by the latest credential-specific verification evidence. Native duplicate-registration rejection explains that the account already has a passkey on that device; the user can choose another device or password manager. Removing the final passkey remains permitted because verified email login is available. Removal preserves sessions and clears deleted credential references.
 
 ## Verification and storage
 
