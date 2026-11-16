@@ -44,4 +44,4 @@ Authentication returns a usable organization session before Portal presents onbo
 
 ## Passkey integration
 
-[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, email-first passkey signin, credential management, dedicated reauthentication, GraphQL contracts and RP configuration. The implementation requires its migration before deployment; existing email login remains available.
+[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, discoverable passkey signin, credential management, dedicated reauthentication, GraphQL contracts and RP configuration. The implementation requires its migration before deployment; existing email login remains available.

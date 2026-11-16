@@ -192,6 +192,6 @@ The `postgres-data` volume contains the database. Deleting that volume permanent
 
 ## Passkey integration
 
-[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, email-first passkey signin, credential management, dedicated reauthentication, GraphQL contracts and RP configuration. The implementation requires its migration before deployment; existing email login remains available.
+[Passkeys](https://github.com/Midwess/compallm/wiki/Login-passkeys) defines the optional security step after signup and invitation OTP verification, discoverable passkey signin, credential management, dedicated reauthentication, GraphQL contracts and RP configuration. The implementation requires its migration before deployment; existing email login remains available.
 
 Configure `PASSKEY_RP_ID` (hostname only) and `PASSKEY_ORIGIN` (exact scheme, hostname and port). Production requires HTTPS and trusted cookie origin configuration through `AUTH_PUBLIC_ORIGIN`. Development defaults to `localhost` and `http://localhost:3000`; override PASSKEY_ORIGIN if the API selects another port. Credentials are bound to the RP ID, so choose the production hostname before enrollment. Empty values disable WebAuthn while retaining email login. Apply the passkey migration before starting the updated application.
