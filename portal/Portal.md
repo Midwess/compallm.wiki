@@ -86,7 +86,7 @@ The worker initializes Cedar WASM once and owns role-policy parsing, projection,
 normalization, formatting, and visual action transformations. A typed request/reply
 client correlates messages and supports cancellation and restart after failure.
 Controllers retain source snapshots, form ownership, edit debounce, and stale-result
-guards. The worker has no access to browser credentials or application services.
+guards. Permission checks queued in the same turn are deduplicated into one worker evaluation and publish one result snapshot. Missing entries remain restricted while pending. Changed authority/facts invalidate contextual results, and callers await checks against the latest facts before effects. Member rows reuse stable confirmed objects during page append; table column context stays stable when its values are unchanged. The worker has no access to browser credentials or application services.
 Vite excludes the Cedar WASM package from dependency prebundling so its browser
 module and WASM asset resolve together in development. The Portal dev server uses
 a separate dependency cache from consumer test servers, preventing test startup
