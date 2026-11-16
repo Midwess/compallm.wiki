@@ -175,9 +175,9 @@ OrganizationMember.assign_role requires the actor identity and rejects a differe
 
 ## Onboarding requirements
 
-`organization_members.requirement` is a non-null JSONB object with `onboarding: true | false`. True means onboarding remains pending. Core clears the flag only after validating completion; dismissing the panel leaves it true. Existing deployment memberships default to false and receive no automatic onboarding. New signup and invitation flows initialize it to true. Other requirement keys survive onboarding completion and role/group assignment.
+`organization_member_onboarding` stores resumable steps, flow type, a frozen settings snapshot, presented sign-in session identities, and one `completed BOOLEAN NOT NULL DEFAULT FALSE` under the membership's compound key. Core sets completed to true only after validating the final step and required saved profile fields. Dismissal preserves incomplete state. Ordinary restricted connections can update progress but cannot write completion.
 
-`organization_member_onboarding` stores resumable steps, flow type, a frozen settings snapshot, and presented sign-in session identities under the membership's compound key. It has no duplicate completion flag. Reads never initialize records. Explicit manual opening can initialize a legacy member's welcome flow.
+Existing deployment memberships receive no onboarding row and no automatic onboarding. Signup and invitation acceptance initialize an incomplete row. Reads never initialize records. Explicit manual opening can initialize a legacy member's welcome flow. Progress updates and repeated initialization preserve completion. Role and group assignment do not modify onboarding state.
 
 Personal signup confirms username/avatar, the existing workspace name, optional work, and appearance before celebration. Invited signup omits workspace naming and adds organization welcome/resources. Existing accounts accepting invitations receive welcome/resources and celebration only. Existing registration, personal organization creation, and invited-session selection remain unchanged.
 
