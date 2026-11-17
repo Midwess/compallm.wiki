@@ -18,6 +18,7 @@ for read boundaries, copying behavior, and unresolved catalog maintenance.
 | `base_url` | `varchar(512)` | Nullable base URL default. Unknown or account-specific URLs remain null; full URL validation applies when configuring a connection. |
 | `headers` | `jsonb` | Required object, default `{}`; public non-secret header defaults only. |
 | `source_refs` | `jsonb` | Required array of field-level source references. |
+| `field_metadata` | `jsonb` | Required object describing missing/conditional field values and reasons. |
 | `authentication` | `jsonb` | Required object describing methods and operation-specific placement, prefixes, and adapter requirements. |
 | `endpoint_requirements` | `jsonb` | Required object describing fixed, account-specific, or unresolved configuration. |
 
@@ -30,6 +31,7 @@ for read boundaries, copying behavior, and unresolved catalog maintenance.
 | `upstream_model_id` | `text` | Required exact upstream request identifier; independent of catalog identity. |
 | `display_name` | `text` | Optional readable label; clients may fall back to the upstream identifier. |
 | `source_refs` | `jsonb` | Required array of field-level source references. |
+| `field_metadata` | `jsonb` | Required object describing missing/conditional field values and reasons. |
 | `description` | `text` | Optional model description. |
 | `protocols` | `jsonb` | Required array of supported text operations; default `[]`. |
 | `paths` | `jsonb` | Required object mapping operation names to endpoint paths; default `{}`. Missing paths use operation defaults when preparing a draft. |
@@ -61,3 +63,13 @@ The catalog correction migration checks the expected before/after snapshots and 
 holds catalog locks during changes, and rejects conflicting edits during apply or rollback.
 The restricted application role receives SELECT only. Configured organization providers,
 credentials, models, routes, and usage remain independent of catalog updates.
+
+## Missing and conditional values
+
+`field_metadata` maps a field name to an object containing `status` and `reason`.
+Optional `conditions` preserves structured price multipliers; `published_usd_per_million`
+retains an unrepresentable decimal. Status values currently include `unknown`, `account_specific`,
+`subscription_based`, `variable`, `unsupported_precision`, `standard_input_rate`, `conditional`,
+`requires_authentication`, `unconfigured`, and `not_applicable`.
+Null remains distinct from zero. A subscription quota, router price sentinel, or absent source
+field never becomes a fixed free price. Missing input/output/context limits remain separate.

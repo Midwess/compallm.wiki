@@ -33,6 +33,10 @@ Official provider documentation and OpenRouter's public model catalog supply ver
 corrections. Each source reference records its exact URL, revision when applicable, fields,
 and status: `imported`, `estimate`, or `verified`. A source note records relevant pricing
 conditions. Imported metadata is not automatically verified and remains editable configuration.
+Provider aliases are matched to the same product and region. For example, Alibaba Coding Plan,
+Alibaba Model Studio, and Alibaba Token Plan do not share one interchangeable price record.
+Official public model catalogs and individual model-detail endpoints supplement repository data;
+research handles pagination and checks exact IDs or vendor-published aliases.
 
 ## Identity and defaults
 
@@ -102,6 +106,21 @@ provider family is a hint. Gemini can supply its documented OpenAI-compatible en
 
 Deprecated or legacy entries requiring lifecycle review retain catalog identity without selectable
 text operations. Setting-only duplicates are consolidated where the upstream identifier is shared.
+`field_metadata` explains unavailable or conditional values. `unknown` means no exact default
+has been recorded; `account_specific` requires deployment/account configuration;
+`subscription_based` cannot be represented as a universal USD/token rate; `variable` identifies
+dynamic routing prices; and `unsupported_precision` retains the published decimal for review.
+`standard_input_rate` records a documented rule that input receives no separate cache discount,
+and `conditional` retains applicable pricing multipliers. `requires_authentication` identifies
+an official catalog that returned HTTP 401, and `unconfigured` distinguishes absent effort
+mappings from a claim that reasoning is unsupported. `not_applicable` identifies exact
+embedding/media source entries that use a different output or billing unit. These classifications do not replace
+source references or make unavailable values valid configured inputs.
+
+Coding-plan quotas and subscription-included zero values never imply universally free tokens.
+Featherless model pages publish discounted cache rates that its public API can omit. Inspect
+the exact model page before applying a standard-input fallback; API omission alone proves no price. BazaarLink's documented API host is `https://api.bazaarlink.ai/v1`.
+
 Missing prices and context remain unknown. Published pricing can vary by tier, region, or time;
 for example, DeepSeek source notes identify peak defaults and off-peak conditions. A valid draft
 is not a guarantee of current availability, correct account pricing, or working credentials.
