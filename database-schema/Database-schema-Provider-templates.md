@@ -70,6 +70,12 @@ credentials, models, routes, and usage remain independent of catalog updates.
 Optional `conditions` preserves structured price multipliers; `published_usd_per_million`
 retains an unrepresentable decimal. Status values currently include `unknown`, `account_specific`,
 `subscription_based`, `variable`, `unsupported_precision`, `standard_input_rate`, `conditional`,
-`requires_authentication`, `unconfigured`, and `not_applicable`.
+`requires_authentication`, `unconfigured`, `not_applicable`, `unpublished`, `no_public_endpoint`,
+`migration_required`, `credit_based`, and `deprecated`.
 Null remains distinct from zero. A subscription quota, router price sentinel, or absent source
 field never becomes a fixed free price. Missing input/output/context limits remain separate.
+
+Public-page data and endpoint records preserve their source hashes. Displayed billing-ratio
+prices remain conditional on the documented conversion, display precision, group, and tiers.
+A cached rate is copied only from an exact numeric source or an explicit billing rule.
+Unknown values are still incomplete when a source attempt or explanatory status is recorded.

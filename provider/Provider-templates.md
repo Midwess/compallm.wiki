@@ -37,6 +37,14 @@ Provider aliases are matched to the same product and region. For example, Alibab
 Alibaba Model Studio, and Alibaba Token Plan do not share one interchangeable price record.
 Official public model catalogs and individual model-detail endpoints supplement repository data;
 research handles pagination and checks exact IDs or vendor-published aliases.
+Public website model records supplement authenticated APIs when the same provider publishes
+those records without credentials. Billing-ratio APIs require the provider's actual unit and
+conversion rule; a ratio is never imported as a dollar price. OpenRouter endpoint records
+preserve provider-dependent prices and distinguish an unpublished tariff from no listed endpoint.
+
+`resolution-ledger.json` records every remaining model/field pair and its reviewed sources.
+The ledger reports incomplete numeric data even when a reason is known. Catalog validation
+and source provenance do not establish account access, current upstream behavior, or completeness.
 
 ## Identity and defaults
 
@@ -114,7 +122,11 @@ dynamic routing prices; and `unsupported_precision` retains the published decima
 and `conditional` retains applicable pricing multipliers. `requires_authentication` identifies
 an official catalog that returned HTTP 401, and `unconfigured` distinguishes absent effort
 mappings from a claim that reasoning is unsupported. `not_applicable` identifies exact
-embedding/media source entries that use a different output or billing unit. These classifications do not replace
+embedding/media source entries that use a different output or billing unit. `unpublished`
+records an inspected official source without a numeric tariff; `no_public_endpoint` identifies
+a model without listed serving endpoints. `migration_required` records a documented service
+transition; `credit_based` distinguishes account credits from fixed token prices; and `deprecated`
+records an explicit provider retirement notice. These classifications do not replace
 source references or make unavailable values valid configured inputs.
 
 Coding-plan quotas and subscription-included zero values never imply universally free tokens.
