@@ -50,6 +50,35 @@ preserve provider-dependent prices and distinguish an unpublished tariff from no
 The ledger reports incomplete numeric data even when a reason is known. Catalog validation
 and source provenance do not establish account access, current upstream behavior, or completeness.
 
+## How to retrieve model information
+
+`model_info_sources` on provider and model templates describes the available retrieval methods.
+It is separate from `source_refs` (where stored values came from) and `field_metadata` (why a
+value is missing or conditional). Compallm owns this contract. External catalogs contribute
+information and observed response shapes without imposing their application architecture.
+
+Each source has a kind, access requirement, evidence status, relevant fields, revision, and
+notes. API sources record GET, credential type, a JSON response selector, field pointers and
+units, and observed pagination. A model recipe selects its exact provider-scoped identity.
+Provider recipes describe catalog discovery without choosing one model. An endpoint challenge
+or a reference URL never establishes field coverage. An absent model can retain a documented
+list lookup for identity discovery without claiming that the API currently returns its limits.
+
+Observed public APIs have a known response mapping. Credential-required references can have
+no response mapping until authenticated inspection. Documentation and pinned repositories
+remain references requiring review, and manual sources explain missing or account-specific
+configuration. A model may use several methods, such as an API for limits and a pricing page
+for cache rates. Source-native objects require provider-specific interpretation; price units
+stay explicit, and route-dependent structures do not become one universal scalar.
+
+PostgreSQL and typed Rust decoding constrain source kinds, GET methods, access/authentication
+consistency, JSON pointers, units, field coverage, and model-list pagination. Source arrays
+contain 1–32 entries. Each missing numeric limit or token price must name a retrieval or
+manual-completion method for that field. Empty arrays, malformed recipes, embedded URL credentials, credential query parameters, unknown properties,
+and claims of an observed API without a response mapping are rejected. Source metadata never
+stores API keys or reusable authorization headers. Retrieval methods do not execute themselves;
+no refresh scheduler or runtime network fetcher is introduced by the catalog migration.
+
 ## Identity and defaults
 
 Provider template IDs are stable text keys such as `openai`. Model template IDs

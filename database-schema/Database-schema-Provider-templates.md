@@ -18,6 +18,7 @@ for read boundaries, copying behavior, and unresolved catalog maintenance.
 | `base_url` | `varchar(512)` | Nullable base URL default. Unknown or account-specific URLs remain null; full URL validation applies when configuring a connection. |
 | `headers` | `jsonb` | Required object, default `{}`; public non-secret header defaults only. |
 | `source_refs` | `jsonb` | Required array of field-level source references. |
+| `model_info_sources` | `jsonb` | Required array of 1–32 constrained model-info retrieval recipes. |
 | `field_metadata` | `jsonb` | Required object describing missing/conditional field values and reasons. |
 | `authentication` | `jsonb` | Required object describing methods and operation-specific placement, prefixes, and adapter requirements. |
 | `endpoint_requirements` | `jsonb` | Required object describing fixed, account-specific, or unresolved configuration. |
@@ -31,6 +32,7 @@ for read boundaries, copying behavior, and unresolved catalog maintenance.
 | `upstream_model_id` | `text` | Required exact upstream request identifier; independent of catalog identity. |
 | `display_name` | `text` | Optional readable label; clients may fall back to the upstream identifier. |
 | `source_refs` | `jsonb` | Required array of field-level source references. |
+| `model_info_sources` | `jsonb` | Required array of 1–32 constrained model-info retrieval recipes. |
 | `field_metadata` | `jsonb` | Required object describing missing/conditional field values and reasons. |
 | `description` | `text` | Optional model description. |
 | `protocols` | `jsonb` | Required array of supported text operations; default `[]`. |
@@ -84,3 +86,38 @@ Unknown values are still incomplete when a source attempt or explanatory status 
 A numeric input/output cap is promoted only when every listed route publishes the same value.
 Native service prices and embedding dimensions remain labeled with their own units. Required
 session headers and client admission restrictions are conditions, not fabricated static headers.
+
+## Model-information retrieval recipes
+
+Both catalog tables store `model_info_sources`. Each entry contains `kind`, nullable `url`,
+`access`, `status`, `fields`, nullable `request`, nullable `response`, nullable `pagination`,
+nullable `revision`, and `notes`. Source kinds are `api`, `documentation`, `repository`, and
+`manual`. Access is `public`, `provider_credential`, `manual`, `unknown`, or `unavailable`.
+Status is `observed`, `documented`, `reference`, or `unavailable`; these describe source evidence
+rather than universal freshness or data completeness.
+
+An API request has `method: GET` and authentication `none`, `provider_api_key`, `provider_oauth`,
+or `unknown`, without a credential value. Its response declares `format` (`model_list` or
+`model_object`), `object_pointer`, `identity_pointer`, nullable `identity_value`, and a `fields`
+object mapping each target field to `pointer` and `unit`. Pointers use JSON Pointer syntax.
+Units are `identifier`, `text`, `tokens`, `usd_per_token`, `usd_per_million_tokens`, or
+`provider_native`. Model recipes retain a concrete identity selector; catalog recipes may leave
+it null. Provider-native structures need interpretation rather than direct scalar assignment.
+
+Observed API sources require a response mapping. A credential-required reference can record
+an unknown response schema with an empty field list. Such a reference does not establish that
+the endpoint supplies prices or specifications. Page pagination specifies parameter names,
+page size (1–1000), and the total-pages pointer and is valid only for a model-list response.
+Repository references require a revision. Manual sources contain no URL or remote request.
+
+The migration installs immutable JSONB constraint functions and table CHECK constraints.
+They enforce allowed keys, required shapes, enumerations, URL restrictions, GET-only requests,
+authentication/access consistency, field-map coverage, token/price units, pointers, and paging.
+Columns are NOT NULL; unsupported empty source lists are rejected. Keys and authorization
+header values cannot be added as arbitrary request properties. Source and response metadata
+are persisted independently of the retrieved values and do not trigger API execution.
+
+For every missing context/input/output cap or token price, a model-level CHECK requires at
+least one recipe to name that target field. A reference or manual completion recipe can cover
+an unverified field; a declared API mapping is required to claim observed API coverage. These
+checks make missing values explainable without asserting that every source can resolve them.
