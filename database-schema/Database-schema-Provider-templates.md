@@ -3,7 +3,7 @@
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema) → Provider templates
 
 Global catalog data with no organization or user ownership. The migrations define
-these tables without running them. See [provider templates](https://github.com/Midwess/compallm/wiki/Provider-templates)
+these tables and apply reviewed catalog corrections without network access. See [provider templates](https://github.com/Midwess/compallm/wiki/Provider-templates)
 for read boundaries, copying behavior, and unresolved catalog maintenance.
 
 ## provider_templates
@@ -13,10 +13,13 @@ for read boundaries, copying behavior, and unresolved catalog maintenance.
 | `id` | `text` | Primary key; nonblank stable catalog key. |
 | `name` | `varchar(120)` | Required nonblank display name. |
 | `description` | `text` | Optional provider description. |
-| `icon_key` | `text` | Optional key for packaged provider artwork. |
+| `logo_path` | `text` | Required root-relative path to downloaded provider artwork. |
 | `protocol` | `text` | Required `openai_compatible`, `anthropic`, or `provider_specific`. |
 | `base_url` | `varchar(512)` | Nullable base URL default. Unknown or account-specific URLs remain null; full URL validation applies when configuring a connection. |
 | `headers` | `jsonb` | Required object, default `{}`; public non-secret header defaults only. |
+| `source_refs` | `jsonb` | Required array of field-level source references. |
+| `authentication` | `jsonb` | Required object describing methods and operation-specific placement, prefixes, and adapter requirements. |
+| `endpoint_requirements` | `jsonb` | Required object describing fixed, account-specific, or unresolved configuration. |
 
 ## provider_model_templates
 
@@ -24,7 +27,9 @@ for read boundaries, copying behavior, and unresolved catalog maintenance.
 | --- | --- | --- |
 | `provider_template_id` | `text` | Required parent reference and first primary-key column. |
 | `id` | `text` | Required nonblank catalog model key; second primary-key column. |
-| `name` | `text` | Required nonblank upstream model name. |
+| `upstream_model_id` | `text` | Required exact upstream request identifier; independent of catalog identity. |
+| `display_name` | `text` | Optional readable label; clients may fall back to the upstream identifier. |
+| `source_refs` | `jsonb` | Required array of field-level source references. |
 | `description` | `text` | Optional model description. |
 | `protocols` | `jsonb` | Required array of supported text operations; default `[]`. |
 | `paths` | `jsonb` | Required object mapping operation names to endpoint paths; default `{}`. Missing paths use operation defaults when preparing a draft. |
@@ -42,3 +47,15 @@ provider column supports provider-detail lookup without an extra index.
 Object and array checks enforce JSONB container shapes. Templates store no
 credentials, owner IDs, or generic creation/update timestamps. Nullable prices
 have no default, so SQL null remains distinct from an explicit zero.
+
+## Source reference shape
+
+A source reference contains `kind` (`repository` or `web`), `url`, nullable `revision` (repository commit or web snapshot checksum),
+`fields`, `status` (`imported`, `estimate`, or `verified`), and an optional `note`.
+Repository URLs are pinned when importing a snapshot. Notes preserve conditions such as
+peak/off-peak pricing. Source references are provenance; they do not grant authority.
+
+The catalog correction migration checks the expected before/after snapshots and SELECT grants,
+holds catalog locks during changes, and rejects conflicting edits during apply or rollback.
+The restricted application role receives SELECT only. Configured organization providers,
+credentials, models, routes, and usage remain independent of catalog updates.

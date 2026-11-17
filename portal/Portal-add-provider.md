@@ -76,7 +76,8 @@ For example, `https://api.openai.com/v1` and `/responses` produce
 `/v1`. Generated input guards reject invalid characters and overlong entries. Incomplete
 values needed during entry remain editable, and final validation prevents saving them.
 
-Custom model names contain 1–40 ASCII letters, digits, hyphens, or underscores.
+Upstream model identifiers contain 1–512 printable ASCII characters without whitespace.
+Preserve the exact vendor identifier, including dots, slashes, or colons.
 Custom endpoint paths contain at most 40 characters, including the leading `/`,
 and use the same characters within slash-separated segments. The editor retains
 the leading slash. Existing endpoint safety checks still reject traversal.
@@ -86,8 +87,7 @@ tokens (at most 4,294,967,295). The editor does not configure a maximum output-t
 context and endpoint values alone do not make a new draft dirty.
 The draft also owns effort-name mappings and three explicit token prices. Effort maps
 associate Low, Medium, High, Xhigh, and Max with model-specific request values.
-Each configured value uses the model-name character rules with a shorter limit:
-1–25 ASCII letters, digits, hyphens, or underscores. Whitespace and other
+Each configured effort value contains 1–25 ASCII letters, digits, hyphens, or underscores. Whitespace and other
 punctuation are rejected. Empty values remain unconfigured.
 The form calls this configuration Thinking efforts. Contextual help explains
 that increasing reasoning effort can use more time and tokens, that mappings

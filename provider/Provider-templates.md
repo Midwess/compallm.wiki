@@ -13,16 +13,22 @@ configuration already copied into an organization.
 
 The PostgreSQL tables are `provider_templates` and `provider_model_templates`.
 SeaORM entities live only in the PostgreSQL crate. This schema change adds no
-Core entity, repository trait, or domain service. Future read-only API handlers
+Core entity, repository trait, or domain service. Planned read-only GraphQL handlers
 query a concrete PostgreSQL repository directly and map database entities to
-existing registry response contracts. SeaORM queries remain in PostgreSQL.
+generated catalog response contracts. SeaORM queries remain in PostgreSQL.
 
-Schema definitions and migrations are supplied without applying them. Repository
-queries, HTTP handlers, and frontend data fetching remain planned. Immutable Rust seed rows in a data migration define 143 providers and 1,273
-unique model templates, including static media model definitions. There is no
-external JSON seed file or recurring importer. Catalog
-imports do not implement provider adapters or authentication.
-Future refreshes require reviewed migrations; no runtime network fetch is needed.
+Schema, immutable seeds, and a reversible catalog correction migration are implemented.
+Runtime catalog queries and frontend discovery remain planned. The correction migration
+embeds reviewed provider/model rows, applies without network access, and grants the restricted
+database role SELECT on the global catalog tables. It verifies the expected catalog and
+privilege state before changes and refuses to overwrite edits when applying or rolling back.
+
+9Router is the initial catalog source, pinned to a commit. Exact provider/model matches from
+a pinned models.dev checkout supplement limits, prices, descriptions, and capabilities.
+Official provider documentation and OpenRouter's public model catalog supply verified
+corrections. Each source reference records its exact URL, revision when applicable, fields,
+and status: `imported`, `estimate`, or `verified`. A source note records relevant pricing
+conditions. Imported metadata is not automatically verified and remains editable configuration.
 
 ## Identity and defaults
 
@@ -37,21 +43,26 @@ previous non-null URL constraint refuses rollback if retained rows still need
 null URLs; the migration transaction leaves those rows intact. IDs support the existing `{ provider, model }` catalog
 reference without using organization-owned IDs.
 
-Provider defaults include display name, description, icon key, protocol family,
+Provider defaults include display name, description, logo path, protocol family,
 nullable base URL, and non-secret headers. Missing, account-specific, or
-non-HTTP endpoints remain null until configured. The pinned seed has ten such
-providers, including Azure, AWS Bedrock, and Cloudflare account-specific routes. An icon key identifies packaged artwork;
-missing artwork can use the existing generic fallback. Protocol family is a
-catalog hint and does not select the operation of every model.
+non-HTTP endpoints remain null until configured. The original seed has ten such
+providers, including Azure, AWS Bedrock, and Cloudflare account-specific routes.
 
-Model defaults include upstream name, description, supported text operations,
+`logo_path` stores a root-relative path such as `/assets/providers/openai.svg`.
+Artwork is downloaded to `portal/public/assets/providers`, served from the application origin,
+and available in Storybook previews. The manifest records source URLs, revisions, attribution,
+and checksums. Brand aliases may share artwork; local services use identified service artwork.
+Protocol family is a catalog hint and does not select the operation of every model.
+
+Model defaults include the exact `upstream_model_id`, optional `display_name`, description, supported text operations,
 per-operation endpoint paths, capabilities, optional context size, effort-name
 mappings, and three optional exact token prices. A model may declare several
 operations or none when it cannot be selected in the text-creation flow.
 Missing context and prices remain unknown. Explicit zero is a free price; no
 missing price becomes zero. Prices are `numeric(20,8)` and nonnegative, matching
 the existing price precision. Catalog names retain upstream punctuation and
-lengths; configured models still pass the separate shared Rust input rules.
+lengths; configured upstream identifiers accept 1–512 printable ASCII characters without whitespace.
+Catalog identity, request identifiers, and display labels remain distinct.
 
 The snapshot includes registry-listed hidden and media providers; it omits
 commented-out registry entries and live account-specific model discovery. Static
@@ -75,6 +86,24 @@ JSONB fields retain typed object/array shapes and empty defaults. They are
 configuration defaults, not arbitrary upstream payload dumps. All header values
 are public non-secret defaults. Templates contain no API key, credentials,
 organization/user ownership, availability state, or generic timestamps.
+
+## Configuration requirements
+
+Provider authentication metadata lists supported methods and operation-specific header placement
+and prefixes without credentials. Required adapter hooks remain explicit requirements; a matching
+wire format alone does not implement them. Endpoint requirements distinguish fixed URLs,
+account-specific URLs, and unresolved endpoints. Model operations determine compatibility;
+provider family is a hint. Gemini can supply its documented OpenAI-compatible endpoint.
+
+Deprecated or legacy entries requiring lifecycle review retain catalog identity without selectable
+text operations. Setting-only duplicates are consolidated where the upstream identifier is shared.
+Missing prices and context remain unknown. Published pricing can vary by tier, region, or time;
+for example, DeepSeek source notes identify peak defaults and off-peak conditions. A valid draft
+is not a guarantee of current availability, correct account pricing, or working credentials.
+
+Run `node scripts/verify-provider-catalog.mjs` after building the shared contract to inspect logo
+coverage, source structure, selectable identity uniqueness, operation paths, and generated
+configuration compatibility. Missing defaults are reported explicitly rather than replaced.
 
 ## Reads and relationship
 
