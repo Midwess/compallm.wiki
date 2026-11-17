@@ -25,6 +25,10 @@ privilege state before changes and refuses to overwrite edits when applying or r
 
 9Router is the initial catalog source, pinned to a commit. Exact provider/model matches from
 a pinned models.dev checkout supplement limits, prices, descriptions, and capabilities.
+Pinned LiteLLM metadata supplements exact provider/model matches and records source conflicts
+without overwriting higher-priority defaults. Provider aliases and transport families are
+normalized before comparison. Candidate providers require brand, endpoint, and adapter review
+before insertion; LiteLLM gateway endpoint support does not establish native vendor support.
 Official provider documentation and OpenRouter's public model catalog supply verified
 corrections. Each source reference records its exact URL, revision when applicable, fields,
 and status: `imported`, `estimate`, or `verified`. A source note records relevant pricing
@@ -55,10 +59,11 @@ and checksums. Brand aliases may share artwork; local services use identified se
 Protocol family is a catalog hint and does not select the operation of every model.
 
 Model defaults include the exact `upstream_model_id`, optional `display_name`, description, supported text operations,
-per-operation endpoint paths, capabilities, optional context size, effort-name
+per-operation endpoint paths, capabilities, optional context/input/output limits, effort-name
 mappings, and three optional exact token prices. A model may declare several
 operations or none when it cannot be selected in the text-creation flow.
-Missing context and prices remain unknown. Explicit zero is a free price; no
+Input, output, and context limits remain distinct. An imported maximum input value never
+substitutes for an unknown context window. Missing context and prices remain unknown. Explicit zero is a free price; no
 missing price becomes zero. Prices are `numeric(20,8)` and nonnegative, matching
 the existing price precision. Catalog names retain upstream punctuation and
 lengths; configured upstream identifiers accept 1–512 printable ASCII characters without whitespace.

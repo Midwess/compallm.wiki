@@ -34,7 +34,9 @@ for read boundaries, copying behavior, and unresolved catalog maintenance.
 | `protocols` | `jsonb` | Required array of supported text operations; default `[]`. |
 | `paths` | `jsonb` | Required object mapping operation names to endpoint paths; default `{}`. Missing paths use operation defaults when preparing a draft. |
 | `capabilities` | `jsonb` | Required declared capability array; default `[]`. |
-| `max_context_tokens` | `bigint` | Optional positive value, at most 4,294,967,295. |
+| `max_context_tokens` | `bigint` | Optional positive total context size, at most 4,294,967,295. |
+| `max_input_tokens` | `bigint` | Optional separate positive input limit, at most 4,294,967,295; never used to infer context size. |
+| `max_output_tokens` | `bigint` | Optional separate positive output limit, at most 4,294,967,295. |
 | `effort_mapping` | `jsonb` | Required object of effort-name defaults; default `{}`. |
 | `input_price` | `numeric(20,8)` | Optional nonnegative USD per million input tokens. |
 | `output_price` | `numeric(20,8)` | Optional nonnegative USD per million output tokens. |
