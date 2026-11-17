@@ -38,7 +38,11 @@ Alibaba Model Studio, and Alibaba Token Plan do not share one interchangeable pr
 Official public model catalogs and individual model-detail endpoints supplement repository data;
 research handles pagination and checks exact IDs or vendor-published aliases.
 Public website model records supplement authenticated APIs when the same provider publishes
-those records without credentials. Billing-ratio APIs require the provider's actual unit and
+those records without credentials.
+Venice's `type=all` catalog supplies non-text service descriptions, capabilities, embedding
+input limits/dimensions, and native per-image rates. Those units never become text-token prices.
+Public model-info booleans update capabilities explicitly; a missing flag does not establish
+lack of support. Input/output limits and effort values are copied only when actually published. Billing-ratio APIs require the provider's actual unit and
 conversion rule; a ratio is never imported as a dollar price. OpenRouter endpoint records
 preserve provider-dependent prices and distinguish an unpublished tariff from no listed endpoint.
 
@@ -140,6 +144,17 @@ is not a guarantee of current availability, correct account pricing, or working 
 Run `node scripts/verify-provider-catalog.mjs` after building the shared contract to inspect logo
 coverage, source structure, selectable identity uniqueness, operation paths, and generated
 configuration compatibility. Missing defaults are reported explicitly rather than replaced.
+
+## Gateway requirements
+
+OpenCode's model API lists native formats, while its harness documentation defines translation
+for paid and Go text models through Chat Completions, Responses, and Messages. Their provider
+bases are `https://opencode.ai/inference` and `https://opencode.ai/inference/go`; protocol paths
+retain `/openai/v1` or `/anthropic/v1`. Go requires a stable `x-opencode-session` header, supplied
+per conversation rather than stored as one static template value. Free-tier pay-as-you-go chat
+models are restricted to OpenCode clients, and a Console API key alone does not remove this limit.
+Model defaults retain these access conditions. Catalog completeness does not establish admission.
+
 
 ## Reads and relationship
 
