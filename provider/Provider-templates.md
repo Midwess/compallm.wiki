@@ -79,6 +79,37 @@ and claims of an observed API without a response mapping are rejected. Source me
 stores API keys or reusable authorization headers. Retrieval methods do not execute themselves;
 no refresh scheduler or runtime network fetcher is introduced by the catalog migration.
 
+## Required resolution method
+
+Each model template has an `info_resolution` PostgreSQL enum. This selects the method for
+completing the text configuration; `model_info_sources` can also retain optional refresh
+sources and research references.
+
+| Method | Enforced requirement |
+| --- | --- |
+| `predefined` | Supported text operations with paths, declared capabilities, positive context size, and all three exact token rates are stored. `model_info_url` and unresolved reason are null. |
+| `api` | `model_info_url` matches observed API mappings for context and all three rates, with exact model identity and compatible units. Operations, paths, and capabilities are stored. |
+| `hybrid` | Stored configuration plus observed API mappings at `model_info_url` cover one to three missing scalar requirements. |
+| `unresolved` | A nonblank `info_resolution_reason` explains the blocker; `model_info_url` is null. This is not a completed text configuration. |
+
+Descriptions, separate input/output caps, and unsupported optional effort settings need not
+be populated to complete the text configuration. Non-text services and unsupported transports
+remain unresolved for this flow. A source record naming a field does not satisfy API coverage:
+credential challenges and uninspected schemas remain references. Known incompatible precision,
+variable/subscription/credit billing, non-applicability, or lifecycle blockers prevent an API
+mapping from declaring that field resolved. API execution must still validate returned values;
+these constraints validate a declared plan, not a future response or account access.
+
+The backfill selects stored defaults for 830 models. Another 451 declared text models and
+1,044 other catalog rows remain unresolved. No current incomplete row has a verified API plan
+that supplies all missing representable defaults. Optional API sources remain recorded on
+complete rows without making a network request mandatory. No runtime fetcher is implemented.
+
+Pinned upstream behavior does not establish universal metadata completeness. 9Router can use
+a generic context default and return null from pricing lookup. LiteLLM tries dynamic metadata
+and static catalog/name matching, can report an unmapped model, and can substitute zero for
+unset costs. Compallm does not promote those fallback values into exact defaults.
+
 ## Identity and defaults
 
 Provider template IDs are stable text keys such as `openai`. Model template IDs

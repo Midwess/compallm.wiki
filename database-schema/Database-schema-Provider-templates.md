@@ -34,6 +34,9 @@ for read boundaries, copying behavior, and unresolved catalog maintenance.
 | `source_refs` | `jsonb` | Required array of field-level source references. |
 | `model_info_sources` | `jsonb` | Required array of 1–32 constrained model-info retrieval recipes. |
 | `field_metadata` | `jsonb` | Required object describing missing/conditional field values and reasons. |
+| `info_resolution` | `model_info_resolution` | Required enum: `predefined`, `api`, `hybrid`, `unresolved`. |
+| `model_info_url` | `text` | Required for API/hybrid; null for predefined/unresolved. Must match an observed recipe URL. |
+| `info_resolution_reason` | `text` | Nonblank for unresolved; null for other methods. |
 | `description` | `text` | Optional model description. |
 | `protocols` | `jsonb` | Required array of supported text operations; default `[]`. |
 | `paths` | `jsonb` | Required object mapping operation names to endpoint paths; default `{}`. Missing paths use operation defaults when preparing a draft. |
@@ -121,3 +124,20 @@ For every missing context/input/output cap or token price, a model-level CHECK r
 least one recipe to name that target field. A reference or manual completion recipe can cover
 an unverified field; a declared API mapping is required to claim observed API coverage. These
 checks make missing values explainable without asserting that every source can resolve them.
+
+## Resolution constraints
+
+`model_info_resolution_valid` enforces the selected method across columns. Predefined rows
+require supported text operations, matching paths, declared capabilities, positive context,
+and all three nonnegative token rates. API rows require observed mappings for context and
+all three rates. Hybrid rows retain stored defaults and map one to three missing scalar fields.
+Each required mapping must match `model_info_url`, exact upstream identity, and token or price
+units. A reference URL, HTTP 401, or provider-native price object cannot satisfy scalar coverage.
+Known precision, incompatible billing, and lifecycle blockers reject API resolution claims.
+Unresolved rows require a reason and remain incomplete; missing values are never coerced to zero.
+Optional descriptions, separate caps, and unsupported effort settings are not completeness gates.
+
+The migration backfills 830 predefined and 1,495 unresolved rows; no API/hybrid plan is currently
+assigned because no incomplete row has verified coverage for all missing representable defaults.
+The enum constrains metadata plans. It does not execute HTTP requests, validate future responses,
+or establish credential access, freshness, or current upstream availability.
