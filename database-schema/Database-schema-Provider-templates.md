@@ -45,8 +45,8 @@ remain unknown. Account endpoints take typed required inputs; discovery requires
 | `effort_mapping` | jsonb object | Optional low/medium/high/xhigh/max request values, 1–25 accepted characters. |
 | `service_kind` | catalog_service_kind | `text`, `embedding`, `image`, `audio`, `video`, `rerank`, `unknown`. |
 | `billing_model` | catalog_billing_model | `metered`, `subscription`, `subscription_with_overage`, `free`, `unknown`. |
-| `billing_unit` | nullable catalog_billing_unit | `tokens`, `requests`, `images`, `seconds`, `characters`, `credits`. Null for non-metered subscription/free billing. |
-| `pricing_mode` | catalog_pricing_mode | `fixed`, `tiered`, `api`, `account_specific`, `not_applicable`, `unpublished`, `unknown`. |
+| `billing_unit` | nullable catalog_billing_unit | `tokens`, `requests`, `images`, `seconds`, `characters`, `credits`, `videos`, `utf8_bytes`. Null for non-metered subscription/free billing. |
+| `pricing_mode` | catalog_pricing_mode | `fixed`, `tiered`, `api`, `account_specific`, `not_applicable`, `unpublished`, `scheduled`, `unknown`. |
 | `input_price`, `output_price`, `cached_price` | nullable numeric | Fixed USD/million token rates. No rounding typmod; finite, nonnegative, below 10^12, at most 18 decimal places and 28 total digits. |
 | `pricing_config` | jsonb object | Currency/quantity, tiers, unit rates, credit conversion, subscription requirements, and cache/free evidence. |
 | `cache_billing` | catalog_cache_billing | `separate_rate`, `standard_input_rate`, `unsupported`, `included`, `not_applicable`, `per_route`, `unknown`. |
@@ -85,6 +85,19 @@ those route tags; the context resolution plan uses the same selection. Exact pro
 and disabled fallbacks are mandatory. Scalar prices/context remain null until a route is chosen.
 Malformed options, missing rates, duplicate tags, invalid source indices, and mismatched choices
 are rejected. Endpoint arrays remain native source objects rather than arbitrary scalar mappings.
+
+Scheduled token pricing requires `pricing_mode=scheduled`, USD per million tokens, and
+`schedule { timezone: UTC, slots: [{ from_hour, to_hour, rates }] }`. Slots start at hour zero,
+remain contiguous/nonoverlapping, and end at hour 24. Every interval has the applicable token
+rates; scalar price columns remain null. Incomplete days, unsupported timezones, and invalid
+rates are rejected. Context-token tiers and daily schedules are distinct policy types.
+
+Fixed embedding/reranker token billing requires an input rate and no generated-token output
+rate. Non-token rates retain their unit quantity; UTF-8-byte speech billing requires the
+million-byte quantity. SiliconFlow's retained explicit KV-cache/lifecycle facts constrain cache
+and selectable-operation claims. A declared exact output maximum cannot exceed its stored
+context count. Website-rounded limits and contradictory source flags remain evidence or
+unresolved requirements instead of being promoted to exact configuration.
 
 ## Retrieval and provenance
 

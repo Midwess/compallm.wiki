@@ -84,6 +84,31 @@ selected or request executed by the catalog migration. Empty exact-ID endpoint r
 identifiers absent from the current model list retain explicit availability blockers.
 `openrouter-enrichment.json` records source responses, hashes, changes, and rejected aliases.
 
+SiliconFlow's complete public pricing collection contains 147 CMS records representing
+144 unique API identifiers. The pricing page's Load More components paginate in groups of
+five; the reviewed collection includes every record, including deprecated entries and media
+services. Exact `api_model_name` and `api_endpoint` bind the records to the global API host.
+Three duplicate CMS records collapse by exact request ID, preferring a current record while
+retaining duplicate/status evidence. `siliconflow-enrichment.json` records the full ID inventory,
+field bindings, dataset checksum, and decoded-byte coverage.
+
+An explicit `kv_cache=false` establishes unsupported KV-cache billing, while a blank tariff
+alone does not. Published input/output/cache rates, false/true service flags, request controls,
+exact output maxima, model architecture, license, and native billing units remain distinct.
+Model-card context integers are retained with exact quotes only when they agree with the
+provider's deployment label. Rounded K labels are preserved without numeric expansion;
+contradictory rounded defaults are removed. The generic website reasoning flag conflicts
+with reasoning controls on some models; model-specific controls supply positive evidence and
+the conflict remains recorded. Invalid `nan` pricing is never imported as a number.
+
+Per-image and per-video charges retain their units; speech uses USD per million UTF-8 bytes,
+which cannot be converted to character or token prices. Embedding/reranker token pricing needs
+an input rate without a fabricated output rate. Two DeepSeek tariffs use contiguous UTC
+peak/off-peak schedules covering all 24 hours; scalar prices remain null. MiniMax-M3's `512k`
+context-price boundary remains a named requirement until the exact token threshold is known.
+SiliconFlow has 43 ready and 13 incomplete selectable text entries; deprecated and non-text
+identities are retained without selectable text operations.
+
 `resolution-ledger.json` records every remaining model/field pair and its reviewed sources.
 The ledger reports incomplete numeric data even when a reason is known. Catalog validation
 and source provenance do not establish account access, current upstream behavior, or completeness.
@@ -144,6 +169,7 @@ settings remain unknown when the sources do not establish them.
 | Subscription with overage | Subscription entitlement and applicable metered overage pricing are required. |
 | Free | A source reference, explanation, and restrictions are required; absent prices do not establish free usage. |
 | Tiered pricing | Complete token intervals start at zero, remain contiguous, and end unbounded. Every applicable rate is present. Scalar prices stay null. |
+| Scheduled pricing | Explicit UTC intervals cover the full day without overlaps or gaps; every interval has applicable rates. |
 | Other billing units | Amount, quantity, currency, and conditions remain explicit. Credits need an explicit USD conversion for fixed monetary pricing. |
 | API acquisition | Each target field names an observed source, exact model identity, field pointer, and compatible unit. Reference URLs and uninspected schemas cannot satisfy it. |
 | Unknown/unpublished | A named unresolved requirement and reason remain mandatory; the row cannot become ready. |
@@ -165,9 +191,9 @@ Known client restrictions and an exact identifier missing from the inspected cur
 remain blockers. Required adapter hooks are not treated as implemented. Non-text execution
 contracts remain outside the supported creation flow, even where media facts are available.
 
-The current 1,285 selectable text entries have 761 effective ready states, 64 requiring
-configuration, and 460 incomplete states. Across all 2,329 catalog models, the view reports
-761 ready, 64 requiring configuration, and 1,504 incomplete. These counts include provider
+The current 1,287 selectable text entries have 779 effective ready states, 64 requiring
+configuration, and 444 incomplete states. Across all 2,416 catalog models, the view reports
+779 ready, 64 requiring configuration, and 1,573 incomplete. These counts include provider
 requirements; model-only completeness is not the effective result. Four exact published
 prices previously blocked by decimal precision are restored. Billing classification retains
 70 subscription records without invented token rates.
