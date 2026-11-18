@@ -109,6 +109,22 @@ context-price boundary remains a named requirement until the exact token thresho
 SiliconFlow has 43 ready and 13 incomplete selectable text entries; deprecated and non-text
 identities are retained without selectable text operations.
 
+User-supplied Gemini research remains labeled suggestion metadata. Source-linked NVIDIA
+model cards and API references are checked separately: a request schema's default is not
+its maximum, and input-only context differs from total context. PaliGemma's documented
+output maximum is 1,024, while its model-card context is 8,192; its standalone VLM host/path
+is outside the standard integrate.api.nvidia.com chat configuration. Nemotron Content Safety
+publishes 131,072 context tokens and a 4,096 hosted output maximum. Bolt and MiniMax-M3.1-Flash
+publish 65,536 hosted output maxima. Source URLs and schema excerpts remain attached.
+
+NVIDIA's Developer Program FAQ establishes free hosted prototyping access. For the nine
+reviewed exact IDs also observed in its public hosted-model list, billing is free with the
+program/use restrictions recorded. Included token charges do not establish caching support.
+Self-hosted production licensing, partner tariffs, initial credit quantities, fixed RPM claims,
+and credit-system removal timing remain separate; unverified Gemini claims do not become
+account entitlements or universal billing facts. `nim-gemini-revision.json` distinguishes
+suggestions from the independently sourced changes.
+
 `resolution-ledger.json` records every remaining model/field pair and its reviewed sources.
 The ledger reports incomplete numeric data even when a reason is known. Catalog validation
 and source provenance do not establish account access, current upstream behavior, or completeness.
@@ -191,9 +207,9 @@ Known client restrictions and an exact identifier missing from the inspected cur
 remain blockers. Required adapter hooks are not treated as implemented. Non-text execution
 contracts remain outside the supported creation flow, even where media facts are available.
 
-The current 1,287 selectable text entries have 779 effective ready states, 64 requiring
-configuration, and 444 incomplete states. Across all 2,416 catalog models, the view reports
-779 ready, 64 requiring configuration, and 1,573 incomplete. These counts include provider
+The current 1,286 selectable text entries have 787 effective ready states, 64 requiring
+configuration, and 435 incomplete states. Across all 2,416 catalog models, the view reports
+787 ready, 64 requiring configuration, and 1,565 incomplete. These counts include provider
 requirements; model-only completeness is not the effective result. Four exact published
 prices previously blocked by decimal precision are restored. Billing classification retains
 70 subscription records without invented token rates.
