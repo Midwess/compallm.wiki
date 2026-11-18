@@ -46,6 +46,26 @@ lack of support. Input/output limits and effort values are copied only when actu
 conversion rule; a ratio is never imported as a dollar price. OpenRouter endpoint records
 preserve provider-dependent prices and distinguish an unpublished tariff from no listed endpoint.
 
+LLM Gateway's [public catalog API](https://api.llmgateway.io/v1/models) supplies
+provider-scoped metadata for exact model matches. Provider selection includes the product,
+region, and upstream identifier: its Alibaba default is Singapore, while its Baidu adapter
+uses an international API distinct from the China Qianfan template. Standard Zai/Moonshot
+API prices do not describe GLM/Kimi coding plans. Missing gateway price fields serialize as
+zero, so zero alone cannot establish free cache billing. Context-tier prices retain their
+conditions. Deactivated mappings remain research references.
+
+[LiteLLM's model website](https://models.litellm.ai/) reads its public price file and supplements
+metadata from models.dev. Exact Cohere chat-adapter matches supply separate input caps;
+NVIDIA entries supply explicit output limits and capability flags. Input caps remain separate
+from context. Higher-priority provider defaults are retained when catalogs disagree.
+
+[Artificial Analysis](https://artificialanalysis.ai/models) publishes model and provider-host
+datasets through its public page loader. Provider-host prices, median model prices, rounded
+context displays, and quantization variants have different meanings. The reviewed incomplete
+SiliconFlow/Cohere matches still have null cache prices; their records are source evidence
+without complete fixed defaults. `three-catalog-investigation.json` records source hashes,
+filled fields, retained conflicts, and rejected product/region matches.
+
 `resolution-ledger.json` records every remaining model/field pair and its reviewed sources.
 The ledger reports incomplete numeric data even when a reason is known. Catalog validation
 and source provenance do not establish account access, current upstream behavior, or completeness.
@@ -100,7 +120,7 @@ variable/subscription/credit billing, non-applicability, or lifecycle blockers p
 mapping from declaring that field resolved. API execution must still validate returned values;
 these constraints validate a declared plan, not a future response or account access.
 
-The backfill selects stored defaults for 830 models. Another 451 declared text models and
+The backfill selects stored defaults for 833 models. Another 448 declared text models and
 1,044 other catalog rows remain unresolved. No current incomplete row has a verified API plan
 that supplies all missing representable defaults. Optional API sources remain recorded on
 complete rows without making a network request mandatory. No runtime fetcher is implemented.

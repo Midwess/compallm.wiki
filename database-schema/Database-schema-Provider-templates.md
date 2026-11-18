@@ -137,7 +137,13 @@ Known precision, incompatible billing, and lifecycle blockers reject API resolut
 Unresolved rows require a reason and remain incomplete; missing values are never coerced to zero.
 Optional descriptions, separate caps, and unsupported effort settings are not completeness gates.
 
-The migration backfills 830 predefined and 1,495 unresolved rows; no API/hybrid plan is currently
+The migration backfills 833 predefined and 1,492 unresolved rows; no API/hybrid plan is currently
 assigned because no incomplete row has verified coverage for all missing representable defaults.
 The enum constrains metadata plans. It does not execute HTTP requests, validate future responses,
 or establish credential access, freshness, or current upstream availability.
+
+Public multi-provider catalogs require selection by provider and upstream identifier within the
+model record. The current single-model JSON Pointer recipe cannot express both selectors;
+these endpoints remain review references rather than fragile mappings to array positions.
+Public page datasets from Artificial Analysis likewise remain review references. Their median
+model prices and rounded context displays do not establish exact provider configuration.
