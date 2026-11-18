@@ -49,7 +49,7 @@ remain unknown. Account endpoints take typed required inputs; discovery requires
 | `pricing_mode` | catalog_pricing_mode | `fixed`, `tiered`, `api`, `account_specific`, `not_applicable`, `unpublished`, `unknown`. |
 | `input_price`, `output_price`, `cached_price` | nullable numeric | Fixed USD/million token rates. No rounding typmod; finite, nonnegative, below 10^12, at most 18 decimal places and 28 total digits. |
 | `pricing_config` | jsonb object | Currency/quantity, tiers, unit rates, credit conversion, subscription requirements, and cache/free evidence. |
-| `cache_billing` | catalog_cache_billing | `separate_rate`, `standard_input_rate`, `unsupported`, `included`, `not_applicable`, `unknown`. |
+| `cache_billing` | catalog_cache_billing | `separate_rate`, `standard_input_rate`, `unsupported`, `included`, `not_applicable`, `per_route`, `unknown`. |
 | `specification_mode` | catalog_specification_mode | `stored`, `api`, `account_specific`, `not_applicable`, `unknown`. |
 | `resolution_plan` | jsonb object | Each field selects an observed API source index or typed account inputs. |
 | `unresolved_fields` | jsonb object | Required unknown/unsupported/unpublished requirements with nonblank reasons. |
@@ -75,6 +75,16 @@ API plans contain `method: api` and `source_index`. The referenced recipe must b
 select the exact upstream identifier, and map the target field with compatible units.
 Account plans contain `method: account` and typed `required_inputs`. Price precision and billing
 units still apply after acquisition; storing a recipe never validates a future response.
+
+Per-route cache billing requires account-specific pricing and specifications. `route_options`
+contain exact model ID, unique provider tag, provider identity, positive context, optional input/
+output caps, explicit implicit-cache support, input/output/cache rates, context tiers, and a
+verified endpoint source index. Options must match the retained endpoint record's identity,
+context, cache support, and converted rates. A typed string input's `allowed_values` must equal
+those route tags; the context resolution plan uses the same selection. Exact provider selection
+and disabled fallbacks are mandatory. Scalar prices/context remain null until a route is chosen.
+Malformed options, missing rates, duplicate tags, invalid source indices, and mismatched choices
+are rejected. Endpoint arrays remain native source objects rather than arbitrary scalar mappings.
 
 ## Retrieval and provenance
 

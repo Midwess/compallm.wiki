@@ -66,6 +66,24 @@ SiliconFlow/Cohere matches still have null cache prices; their records are sourc
 without complete fixed defaults. `three-catalog-investigation.json` records source hashes,
 filled fields, retained conflicts, and rejected product/region matches.
 
+OpenRouter exact model identifiers and canonical detail links are distinct. A `:free` or
+`:batch` model's `links.details` may point to paid base-model endpoints. Endpoint defaults
+require the response identity to match the requested model ID. Four new synchronous text
+IDs are included; batch-only entries are not mapped to synchronous operations.
+
+Exact free variants with explicit zero input/output tariffs use `billing_model=free`, with
+account rate limits and optional paid features recorded separately. An absent cache tariff
+is not zero. `supports_implicit_caching=false` means automatic caching is unsupported;
+explicit caching may still have a published rate. The catalog preserves both facts.
+
+For route-dependent tariffs, `cache_billing=per_route` and account-specific pricing require
+selection from fully priced `route_options`. Allowed input values equal the stored route tags;
+context, token rates, tiers, provider identity, and source evidence remain attached to each
+option. A route policy requires exact provider selection and disabled fallbacks. No route is
+selected or request executed by the catalog migration. Empty exact-ID endpoint responses and
+identifiers absent from the current model list retain explicit availability blockers.
+`openrouter-enrichment.json` records source responses, hashes, changes, and rejected aliases.
+
 `resolution-ledger.json` records every remaining model/field pair and its reviewed sources.
 The ledger reports incomplete numeric data even when a reason is known. Catalog validation
 and source provenance do not establish account access, current upstream behavior, or completeness.
@@ -120,6 +138,7 @@ settings remain unknown when the sources do not establish them.
 | Fixed metered token billing | USD per million input/output rates are required; cache billing is checked independently. |
 | Separate cache rate | An exact cache rate is required for fixed pricing and in each applicable tier. |
 | Standard input cache rate | Cache rate is null; input pricing applies. A source reference and explanation establish the rule. |
+| Per-route cache billing | Fully priced endpoint choices and named route selection are required; scalar rates remain null. |
 | Unsupported caching | Cache rate is null; source evidence establishes unsupported billing. This does not mean free caching. |
 | Subscription | Token prices/unit are null. Product, plan, fee, quota, reset period, and overage policy are stored, or named account inputs remain required. |
 | Subscription with overage | Subscription entitlement and applicable metered overage pricing are required. |
@@ -146,9 +165,9 @@ Known client restrictions and an exact identifier missing from the inspected cur
 remain blockers. Required adapter hooks are not treated as implemented. Non-text execution
 contracts remain outside the supported creation flow, even where media facts are available.
 
-The current 1,281 selectable text entries have 763 effective ready states, 52 requiring
-configuration, and 466 incomplete states. Across all 2,325 catalog models, the view reports
-763 ready, 52 requiring configuration, and 1,510 incomplete. These counts include provider
+The current 1,285 selectable text entries have 761 effective ready states, 64 requiring
+configuration, and 460 incomplete states. Across all 2,329 catalog models, the view reports
+761 ready, 64 requiring configuration, and 1,504 incomplete. These counts include provider
 requirements; model-only completeness is not the effective result. Four exact published
 prices previously blocked by decimal precision are restored. Billing classification retains
 70 subscription records without invented token rates.
