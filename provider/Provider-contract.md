@@ -10,7 +10,7 @@ Configured providers belong to the verified active organization. Core services e
 
 Provider names are trimmed and case-preserved, nonblank, and at most 120 Unicode scalar values. Base URLs are absolute HTTP(S), at most 512 characters, and exclude whitespace, credentials, query, fragment, and backslash. Keys contain no whitespace and are at most 512 characters. Header names follow HTTP token syntax, are at most 128 characters, and are unique ignoring case. Server validation must not echo secrets.
 
-Configured text models require names, operation-specific endpoint paths, positive context limits, explicit input/output/cache-read decimal prices, availability, and applicable capabilities/effort mappings. Upstream model identifiers use 1–512 printable ASCII characters without whitespace and are unique within the connection. Preserve vendor punctuation, including dots, slashes, and colons. Paths begin with `/` and retain the shared safe-path rules and 40-character bound. Effort values retain 1–25 ASCII letters, digits, hyphens, or underscores. Prices remain exact nonnegative strings below one trillion USD per million tokens, with at most eight fractional digits. Zero is explicit free pricing; missing prices are never inferred. Context limits use the positive-u32 ContextTokens scalar, serialized as JSON numbers and mapped explicitly to TypeScript number; all values are exact in JavaScript. At least one submitted model is enabled.
+Configured text models require names, operation-specific endpoint paths, positive context limits, explicit input/output/cache-read decimal prices, availability, and applicable capabilities/effort mappings. Upstream model identifiers use 1–512 printable ASCII characters without whitespace and are unique within the connection. Preserve vendor punctuation, including dots, slashes, and colons. Paths begin with `/` and retain the shared safe-path rules and 40-character bound. Effort values retain 1–25 ASCII letters, digits, hyphens, or underscores. Prices remain exact nonnegative strings below one trillion USD per million tokens, with at most 18 fractional places and 28 total digits. Zero is explicit free pricing; missing prices are never inferred. Context limits use the positive-u32 ContextTokens scalar, serialized as JSON numbers and mapped explicitly to TypeScript number; all values are exact in JavaScript. At least one submitted model is enabled.
 
 ## Relationships and writes
 
@@ -23,3 +23,9 @@ Catalog discovery reads global provider/model templates without organization own
 Request adapters must produce complete Core entities, protect credentials before persistence, and map safe output projections. Keep SeaORM conversions and queries in PostgreSQL. Rust/Validify owns canonical input rules; generation preserves them in shared browser contracts. State-dependent authority, identity checks, and conflicts remain server work.
 
 Key provisioning/rotation, secret headers, model translation, runtime read/update/delete services, and numerical request/collection limits remain unresolved. See [provider management](https://github.com/Midwess/compallm/wiki/Provider-management) and [templates](https://github.com/Midwess/compallm/wiki/Provider-templates).
+
+Catalog billing and acquisition requirements now distinguish subscriptions, metered rates,
+cache support, tiers, and account/API requirements. The current configured text-model input
+still requires fixed input/output/cache rates; those alternative catalog forms need runtime
+creation integration before they can be submitted. Catalog readiness is metadata readiness,
+not a configured credential or an upstream connection test.

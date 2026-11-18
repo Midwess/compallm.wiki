@@ -98,8 +98,8 @@ hint and is never submitted as a mapped value. Levels are configured sequentiall
 first unconfigured level, but cannot skip ahead. Clearing a level also clears
 later mappings. Navigating between available levels retains entered mappings. Prices are nonnegative decimal strings in USD per million
 input, output, and cache-read tokens; explicit zero is valid, while missing,
-blank, or over-precision rates cannot enable a model. Rates are less than one trillion and accept up to eight
-decimal places, stay as decimal strings, and reject text, signs, exponent notation,
+blank, or over-precision rates cannot enable a model. Rates are less than one trillion and accept up to 18
+decimal places and 28 total digits, stay as decimal strings, and reject text, signs, exponent notation,
 and separators. The editor identifies USD per million tokens and explains that
 zero represents a free rate.
 

@@ -93,42 +93,71 @@ stay explicit, and route-dependent structures do not become one universal scalar
 
 PostgreSQL and typed Rust decoding constrain source kinds, GET methods, access/authentication
 consistency, JSON pointers, units, field coverage, and model-list pagination. Source arrays
-contain 1–32 entries. Each missing numeric limit or token price must name a retrieval or
-manual-completion method for that field. Empty arrays, malformed recipes, embedded URL credentials, credential query parameters, unknown properties,
+contain 1–32 entries. Missing applicable requirements name a validated acquisition plan or an explicit unresolved
+reason. Optional and inapplicable numeric fields may remain null. Empty arrays, malformed recipes, embedded URL credentials, credential query parameters, unknown properties,
 and claims of an observed API without a response mapping are rejected. Source metadata never
 stores API keys or reusable authorization headers. Retrieval methods do not execute themselves;
 no refresh scheduler or runtime network fetcher is introduced by the catalog migration.
 
-## Required resolution method
+## Applicable requirements and readiness
 
-Each model template has an `info_resolution` PostgreSQL enum. This selects the method for
-completing the text configuration; `model_info_sources` can also retain optional refresh
-sources and research references.
+Authentication, billing, cache behavior, and information acquisition are independent. OAuth
+can authenticate a paid API; an API key can authenticate a subscription. Provider templates
+store `auth_methods`, constrained `auth_config`, `endpoint_mode`, and `endpoint_config`.
+Each supported authentication method declares a complete flow/placement or an explicit unknown
+reason. Fixed endpoints require a safe HTTP URL. Account-specific endpoints require named,
+typed inputs. No credentials are stored in the catalog.
 
-| Method | Enforced requirement |
+Model templates declare `service_kind`, `billing_model`, `billing_unit`, `pricing_mode`,
+`pricing_config`, `cache_billing`, `specification_mode`, `resolution_plan`, and
+`unresolved_fields`. PostgreSQL enums and cross-column checks enforce the combination.
+Capabilities are a map: true means supported, false means unsupported, and null or absence
+means unknown. Optional capability declarations, descriptions, separate caps, and effort
+settings remain unknown when the sources do not establish them.
+
+| Requirement | Enforced behavior |
 | --- | --- |
-| `predefined` | Supported text operations with paths, declared capabilities, positive context size, and all three exact token rates are stored. `model_info_url` and unresolved reason are null. |
-| `api` | `model_info_url` matches observed API mappings for context and all three rates, with exact model identity and compatible units. Operations, paths, and capabilities are stored. |
-| `hybrid` | Stored configuration plus observed API mappings at `model_info_url` cover one to three missing scalar requirements. |
-| `unresolved` | A nonblank `info_resolution_reason` explains the blocker; `model_info_url` is null. This is not a completed text configuration. |
+| Fixed metered token billing | USD per million input/output rates are required; cache billing is checked independently. |
+| Separate cache rate | An exact cache rate is required for fixed pricing and in each applicable tier. |
+| Standard input cache rate | Cache rate is null; input pricing applies. A source reference and explanation establish the rule. |
+| Unsupported caching | Cache rate is null; source evidence establishes unsupported billing. This does not mean free caching. |
+| Subscription | Token prices/unit are null. Product, plan, fee, quota, reset period, and overage policy are stored, or named account inputs remain required. |
+| Subscription with overage | Subscription entitlement and applicable metered overage pricing are required. |
+| Free | A source reference, explanation, and restrictions are required; absent prices do not establish free usage. |
+| Tiered pricing | Complete token intervals start at zero, remain contiguous, and end unbounded. Every applicable rate is present. Scalar prices stay null. |
+| Other billing units | Amount, quantity, currency, and conditions remain explicit. Credits need an explicit USD conversion for fixed monetary pricing. |
+| API acquisition | Each target field names an observed source, exact model identity, field pointer, and compatible unit. Reference URLs and uninspected schemas cannot satisfy it. |
+| Unknown/unpublished | A named unresolved requirement and reason remain mandatory; the row cannot become ready. |
 
-Descriptions, separate input/output caps, and unsupported optional effort settings need not
-be populated to complete the text configuration. Non-text services and unsupported transports
-remain unresolved for this flow. A source record naming a field does not satisfy API coverage:
-credential challenges and uninspected schemas remain references. Known incompatible precision,
-variable/subscription/credit billing, non-applicability, or lifecycle blockers prevent an API
-mapping from declaring that field resolved. API execution must still validate returned values;
-these constraints validate a declared plan, not a future response or account access.
+`readiness` is generated on each table. Applications must use the read-only
+`provider_catalog_readiness` view for a model's effective state: it combines provider and
+model requirements, operation-specific auth placement, and required session headers.
+Provider edits change the view immediately without stale copied flags.
 
-The backfill selects stored defaults for 833 models. Another 448 declared text models and
-1,044 other catalog rows remain unresolved. No current incomplete row has a verified API plan
-that supplies all missing representable defaults. Optional API sources remain recorded on
-complete rows without making a network request mandatory. No runtime fetcher is implemented.
+| State | Meaning |
+| --- | --- |
+| `ready` | All applicable requirements for the currently supported text configuration are populated. |
+| `needs_fetch` | Required values have complete observed API recipes but still need retrieval and validation. |
+| `needs_configuration` | Required account, endpoint, session, or subscription inputs remain. |
+| `incomplete` | A required fact, acquisition method, supported transport, or admission requirement is unresolved. |
 
-Pinned upstream behavior does not establish universal metadata completeness. 9Router can use
-a generic context default and return null from pricing lookup. LiteLLM tries dynamic metadata
-and static catalog/name matching, can report an unmapped model, and can substitute zero for
-unset costs. Compallm does not promote those fallback values into exact defaults.
+Incomplete requirements take precedence, followed by configuration and fetch requirements.
+Known client restrictions and an exact identifier missing from the inspected current catalog
+remain blockers. Required adapter hooks are not treated as implemented. Non-text execution
+contracts remain outside the supported creation flow, even where media facts are available.
+
+The current 1,281 selectable text entries have 763 effective ready states, 52 requiring
+configuration, and 466 incomplete states. Across all 2,325 catalog models, the view reports
+763 ready, 52 requiring configuration, and 1,510 incomplete. These counts include provider
+requirements; model-only completeness is not the effective result. Four exact published
+prices previously blocked by decimal precision are restored. Billing classification retains
+70 subscription records without invented token rates.
+
+Catalog readiness describes template requirements. It does not establish credentials, account
+access, upstream availability, optional metadata completeness, or a working runtime integration.
+The current model-create contract still accepts complete fixed token prices; subscription,
+tiered, and cache-unsupported catalog states require future form/API integration. Neither a
+refresh scheduler nor a network fetcher is introduced by this migration.
 
 ## Identity and defaults
 
@@ -160,8 +189,9 @@ mappings, and three optional exact token prices. A model may declare several
 operations or none when it cannot be selected in the text-creation flow.
 Input, output, and context limits remain distinct. An imported maximum input value never
 substitutes for an unknown context window. Missing context and prices remain unknown. Explicit zero is a free price; no
-missing price becomes zero. Prices are `numeric(20,8)` and nonnegative, matching
-the existing price precision. Catalog names retain upstream punctuation and
+missing price becomes zero. Prices use unconstrained PostgreSQL `numeric` with explicit finite/nonnegative bounds: fewer
+than one trillion USD per million tokens, at most 18 decimal places, and at most 28 total digits.
+Rust and generated browser validation enforce the same bounds. Published values are never rounded on insert. Catalog names retain upstream punctuation and
 lengths; configured upstream identifiers accept 1–512 printable ASCII characters without whitespace.
 Catalog identity, request identifiers, and display labels remain distinct.
 
@@ -183,7 +213,7 @@ are copied. New providers and catalog corrections require a new migration with t
 defined directly in Rust; existing migration data is never edited or replayed.
 Third-party copyright and license notices remain separate from provider/model data.
 
-JSONB fields retain typed object/array shapes and empty defaults. They are
+JSONB fields retain constrained object/array shapes. They are
 configuration defaults, not arbitrary upstream payload dumps. All header values
 are public non-secret defaults. Templates contain no API key, credentials,
 organization/user ownership, availability state, or generic timestamps.
