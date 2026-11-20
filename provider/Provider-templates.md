@@ -12,7 +12,7 @@ model route, or organization resource. Later catalog edits do not overwrite
 configuration already copied into an organization.
 
 The PostgreSQL tables are `provider_templates` and `provider_model_templates`.
-SeaORM entities live only in the PostgreSQL crate. Core provider-template entities represent configuration defaults and catalog requirements independently of PostgreSQL. The concrete PostgreSQL catalog repository converts SeaORM rows into these entities and decodes every JSONB column through serializable Rust structures. GraphQL handlers query that repository through native dependency projections. SeaORM queries remain in PostgreSQL.
+SeaORM entities live only in the PostgreSQL crate. Core provider-template entities represent configuration defaults and catalog requirements independently of PostgreSQL. The concrete PostgreSQL catalog repository converts SeaORM rows into these entities and decodes application configuration JSONB through serializable Rust structures. GraphQL handlers query that repository through native dependency projections. SeaORM queries remain in PostgreSQL.
 
 Schema, immutable seeds, and a reversible catalog correction migration are implemented.
 Catalog GraphQL reads are implemented. Portal catalog discovery remains planned. The correction migration
@@ -339,8 +339,8 @@ pair. Results include only models with effective API-key readiness and defaults 
 by the current text-model configuration contract. Missing or ineligible model lookups
 return null. Providers remain visible when their eligible collection is empty.
 
-Provider and model summaries use database projections. Full defaults, source references,
-pricing evidence, and model-info recipes load only when requested, once per returned node.
+Provider and model summaries use database projections. Configuration defaults load only when requested, once per returned node.
+Query projections omit provenance, field research, pricing evidence, acquisition plans, and model-info recipes. These records support human database review and are absent from GraphQL output.
 Reads use the request database authority and perform no upstream calls or writes.
 
 The model table references its provider template with cascade deletion. No
