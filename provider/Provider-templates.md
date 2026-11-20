@@ -339,7 +339,7 @@ pair. Results include only models with effective API-key readiness and defaults 
 by the current text-model configuration contract. Missing or ineligible model lookups
 return null. Providers remain visible when their eligible collection is empty.
 
-Provider and model summaries use database projections. Configuration defaults load only when requested, once per returned node.
+Provider summaries use database projections. Model lists and detail lookups load the same complete `ModelTemplate` entity. GraphQL returns the fields selected by the Portal query.
 Query projections omit provenance, field research, pricing evidence, acquisition plans, and model-info recipes. These records support human database review and are absent from GraphQL output.
 Reads use the request database authority and perform no upstream calls or writes.
 
