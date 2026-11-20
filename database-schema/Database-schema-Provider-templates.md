@@ -11,49 +11,44 @@ for source matching, billing rules, and implementation boundaries.
 
 | Column | Type | Contract |
 | --- | --- | --- |
-| `id` | text | Stable nonblank primary key. |
-| `name`, `description` | varchar(120), nullable text | Display name and optional description. |
-| `logo_path` | text | Root-relative downloaded artwork path. |
-| `protocol` | text | Provider-family hint; models declare operations. |
-| `base_url` | nullable varchar(512) | Required safe HTTP(S) URL for a fixed endpoint. |
-| `headers` | jsonb object | Non-secret public header defaults. |
-| `authentication` | jsonb object | Keys are `api_key`, `oauth`, `none`, or `custom`. Exactly one configuration per method. `configured` declarations satisfy their flow/placement requirements; `unknown` requires a reason. |
-| `endpoint_mode` | catalog_endpoint_mode | `fixed`, `account_specific`, `discovered`, `unknown`. |
-| `endpoint_config` | jsonb object | Required account inputs, observed discovery source, or unknown reason. |
-| `readiness` | generated catalog_readiness | Derived provider requirements; cannot be manually assigned. |
-| `source_refs`, `model_info_sources` | jsonb arrays | Provenance and constrained retrieval/reference records. |
-| `field_metadata` | jsonb object | Additional evidence, conditional values, and explanations. |
-
-API-key placements contain operations, header/query location, name, prefix, and required adapter
-hooks. OAuth declares authorization-code, device-code, or client-credentials flow, token endpoint,
-applicable authorization endpoint, scopes, and required client inputs. Custom methods require a
-named adapter and inputs. None of these records contains credential values. Unestablished flows
-remain unknown. Account endpoints take typed required inputs; discovery requires observed
-`base_url` field mapping. URL validation rejects embedded credentials and credential query parameters.
+| `id` | text | Catalog primary key and deferred foreign key to its research record. |
+| `name`, `description`, `logo_path` | text | Provider display metadata. |
+| `connection` | jsonb object | Protocol-family hint, optional base URL, supported authentication defaults, endpoint mode and named inputs. |
+| `headers` | jsonb object | Public header defaults. |
+| `readiness` | generated catalog_readiness | Available configuration requirements. |
 
 ## provider_model_templates
 
 | Column | Type | Contract |
 | --- | --- | --- |
-| `provider_template_id`, `id` | text | Composite primary key; parent FK cascades on deletion. |
-| `upstream_model_id` | text | Exact printable ASCII request identifier, 1–512 characters without spaces. |
-| `display_name`, `description` | nullable text | Optional presentation values. |
-| `operations` | jsonb object | Supported text operations mapped to safe paths of at most 40 characters. |
-| `capabilities` | jsonb object | Known capability names mapped to true/false/null. Absent or null is unknown. |
-| `max_context_tokens`, `max_input_tokens`, `max_output_tokens` | nullable bigint | Distinct positive limits up to 4,294,967,295. Input caps never imply context. |
-| `effort_mapping` | jsonb object | Optional low/medium/high/xhigh/max request values, 1–25 accepted characters. |
-| `service_kind` | catalog_service_kind | `text`, `embedding`, `image`, `audio`, `video`, `rerank`, `unknown`. |
-| `billing_model` | catalog_billing_model | `metered`, `subscription`, `subscription_with_overage`, `free`, `unknown`. |
-| `billing_unit` | nullable catalog_billing_unit | `tokens`, `requests`, `images`, `seconds`, `characters`, `credits`, `videos`, `utf8_bytes`. Null for non-metered subscription/free billing. |
-| `pricing_mode` | catalog_pricing_mode | `fixed`, `tiered`, `api`, `account_specific`, `not_applicable`, `unpublished`, `scheduled`, `unknown`. |
-| `input_price`, `output_price`, `cached_price` | nullable numeric | Fixed USD/million token rates. No rounding typmod; finite, nonnegative, below 10^12, at most 18 decimal places and 28 total digits. |
-| `pricing_config` | jsonb object | Currency/quantity, tiers, unit rates, credit conversion, subscription requirements, and cache/free evidence. |
-| `cache_billing` | catalog_cache_billing | `separate_rate`, `standard_input_rate`, `unsupported`, `included`, `not_applicable`, `per_route`, `unknown`. |
-| `specification_mode` | catalog_specification_mode | `stored`, `api`, `account_specific`, `not_applicable`, `unknown`. |
-| `resolution_plan` | jsonb object | Each field selects an observed API source index or typed account inputs. |
-| `unresolved_fields` | jsonb object | Required unknown/unsupported/unpublished requirements with nonblank reasons. |
-| `readiness` | generated catalog_readiness | Derived model requirements, independent of its parent's requirements. |
-| `source_refs`, `model_info_sources`, `field_metadata` | jsonb | Evidence and retrieval metadata, separate from applicable-value requirements. |
+| `provider_template_id`, `id` | text | Composite key, parent provider relationship, and deferred research relationship. |
+| `upstream_model_id`, `display_name`, `description` | text | Exact request identifier and presentation metadata. |
+| `service_kind` | catalog_service_kind | Model service category. |
+| `connection` | jsonb object | Supported text operations and endpoint paths. |
+| `headers` | jsonb object | Public model-header defaults. |
+| `capabilities` | jsonb object | Supported, unsupported, or unknown declarations. |
+| `limits` | jsonb object | Nullable positive context, input, and output token limits. |
+| `thinking` | jsonb object | Effort mappings. |
+| `pricing` | jsonb object | Billing model/unit, pricing mode, cache billing, exact scalar rates, and operational tariff configuration. |
+| `readiness` | generated catalog_readiness | Completeness of available configuration defaults. |
+
+## Linked research records
+
+Provider research stores `metadata`, `source_refs`, `field_metadata`, `model_info_sources`,
+retained endpoint/authentication evidence, original authentication order, and research `state`.
+Model research stores the matching model identity, those sources/observations/recipes,
+pricing evidence, specification acquisition mode, resolution plans, unresolved requirements,
+original operation order, and research `state`.
+
+Research state is `in_progress` or `complete`. Template configuration readiness remains
+separate. Effective readiness views combine configuration with applicable unresolved
+research and provider requirements. Queries return configuration data selected by clients.
+
+The one-to-one links are required and deferred within a transaction. Research has a cascading
+foreign key to its template, and the template references its research identity. Deferred
+constraint triggers validate the joined records after configuration or research updates.
+The legacy document views reconstruct validation inputs inside PostgreSQL. Application
+queries avoid selecting or deserializing those documents.
 
 ## Conditional contracts
 
@@ -131,17 +126,3 @@ resource references a template by FK. The correction migration locks and verifie
 before/after snapshots and grants, executes offline, and refuses concurrent edits. Rollback drops
 its view/functions/checks before restoring rows, original array capability shape, numeric typmods,
 column names, and grants. No credentials or generic timestamps are added.
-
-## Catalog research
-
-`provider_template_research` has the provider ID as primary/foreign key, a JSONB `metadata`
-object, and an `authentication_order` array. `provider_model_template_research` has a
-composite provider/model primary/foreign key, JSONB `metadata`, and `operation_order`.
-Both foreign keys cascade on template deletion. The metadata holds detailed `gemini_*`
-and `openrouter_*` records. Previous list order supports a lossless migration rollback.
-The restricted role has read access. Operational requirements and source-index evidence
-remain on the template tables for database validation.
-
-Core entities and named JSON structures decode these rows through PostgreSQL `TryFrom`
-conversions. Invalid shapes produce safe API failures. Capability values preserve
-true, false, and unknown null separately. Prices use decimal strings in serialization.

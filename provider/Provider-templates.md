@@ -128,7 +128,7 @@ and source provenance do not establish account access, current upstream behavior
 
 ## How to retrieve model information
 
-`model_info_sources` on provider and model templates describes the available retrieval methods.
+`model_info_sources` on the linked provider and model research records describes the available retrieval methods.
 It is separate from `source_refs` (where stored values came from) and `field_metadata` (why a
 value is missing or conditional). Compallm owns this contract. External catalogs contribute
 information and observed response shapes without imposing their application architecture.
@@ -159,7 +159,7 @@ no refresh scheduler or runtime network fetcher is introduced by the catalog mig
 
 Authentication, billing, cache behavior, and information acquisition are independent. OAuth
 can authenticate a paid API; an API key can authenticate a subscription. Provider templates
-store `auth_methods`, constrained `auth_config`, `endpoint_mode`, and `endpoint_config`.
+store authentication and endpoint defaults in their `connection` object.
 Each supported authentication method declares a complete flow/placement or an explicit unknown
 reason. Fixed endpoints require a safe HTTP URL. Account-specific endpoints require named,
 typed inputs. No credentials are stored in the catalog.
@@ -339,7 +339,7 @@ pair. Results include only models with effective API-key readiness and defaults 
 by the current text-model configuration contract. Missing or ineligible model lookups
 return null. Providers remain visible when their eligible collection is empty.
 
-Provider summaries use database projections. Model lists and detail lookups load the same complete `ModelTemplate` entity. GraphQL returns the fields selected by the Portal query.
+Provider and model queries load their configuration entities normally. GraphQL returns the fields selected by the Portal query.
 Query projections omit provenance, field research, pricing evidence, acquisition plans, and model-info recipes. These records support human database review and are absent from GraphQL output.
 Reads use the request database authority and perform no upstream calls or writes.
 
@@ -351,25 +351,31 @@ Catalog references are provenance only. No template write API is introduced.
 See [table definitions](https://github.com/Midwess/compallm/wiki/Database-schema-Provider-templates)
 and the [API contract](https://github.com/Midwess/compallm/wiki/Provider-contract).
 
-## Typed catalog storage
+## Template configuration and research
 
-Provider `authentication` maps authentication methods to their configuration.
-Model `operations` maps each supported text operation to its endpoint path. These maps
-replace separately stored method/operation lists and their matching configuration maps.
-Provenance source records use `reference` for a URL or plain source label. Model-info
-repository/documentation recipes use `reference`; API recipes use `url`.
+Provider templates group connection defaults and public headers. Model templates group
+connection operations, headers, capabilities, limits, thinking, and pricing, following
+the configured-provider/model organization. Unknown defaults remain nullable. Model lists
+and detail queries use the same Rust entity, and GraphQL returns selected fields.
 
-The one-to-one `provider_template_research` and `provider_model_template_research` tables
-retain detailed `gemini_*` and `openrouter_*` metadata. Operational field status and the
-source references used by readiness/pricing constraints stay with their templates.
-Research records retain the previous authentication/operation order so rollback restores
-all catalog facts. Rollback rejects a metadata-key collision instead of overwriting it.
+Each template has a required one-to-one research record. Sources, observations,
+acquisition recipes/plans, unresolved research requirements, pricing evidence, and
+investigation notes live in `provider_template_research` or
+`provider_model_template_research`. Templates and research share stable catalog IDs.
+Deferred foreign keys allow creation in one transaction and prevent deleting research
+while its template remains. Deleting a template cascades to its research record.
 
-Core owns template entities and the JSON structures for authentication, endpoints,
-operations, capabilities, limits, effort mappings, billing, source references, resolution
-plans, and research records. Unknown capability values remain null. Prices retain exact
-decimal serialization. Flexible conditions and native reference payloads retain their
-upstream JSON within named metadata/research structures.
+Research `state` tracks `in_progress` or `complete`. The migration initializes it from
+whether applicable research requirements were resolved. Configuration `readiness` belongs
+to the template and reflects available configuration defaults. Effective catalog eligibility
+also considers unresolved research requirements and provider authentication through the
+read-only readiness views. Those results are preserved by the migration.
 
-A new migration preserves catalog identities, prices, source-index relationships,
-research content, and readiness results. The earlier catalog migration remains immutable.
+Application queries decode only typed configuration structures. Review information stays
+in PostgreSQL for human inspection. Linked-row constraint triggers check configuration
+against research evidence when either record changes and reject inconsistent transactions.
+Source indices, exact decimal values, estimates, and original list order remain preserved.
+
+A new reversible migration moves the data and groups configuration fields. Earlier merged
+migrations remain immutable. Rollback refuses model-header overrides that the previous
+schema cannot represent.
