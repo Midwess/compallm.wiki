@@ -2,7 +2,7 @@
 
 [Home](https://github.com/Midwess/compallm/wiki/Home) → [Providers](https://github.com/Midwess/compallm/wiki/Provider) → Provider configuration contract
 
-Provider creation and persistence exist in Core/PostgreSQL. Runtime management and catalog queries are not exposed. Rust GraphQL input and catalog definitions under api/src/graphql supply Genql types and shared Rust-generated validation through the [application API](https://github.com/Midwess/compallm/wiki/API-reference). Registering these types adds no provider operation. Provider forms compose the generated contracts; no TypeScript API/validation snapshot remains.
+Provider creation and persistence exist in Core/PostgreSQL. Catalog reads are exposed through providerTemplates, providerTemplate, and modelTemplate. Runtime provider management remains pending. Rust GraphQL input and catalog definitions under api/src/graphql supply Genql types and shared Rust-generated validation through the [application API](https://github.com/Midwess/compallm/wiki/API-reference). Registering the configured-provider input types exposes no write operations. Provider forms compose the generated contracts; no TypeScript API/validation snapshot remains.
 
 ## Scope and credentials
 
@@ -18,7 +18,7 @@ Persisted identities are strings preserving u64 precision. New models receive ne
 
 Creation accepts a nonempty batch for one organization, validates it before writes, and commits the entire batch atomically. Core creation methods require `&MemberPermission`, reject a different organization, and check `provider.create`. After generating the new parent identity, they check `provider.model.create` against that provider before any persistence. A missing grant or forbid rejects the whole batch, including for direct Core callers. It performs no upstream inference requests and never requires a prior successful connection test. Concrete clients perform optional tests outside transactions; probe, billing, admission, and cancellation rules remain unresolved.
 
-Catalog discovery reads global provider/model templates without organization ownership, credentials, upstream calls, or enabling models. Summaries do not require loading model rows. Detail loads the selected template's models. Catalog prices/limits may be unknown. Catalog provenance does not establish a foreign-key relationship to configured models.
+Catalog discovery reads global provider/model templates without organization ownership, credentials, upstream calls, or enabling models. Summaries do not require loading model rows. Provider detail exposes its complete eligible model collection; model detail uses the provider/model identity pair. Basic selections load summary projections, and configuration fields load lazily. Catalog prices/limits may be unknown. Catalog provenance does not establish a foreign-key relationship to configured models.
 
 Request adapters must produce complete Core entities, protect credentials before persistence, and map safe output projections. Keep SeaORM conversions and queries in PostgreSQL. Rust/Validify owns canonical input rules; generation preserves them in shared browser contracts. State-dependent authority, identity checks, and conflicts remain server work.
 

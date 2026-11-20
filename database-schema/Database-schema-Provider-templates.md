@@ -17,8 +17,7 @@ for source matching, billing rules, and implementation boundaries.
 | `protocol` | text | Provider-family hint; models declare operations. |
 | `base_url` | nullable varchar(512) | Required safe HTTP(S) URL for a fixed endpoint. |
 | `headers` | jsonb object | Non-secret public header defaults. |
-| `auth_methods` | jsonb array | Unique nonempty set of `api_key`, `oauth`, `none`, `custom`. |
-| `auth_config` | jsonb object | Exactly one configuration per method. `configured` declarations satisfy their flow/placement requirements; `unknown` requires a reason. |
+| `authentication` | jsonb object | Keys are `api_key`, `oauth`, `none`, or `custom`. Exactly one configuration per method. `configured` declarations satisfy their flow/placement requirements; `unknown` requires a reason. |
 | `endpoint_mode` | catalog_endpoint_mode | `fixed`, `account_specific`, `discovered`, `unknown`. |
 | `endpoint_config` | jsonb object | Required account inputs, observed discovery source, or unknown reason. |
 | `readiness` | generated catalog_readiness | Derived provider requirements; cannot be manually assigned. |
@@ -39,7 +38,7 @@ remain unknown. Account endpoints take typed required inputs; discovery requires
 | `provider_template_id`, `id` | text | Composite primary key; parent FK cascades on deletion. |
 | `upstream_model_id` | text | Exact printable ASCII request identifier, 1–512 characters without spaces. |
 | `display_name`, `description` | nullable text | Optional presentation values. |
-| `protocols`, `paths` | jsonb array/object | Supported text operations and matching safe paths of at most 40 characters. |
+| `operations` | jsonb object | Supported text operations mapped to safe paths of at most 40 characters. |
 | `capabilities` | jsonb object | Known capability names mapped to true/false/null. Absent or null is unknown. |
 | `max_context_tokens`, `max_input_tokens`, `max_output_tokens` | nullable bigint | Distinct positive limits up to 4,294,967,295. Input caps never imply context. |
 | `effort_mapping` | jsonb object | Optional low/medium/high/xhigh/max request values, 1–25 accepted characters. |
@@ -101,12 +100,12 @@ unresolved requirements instead of being promoted to exact configuration.
 
 ## Retrieval and provenance
 
-A source reference contains `kind` (`repository`/`web`), URL, revision/hash, fields, status
+A source reference contains `kind` (`repository`/`web`), a nonempty string `reference`, revision/hash, fields, status
 (`imported`/`estimate`/`verified`), and optional note. Imports preserve exact source identity;
 references do not imply verification or account access.
 
 `model_info_sources` contains 1–32 records with kind (`api`, `documentation`, `repository`,
-`manual`), URL, access, evidence status, target fields, request/response mapping, pagination,
+`manual`), API URL or repository/documentation reference, access, evidence status, target fields, request/response mapping, pagination,
 revision, and notes. API requests are GET-only with authentication type but no credential.
 Observed responses have model-list/object format, JSON Pointer selection, explicit identity,
 field pointers, and units. Page pagination is bounded to 1–1000 entries per page. Repository
@@ -132,3 +131,17 @@ resource references a template by FK. The correction migration locks and verifie
 before/after snapshots and grants, executes offline, and refuses concurrent edits. Rollback drops
 its view/functions/checks before restoring rows, original array capability shape, numeric typmods,
 column names, and grants. No credentials or generic timestamps are added.
+
+## Catalog research
+
+`provider_template_research` has the provider ID as primary/foreign key, a JSONB `metadata`
+object, and an `authentication_order` array. `provider_model_template_research` has a
+composite provider/model primary/foreign key, JSONB `metadata`, and `operation_order`.
+Both foreign keys cascade on template deletion. The metadata holds detailed `gemini_*`
+and `openrouter_*` records. Previous list order supports a lossless migration rollback.
+The restricted role has read access. Operational requirements and source-index evidence
+remain on the template tables for database validation.
+
+Core entities and named JSON structures decode these rows through PostgreSQL `TryFrom`
+conversions. Invalid shapes produce safe API failures. Capability values preserve
+true, false, and unknown null separately. Prices use decimal strings in serialization.

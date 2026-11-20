@@ -12,23 +12,20 @@ model route, or organization resource. Later catalog edits do not overwrite
 configuration already copied into an organization.
 
 The PostgreSQL tables are `provider_templates` and `provider_model_templates`.
-SeaORM entities live only in the PostgreSQL crate. This schema change adds no
-Core entity, repository trait, or domain service. Planned read-only GraphQL handlers
-query a concrete PostgreSQL repository directly and map database entities to
-generated catalog response contracts. SeaORM queries remain in PostgreSQL.
+SeaORM entities live only in the PostgreSQL crate. Core provider-template entities represent configuration defaults and catalog requirements independently of PostgreSQL. The concrete PostgreSQL catalog repository converts SeaORM rows into these entities and decodes every JSONB column through serializable Rust structures. GraphQL handlers query that repository through native dependency projections. SeaORM queries remain in PostgreSQL.
 
 Schema, immutable seeds, and a reversible catalog correction migration are implemented.
-Runtime catalog queries and frontend discovery remain planned. The correction migration
+Catalog GraphQL reads are implemented. Portal catalog discovery remains planned. The correction migration
 embeds reviewed provider/model rows, applies without network access, and grants the restricted
 database role SELECT on the global catalog tables. It verifies the expected catalog and
 privilege state before changes and refuses to overwrite edits when applying or rolling back.
 
-9Router is the initial catalog source, pinned to a commit. Exact provider/model matches from
+opensource(9) is the initial catalog source, pinned to a commit. Exact provider/model matches from
 a pinned models.dev checkout supplement limits, prices, descriptions, and capabilities.
-Pinned LiteLLM metadata supplements exact provider/model matches and records source conflicts
+Pinned opensource(l) metadata supplements exact provider/model matches and records source conflicts
 without overwriting higher-priority defaults. Provider aliases and transport families are
 normalized before comparison. Candidate providers require brand, endpoint, and adapter review
-before insertion; LiteLLM gateway endpoint support does not establish native vendor support.
+before insertion; opensource(l) gateway endpoint support does not establish native vendor support.
 Official provider documentation and OpenRouter's public model catalog supply verified
 corrections. Each source reference records its exact URL, revision when applicable, fields,
 and status: `imported`, `estimate`, or `verified`. A source note records relevant pricing
@@ -54,7 +51,7 @@ API prices do not describe GLM/Kimi coding plans. Missing gateway price fields s
 zero, so zero alone cannot establish free cache billing. Context-tier prices retain their
 conditions. Deactivated mappings remain research references.
 
-[LiteLLM's model website](https://models.litellm.ai/) reads its public price file and supplements
+[opensource(l)'s model website](https://models.litellm.ai/) reads its public price file and supplements
 metadata from models.dev. Exact Cohere chat-adapter matches supply separate input caps;
 NVIDIA entries supply explicit output limits and capability flags. Input caps remain separate
 from context. Higher-priority provider defaults are retained when catalogs disagree.
@@ -329,10 +326,22 @@ Model defaults retain these access conditions. Catalog completeness does not est
 
 ## Reads and relationship
 
-Planned catalog queries list provider template summaries without model rows and retrieve one selected template with its model templates. Both read
-from the same global tables; request organization does not filter their data.
-Authentication policy at the API boundary remains separate from data ownership.
-Resolve operation authorization before runtime integration.
+The flat GraphQL queries are `providerTemplates`, `providerTemplate(id)`, and
+`modelTemplate(providerTemplateId, id)`. Verified organization membership is required.
+Catalog rows remain global. Provider search uses the shared filter and ordering inputs,
+including case-insensitive partial matching with `name: { ilike: "%name%" }`.
+The default page has 20 providers and the repository caps pages at 100. Cursor bindings
+include the verified member, filters, and ordering.
+
+`ProviderTemplate.models` returns a complete collection without pagination arguments.
+Its pageInfo has false next/previous flags. Model identity remains the provider/model
+pair. Results include only models with effective API-key readiness and defaults accepted
+by the current text-model configuration contract. Missing or ineligible model lookups
+return null. Providers remain visible when their eligible collection is empty.
+
+Provider and model summaries use database projections. Full defaults, source references,
+pricing evidence, and model-info recipes load only when requested, once per returned node.
+Reads use the request database authority and perform no upstream calls or writes.
 
 The model table references its provider template with cascade deletion. No
 organization-owned provider or model has a foreign key to templates, so removing
@@ -341,3 +350,26 @@ Catalog references are provenance only. No template write API is introduced.
 
 See [table definitions](https://github.com/Midwess/compallm/wiki/Database-schema-Provider-templates)
 and the [API contract](https://github.com/Midwess/compallm/wiki/Provider-contract).
+
+## Typed catalog storage
+
+Provider `authentication` maps authentication methods to their configuration.
+Model `operations` maps each supported text operation to its endpoint path. These maps
+replace separately stored method/operation lists and their matching configuration maps.
+Provenance source records use `reference` for a URL or plain source label. Model-info
+repository/documentation recipes use `reference`; API recipes use `url`.
+
+The one-to-one `provider_template_research` and `provider_model_template_research` tables
+retain detailed `gemini_*` and `openrouter_*` metadata. Operational field status and the
+source references used by readiness/pricing constraints stay with their templates.
+Research records retain the previous authentication/operation order so rollback restores
+all catalog facts. Rollback rejects a metadata-key collision instead of overwriting it.
+
+Core owns template entities and the JSON structures for authentication, endpoints,
+operations, capabilities, limits, effort mappings, billing, source references, resolution
+plans, and research records. Unknown capability values remain null. Prices retain exact
+decimal serialization. Flexible conditions and native reference payloads retain their
+upstream JSON within named metadata/research structures.
+
+A new migration preserves catalog identities, prices, source-index relationships,
+research content, and readiness results. The earlier catalog migration remains immutable.
