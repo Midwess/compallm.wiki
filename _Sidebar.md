@@ -42,6 +42,9 @@
   - [Form ownership and submission](https://github.com/Midwess/compallm/wiki/Portal-form)
   - [Shared input validation](https://github.com/Midwess/compallm/wiki/Portal-validation)
 
+- [Defuse](https://github.com/Midwess/compallm/wiki/Defuse)
+  - [Elastic durability](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
+
 **Reference**
 
 - [Database schema](https://github.com/Midwess/compallm/wiki/Database-schema)
