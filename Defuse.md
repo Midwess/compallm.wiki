@@ -19,3 +19,27 @@ This policy avoids forcing several independent durability barriers for each buff
 A successful explicit sync establishes a durability boundary; a successful ordinary write does not. Crashes can lose acknowledged edits that have not crossed a completed boundary. The ten-second interval schedules work and is not a maximum loss-window guarantee: active operations and storage latency can delay completion.
 
 [Elastic configuration and flows](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
+
+## Decision: persistent file-content trees
+
+Each file has a root describing its logical byte sequence. Immutable SlateDB pages contain frame slices, zero-filled ranges, or child references with cumulative byte lengths. Binary search follows those lengths to locate a range in O(log N) tree traversal, then visits the pieces needed by the read. Pages contain at most 256 entries. An edit replaces its affected pages and ancestors while sharing unchanged pages.
+
+Physical frames remain 32 KiB. A piece may expose only part of a frame. Frame IDs identify separate descriptors containing their segment location, original authentication identity, digest, rolling checksum and published reference count. Moving a frame inside a file preserves its authentication identity. Segment repacking updates its descriptor without rewriting the tree.
+
+The broker reads archived pages through shared SlateDB values and the existing bounded weak record cache. Search does not deserialize a second tree. Active views retain their backing allocations. Elastic caches frame bytes and bounded operation plans; it has no persistent file-tree cache.
+
+Every read asks the broker for authorization and a captured view. Plans describe unique physical transfers and ordered slices. Highly fragmented ranges use bounded continuation plans; Elastic rejects a continuation whose file revision changed. A repeated frame is decoded once within each plan.
+
+Ordinary writes retain positional semantics. Replacing three bytes with one byte in an editor means writing the shifted suffix and resizing the file. Elastic recognizes unchanged frames at new offsets using rolling checksums and BLAKE3 confirmation. Matching starts at the existing alignment, follows a discovered shift, and limits unsuccessful scanning. Unmatched bytes become new padded frames. Source reuse is restricted to broker-authorized frames of the same file view.
+
+Draft publication tracks logical edits independently of page changes. Independent same-length edits can merge. Conflicting byte ranges remain conflicts; concurrent length changes are rejected conservatively. Storage-layout compaction does not change the user-content revision.
+
+The unified flush plan can require Elastic to rebuild nearby fragmented content before upload. Selected work is mandatory for that plan. Regions are limited to 128 KiB, with at most eight tasks, 1 MiB of source bytes and 64 distinct source frames per flush. The broker selects regions with at least eight pieces when rebuilding reduces their count by at least half. Elastic reports encoded sizes and checksums before the broker issues checksum-bound upload URLs. Stale source mappings supersede cleanup instead of overwriting newer edits.
+
+Background reclamation removes unreachable tree pages and zero-reference descriptors in batches of at most 256 records. Its current conservative collector defers while drafts protect inodes or writes hold admission, and skips a mark set larger than 65,536 nodes. Segment deletion separately checks active draft roots and bases. Inactive files can remain fragmented until a client flush supplies the content work.
+
+Protocol 24 and metadata format DFV12 require matching binaries and a fresh development volume. Performance acceptance requires paired benchmarks of the shared-view implementation. Preliminary simulations do not establish the warm p95 regression budget.
+
+[Elastic read, write and flush flows](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
+
+The shared-view implementation passes native and WASM checks and core integration scenarios. A paired local probe exceeded the 5% warm p95 performance budget for reads and overwrites; that acceptance gate remains unmet. The data structure supports the required reuse, but this does not establish parity with fixed slots.

@@ -30,15 +30,15 @@ File sync retains file-scoped history checks even when the underlying metadata p
 
 The broker persistence request used by Elastic is independent of `broker.ignore_fsync`, so the Elastic writer’s automatic persistence cycle cannot become a no-op because that broker option is enabled. Ordinary broker Flush/Fsync requests retain their broker-level configuration semantics.
 
-## Writer and uploader handoff
+## Reads, writes and upload plans
 
-The active writer registers frames, stages bytes and confirms a ready prefix. The uploader consumes that confirmed prefix while later appends can continue. Registered but unconfirmed frames are excluded from normal upload work; the broker cannot finalize a segment until its registered frames are ready. A short confirmed prefix can wait until it reaches the multipart boundary without reading unfinished cache data.
+Each read obtains a broker plan, including when the content is cached locally. The plan identifies the current file view, authorized source frames and ordered byte slices. Elastic stores no file-tree cache. It decodes each distinct frame once per plan and assembles the requested bytes. Continuation plans handle highly fragmented ranges and must retain the captured content revision.
 
-Interrupted-edit recovery runs when explicitly resuming a saved draft. It checks the local bytes, syncs recovered data when needed and finishes or fails the interrupted edit. Ordinary upload progress does not take over confirmation from a live writer.
+`BeginWrite` admits a positional range and reserves output frame IDs and the tree-page IDs needed to accept that write. This keeps post-admission cache eviction from moving tree-ID allocation into a one-way completion. The response also supplies bounded matching signatures. Elastic first compares existing alignment, then searches for shifted full-frame matches with rolling checksums and BLAKE3 confirmation. Unsuccessful search is limited to 128 KiB; each candidate checksum considers at most four signatures. New bytes are padded to 32 KiB, encoded, stored locally and reported through `EndWrite`. Large preparation batches use the existing parallel execution path.
 
-Whole-cache publication reconciliation runs for an initial or changed connection/draft scope, explicit drain boundaries and failures. Successful background uploads continue from broker-owned part records instead of restarting reconciliation on every progress pass. Publication, ETag reporting and lost-response recovery remain broker-authoritative. Notifications and queues remain bounded; no application mutex is added.
+`BeginFlush` returns the authoritative work plan. It may require nearby frame slices to be combined into new frames. Elastic prepares exactly those outputs, reports their encoded sizes and checksums, then obtains upload authorization through the same response model. It cannot omit required cleanup or substitute another layout. A failed or cancelled plan remains retryable. The broker supersedes cleanup if newer edits changed its sources.
 
-File and directory synchronization track in-memory changed/durable generations. A clean file skips another sync. A newer generation cannot inherit an older in-flight flush’s success. Cancellation or failure leaves the required generation dirty. Reopened files start conservatively dirty so recovery does not assume unproven durability.
+Compaction processes bounded regions within the existing cache and execution budgets. GC reclaims obsolete storage after the broker publishes replacement references and old protections expire. Files without an active client may retain fragmentation.
 
 ## Failure and shutdown
 
@@ -46,4 +46,4 @@ A cancelled explicit sync can be retried. A local persistence failure is retaine
 
 Graceful runtime shutdown settles accepted edits and persists dirty work before background services stop. `Elastic::close` also persists before releasing its uploader and broker session. Keep the host executor and I/O adapters alive until shutdown completes. Process termination or dropping the runtime future is not a graceful durability boundary.
 
-Broker protocol version 18 carries buffered content and explicit persistence requests, with interrupted-edit confirmation excluded from ordinary upload work. Broker and Elastic binaries must use matching protocol versions.
+Broker protocol version 24 carries tree-slice read plans, shifted-frame matching signatures and unified preparation/upload plans. Broker and Elastic binaries must use matching protocol versions.
