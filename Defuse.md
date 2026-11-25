@@ -28,6 +28,8 @@ Physical frames remain 32 KiB. A piece may expose only part of a frame. Frame ID
 
 The broker reads archived pages through shared SlateDB values and the existing bounded weak record cache. Search does not deserialize a second tree. Active views retain their backing allocations. Elastic caches frame bytes and bounded operation plans; it has no persistent file-tree cache.
 
+A retained cursor seeks once and keeps at most sixteen shared page views while walking adjacent pieces. Editing uses a bounded path stack and reads archived or pending shared nodes directly. Only replacement arrays are materialized. Coalescing compacts its input buffer in place; serialization reserves the page size, and publication omits intermediate pages that are no longer reachable from the resulting root. Identical replacement pieces retain their existing node IDs.
+
 Every read asks the broker for authorization and a captured view. Plans describe unique physical transfers and ordered slices. Highly fragmented ranges use bounded continuation plans; Elastic rejects a continuation whose file revision changed. A repeated frame is decoded once within each plan.
 
 Ordinary writes retain positional semantics. Replacing three bytes with one byte in an editor means writing the shifted suffix and resizing the file. Elastic recognizes unchanged frames at new offsets using rolling checksums and BLAKE3 confirmation. Matching starts at the existing alignment, follows a discovered shift, and limits unsuccessful scanning. Unmatched bytes become new padded frames. Source reuse is restricted to broker-authorized frames of the same file view.
@@ -42,4 +44,4 @@ Protocol 24 and metadata format DFV12 require matching binaries and a fresh deve
 
 [Elastic read, write and flush flows](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
 
-The shared-view implementation passes native and WASM checks and core integration scenarios. A paired local probe exceeded the 5% warm p95 performance budget for reads and overwrites; that acceptance gate remains unmet. The data structure supports the required reuse, but this does not establish parity with fixed slots.
+The shared-view implementation passes native and WASM checks and core integration scenarios. Tree-only probes show fewer allocations and lower lookup, scan and edit costs. End-to-end overwrite p95 remains variable and has not met the 5% regression budget; that acceptance gate remains unmet. The data structure supports the required reuse, but this does not establish parity with fixed slots.
