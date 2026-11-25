@@ -25,6 +25,8 @@ Both decoders reject unknown fields, unknown roles, malformed JSON, and truncate
 
 ### Tools and tool choice
 
+The shared request vocabulary represents tool arrays as `ToolsStarted`, one `Tool(ToolDefinition)` per entry, and `ToolsEnded`. Decoders enter the array and call `parse_next` for each tool instead of collecting declarations in a vector. Encoders write the boundaries and serialize each borrowed tool separately. Empty arrays retain both boundaries. Tool strings and schema text remain owned; nested tool calls and other collections keep their existing representations.
+
 Tool declarations use the native shape of each format. Chat nests the function definition under a type of function; Responses keeps name, description, parameters, and strict at the top level of the entry. Parameters and schemas keep their JSON text, so a decoded schema is written back unchanged. tool_choice accepts auto, none, required, and one named function, which Chat writes as a nested function object and Responses writes as a flat name. parallel_tool_calls is carried as a boolean.
 
 ### Reasoning
