@@ -36,6 +36,14 @@ Each read obtains a broker plan, including when the content is cached locally. T
 
 `BeginWrite` admits a positional range and reserves output frame IDs and bounded completion capacity. Tree nodes use content hashes and need no ID reservation. Optional hashes start dedup checks in the broker without delaying admission; final candidates arrive with EndWrite. Existing alignment and shifted full-frame matching use rolling checksums and BLAKE3 confirmation. New bytes are padded to 32 KiB, encoded and cached locally before EndWrite is sent.
 
+Write admission keeps its queued, sent and cancelled states under a short mutex; reactivation cannot turn a sent write back into queued work. Cancellation stops unsent work while dispatched writes retain their completion rules. State changes do not allocate replacement Arc payloads.
+
+Frame hashes are stored in a vector indexed by aligned input position. Matching uses bounded exact-lookup hash maps with at most four source candidates per rolling checksum. A window digest is calculated at most once per matching step, and aligned windows reuse admission hashes. The whole-write retry fingerprint remains separate from frame-content hashes. Full 32 KiB chunks retain shared input bytes through compression; shorter chunks alone require padding allocation. BeginWrite uses borrowed encoding on initial submission and retries.
+
+Writes of at least 512 KiB calculate hashes on the existing bounded CPU backend. Matching also uses that backend when a smaller input can trigger a shifted-frame scan. CPU work shares execution memory and concurrency limits with frame encoding; cancellation does not release its permits before dispatched work stops. Local frame synchronization still precedes EndWrite.
+
+Failed writes use a separate cleanup deadline. Unsubmitted frames become disposable through slot metadata without reopening files. If EndWrite may have reached the broker, cleanup cancels and checks its operation status before releasing cached bytes; ambiguous or completed operations keep their payload protection.
+
 The broker applies EndWrite through tracked workers while continuing request intake. Overlapping edits preserve order, and dependent reads and flushes wait for the operations they cover. Missing dedup results are retained without a flush-time requery. Existing verified frames can be reused across files in the same volume/key domain. Flush aliases let the local cache serve matching content without copying or redownloading its payload.
 
 Each commit first calls PrepareCommit to seal the draft and merge logical edits. Final flush work uses the merged view. If another publication changes preparation preconditions, Elastic prepares and flushes again, up to eight attempts. Other drafts remain usable. Logical provenance is separate from physical compaction, allowing independent edits through unambiguous length changes while competing same-gap insertions remain conflicts.
