@@ -2,6 +2,38 @@
 
 [Defuse architecture](https://github.com/Midwess/compallm/wiki/Defuse)
 
+## Native 9P mounts
+
+`elastic-cli mount` runs in the foreground. The CLI connects to the broker with the mounting user’s numeric IDs. A local FUSE filesystem uses a private Unix socket to issue 9P2000.L requests to Elastic. Linux needs FUSE 3, and macOS needs macFUSE.
+
+```sh
+mkdir -p ~/mnt/elastic
+elastic-cli mount --broker wss://files.example.com ~/mnt/elastic
+elastic-cli stats ~/mnt/elastic
+elastic-cli flush ~/mnt/elastic
+elastic-cli unmount ~/mnt/elastic
+```
+
+Run `elastic-cli config init --broker wss://files.example.com` to create
+`~/.elastic/config.toml`. The file holds the broker, identity, cache budget,
+controller settings, timeouts and mount defaults. Use `config set` for common
+settings, edit the TOML for other fields, and use `config show` to see the
+effective configuration. `--config PATH` selects a different file. Mount flags
+override those settings for one run.
+
+On macOS 15.4 or later, use `elastic-cli mount --fuse-backend fskit MOUNTPOINT`
+to mount without a kernel extension. FSKit support requires macFUSE 5.3.3 or
+later. Use macFUSE 5.5 or later on macOS 27 for its FSKit read fixes. Enable
+macFUSE under **System Settings → General → Login Items & Extensions → File
+System Extensions** and run the mount as your logged-in user.
+[macFUSE backends](https://github.com/macfuse/macfuse/wiki/FUSE-Backends)
+
+Run the mount in its own terminal. The mount directory must be empty. `--read-only` serves published data. `stats --no-stream` takes one sample, and `--json` emits structured output. Stats include process CPU and RSS, local cache occupancy, cloud transfer totals and flush status.
+
+The content cache lives under the system temporary directory by default. The default disk budget is 1 GB. The CLI keeps draft recovery proofs in `~/.elastic/mounts` so the next writable mount can reopen the same draft. Keep temporary cache files until outstanding writes have flushed if you need to recover local content after a crash.
+
+The CLI checks for new writes every ten seconds by default. A flush uploads the new content and waits for broker persistence. Unmounting runs a final flush. To publish changes for other clients, run `elastic-cli unmount --publish MOUNTPOINT`. Publication waits until the mount has stopped sending 9P requests.
+
 ## Configuration
 
 ```toml
