@@ -6,17 +6,18 @@ Draft edits remain private until explicit commit. A flush can make a draft recov
 
 ## Decision: buffered Elastic writes with explicit durability
 
-Elastic acknowledges ordinary content writes after encoded data and descriptors have been written to the host storage adapter and EndWrite has been submitted; broker staging can complete asynchronously. These acknowledgements do not promise durable persistence. Elastic sends buffered content requests so the broker does not wait for a separate WAL flush at every content transition. The broker WAL remains enabled for its existing recovery responsibilities.
+Elastic acknowledges ordinary writes after staging their content in the local
+cache and making it available to readers. Native files and browser OPFS use
+buffered I/O for this path. Request limits and execution memory bound in-flight
+work. The disk cache grows with stored frames. Reclaim removes cached frames
+that can be downloaded again and retains frames needed by drafts.
 
-Explicit sync, synchronous write acknowledgement, automatic writer flushing and graceful shutdown use one ordered persistence path: wait for admitted content edits, flush local files and directory entries, drain segment uploads, then persist broker metadata. The writer task schedules dirty persistence every ten seconds by default. Flush failures remain visible and prevent later writes from succeeding silently.
-
-The active writer owns readiness confirmation. The uploader streams only confirmed prefixes; interrupted-edit validation remains in explicit draft resume. File and directory synchronization reuses completed durable generations until new writes occur.
-
-This policy avoids forcing several independent durability barriers for each buffered write. It follows the filesystem distinction between accepting bytes and guaranteeing persistence. Buffering remains bounded by the existing request, execution-memory, metadata and cache limits.
-
-`sync_writes` makes successful mutations wait for persistence. `ignore_fsync` makes client flush/sync calls skip persistence. Both default to false and cannot be enabled together. Automatic persistence, commit and graceful shutdown still persist when client sync is ignored.
-
-A successful explicit sync establishes a durability boundary; a successful ordinary write does not. Crashes can lose acknowledged edits that have not crossed a completed boundary. The ten-second interval schedules work and is not a maximum loss-window guarantee: active operations and storage latency can delay completion.
+Stable NFS writes and NFS `COMMIT` sync the affected file in the local cache
+and record its staged edits in the recovery journal. Explicit Elastic sync and
+CLI flush finish object uploads and wait for broker persistence. The CLI
+schedules background uploads 30 seconds after changes first become pending by
+default. Publication seals and publishes the draft after the required uploads
+complete.
 
 [Elastic configuration and flows](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
 

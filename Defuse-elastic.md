@@ -4,7 +4,7 @@
 
 ## Native 9P mounts
 
-`elastic-cli mount` runs in the foreground. The CLI connects to the broker with the mounting user’s numeric IDs. A local FUSE filesystem uses a private Unix socket to issue 9P2000.L requests to Elastic. Linux needs FUSE 3, and macOS needs macFUSE.
+`elastic-cli mount` runs in the foreground. The CLI connects to the broker with the mounting user’s numeric IDs. FUSE mounts use a private Unix socket to issue 9P2000.L requests to Elastic. Linux uses FUSE 3. On macOS, the FUSE backend uses macFUSE.
 
 ```sh
 mkdir -p ~/mnt/elastic
@@ -31,10 +31,12 @@ System Extensions** and run the mount as your logged-in user.
 
 Run the mount in its own terminal. The mount directory must be empty. `--read-only` serves published data. `stats --no-stream` takes one sample, and `--json` emits structured output. Stats include process CPU and RSS, local cache occupancy, cloud transfer totals and flush status.
 
-The content cache lives under the system temporary directory by default. The default disk budget is 1 GB. The CLI keeps draft recovery proofs in `~/.elastic/mounts` so the next writable mount can reopen the same draft. Keep temporary cache files until outstanding writes have flushed if you need to recover local content after a crash.
+The content cache lives under the system temporary directory by default. It
+grows as writes and reads add frames. The CLI keeps draft recovery proofs in
+`~/.elastic/mounts` so the next writable mount can reopen the same draft.
 
 The mount prints its broker identity, flush interval, and publication setting.
-Automatic flush runs every six seconds when there are pending writes. Change
+Automatic flush waits 30 seconds after changes first become pending. Change
 the interval with `elastic-cli config set --flush-interval SECONDS` before
 mounting. A flush uploads new content and persists the draft.
 
@@ -48,29 +50,64 @@ A clean unmount or Ctrl+C publishes by default. Use `elastic-cli unmount
 `elastic-cli config set --publish-on-unmount false` before mounting to make draft
 retention the default.
 
-## Configuration
+## macOS NFS mounts
 
-```toml
-[elastic]
-sync_writes = false
-ignore_fsync = false
-flush_interval_secs = 10
-```
+`elastic-cli mount --backend nfs MOUNTPOINT` runs a localhost NFSv3 server using
+`nfsserve`. The CLI invokes macOS’s `mount_nfs` through `sudo`. The NFS adapter
+calls Elastic directly and uses the same draft, cache,
+flush, and publication commands as a FUSE mount. Each NFS export serves the
+volume root.
 
-`sync_writes = false` acknowledges writes without a forced local cache flush or a durability wait at every broker content transition. Encoded bytes and descriptors still pass through the local I/O adapter; Elastic does not retain an unbounded RAM write queue. Reads can observe accepted edits before persistence.
+Build with `cargo build --locked --release -p elastic-cli --no-default-features`
+to use NFS without the macFUSE library. Pass `--backend nfs --nfs-serve-only` to
+run the export in the foreground and run the printed mount command in a
+different terminal.
 
-`sync_writes = true` delays successful mutation acknowledgements until local data is flushed, pending segment uploads are drained and broker metadata is persisted. The owner can combine completed concurrent writes behind a persistence fence. Per-writer ordering and the configured concurrency/memory limits remain in effect.
+The listener binds to loopback and accepts one mount handshake per export.
+The mount is interruptible. macOS can detach it after the server remains
+unresponsive for 30 seconds once macOS has reported the outage.
+File handles are scoped to that export. All requests use the mount’s configured
+broker identity. Buffered writes return `UNSTABLE`. A stable write or NFS
+`COMMIT` syncs the affected file’s cache data. Edits still staged locally are
+also recorded in the recovery journal. The CLI uploads draft content on its
+background schedule. `elastic-cli flush` waits for uploads and broker
+persistence, and `elastic-cli publish` publishes the draft.
 
-`ignore_fsync = false` honors `Elastic::flush`, `sync_all` and `sync_data`. When true, those client calls skip persistence. Cancellation, handle validation and previously recorded fatal flush errors still apply. It does not disable automatic persistence, commit or graceful shutdown. Combining it with synchronous writes is rejected.
+The adapter reuses up to 64 cached write handles and expires them after five
+seconds of inactivity. Permission changes, unlink, rename replacement, and draft publication
+invalidate the affected handles. Directory attributes and volume usage can
+also be cached for up to one second.
 
-`flush_interval_secs` is configurable, defaults to ten seconds and must be at least five seconds when loaded from TOML. Run `Elastic::run` continuously to drive the writer, uploads and automatic flushes.
+Run `elastic-cli reclaim MOUNTPOINT` to free space used by finished cache
+frames. The web client exposes `reclaimCache()` and a **Reclaim cache space**
+toolbar action. Reclaim keeps frames needed by drafts and their recovery
+journals. Published content can be downloaded again when read. The host
+filesystem or browser applies its own storage limits.
 
 ## Persistence flow
 
-1. The writer stops starting new edits at a durability fence and settles admitted edits.
-2. Local cache flush waits for pending reservations and syncs file/directory generations not covered by a completed flush. Concurrent callers can share that flush; newer writes remain dirty.
-3. Upload draining finalizes available content and completes required transfers.
-4. The broker persists metadata and checks the relevant restart-history obligation before acknowledging success.
+Native and browser clients buffer ordinary writes in their local cache. Reads
+can observe staged edits immediately. Elastic batches native positional I/O
+and uses OPFS access handles in the browser. The host handles routine cache
+writeback. Draft resume can replay existing single-record and grouped write
+journals from earlier clients.
+
+1. A file sync or draft persistence request settles admitted edits and submits the staged changes it covers.
+2. Elastic syncs dirty staging files once per batch, then uploads the required content to object storage. The active draft retains its local frame cache until publication finalizes the uploaded objects.
+3. The broker persists metadata and checks the relevant restart-history obligation before acknowledging success.
+
+Run `Elastic::run` continuously to drive the writer and uploads. The CLI
+schedules draft persistence based on its configured mount interval.
+
+The web app flushes a file import after 62 MiB of staged data, or after six
+seconds once at least 32 MiB is staged. It syncs the file at the end of the import.
+
+After staging, Elastic can encode upload frames in the background and keep a
+bounded cache of the results. The uploader checks the cache for each frame in
+the broker’s upload plan. Encoded frames rebuilt on a cache miss go directly
+into the upload part, where the uploader can reuse them for retries. Elastic
+validates the encoded sizes and checksums before sending a part. The broker
+prepares descriptor updates in parallel and stages the flush report together.
 
 File sync retains file-scoped history checks even when the underlying metadata persistence is global. Global flush covers the client’s pending history obligations. Neither operation commits or publishes the draft.
 
@@ -100,8 +137,10 @@ Compaction processes bounded regions within the existing cache and execution bud
 
 ## Failure and shutdown
 
-A cancelled explicit sync can be retried. A local persistence failure is retained and later writes and syncs report failure. An automatic or synchronous-acknowledgement flush failure terminates the writer; callers do not receive successful synchronous acknowledgements for that failed cycle.
+A cancelled explicit sync can be retried. The CLI reports background flush
+failures in the mount log and stats. A graceful CLI unmount persists or
+publishes the draft according to its settings. `Elastic::close` settles
+admitted edits and releases the broker session. Clients can call
+`Elastic::persist` or publish the draft before closing.
 
-Graceful runtime shutdown settles accepted edits and persists dirty work before background services stop. `Elastic::close` also persists before releasing its uploader and broker session. Keep the host executor and I/O adapters alive until shutdown completes. Process termination or dropping the runtime future is not a graceful durability boundary.
-
-Broker protocol version 25 carries optional early hashes, pre-commit preparation, tree-slice reads, cache aliases and unified preparation/upload plans. Frame authentication is DFR6 and independent of file identity; metadata requires DFV13 and a fresh volume. Broker and Elastic binaries must match. Elastic stores no operation journal; reconnect remains supported, but unflushed process-crash recovery is not promised.
+Broker protocol version 25 carries optional early hashes, pre-commit preparation, tree-slice reads, cache aliases and unified preparation/upload plans. Frame authentication is DFR6 and independent of file identity. Metadata requires DFV13 and a fresh volume. Broker and Elastic binaries must match. Local draft recovery requires the same cache and the draft’s resume token. A completed local journal group can be replayed even if its upload had not started.
