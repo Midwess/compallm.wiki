@@ -43,3 +43,20 @@ GC persists root scans, mark work and sweep cursors in epochs, processing at mos
 Protocol 25, metadata DFV13, nodes DFN1, frames DFR6 and local frame cache DFRAME07 require matching binaries and a fresh volume. Native and WASM checks, cross-file deduplication, shifted concurrent merge and a 1 GiB stress scenario verify the main flows. Five alternating release pairs measured median read p95 155 us versus 161 us and overwrite p95 10.49 ms versus 10.14 ms for fixed slots, within the aggregate 5% gate. Overwrite p50 increased from 5.05 ms to 5.47 ms. Local-fixture measurements under uncontrolled host load do not guarantee production latency.
 
 [Elastic read, write and flush flows](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
+
+## Broker on Railway Serverless
+
+The broker image loads `config/production.toml`. Set these variables on the broker service in Railway to override its background intervals, in seconds. Unset variables use the TOML values and broker defaults. The broker validates the resulting configuration at startup.
+
+| Railway variable | Value | Background work |
+| --- | --- | --- |
+| `DEFUSE_BROKER_MANIFEST_POLL_INTERVAL_SECS` | `1800` | Poll the SlateDB manifest |
+| `DEFUSE_BROKER_METADATA_MAINTENANCE_INTERVAL_SECS` | `1800` | Poll compaction and run SlateDB garbage collection |
+| `DEFUSE_BROKER_DRAFT_CLEANUP_INTERVAL_SECS` | `1800` | Clean up expired drafts |
+| `DEFUSE_BROKER_COMMIT_RECEIPT_CLEANUP_INTERVAL_SECS` | `1800` | Clean up expired commit receipts |
+| `DEFUSE_BROKER_RECLAIM_HOT_SCAN_MIN_INTERVAL_SECS` | `1800` | Wait between scans triggered by changes |
+| `DEFUSE_BROKER_RECLAIM_SCAN_PAGE_MIN_INTERVAL_SECS` | `1800` | Wait before continuing a reclamation scan |
+
+Production uses a 15-second metadata checkpoint interval and a 1-second WAL flush interval. Reclamation can take longer with the Railway settings, especially across multiple scan pages. Keep the WAL volume mounted so the broker can recover on wake.
+
+With Serverless enabled, Railway can suspend the broker after outbound traffic stops. Connected clients send heartbeats. To verify sleep, disconnect clients and check deployment status in Railway. Once the deployment is `SLEEPING`, request `/health` and open a client to confirm recovery. [Railway Serverless](https://docs.railway.com/deployments/serverless)
