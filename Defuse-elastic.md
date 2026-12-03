@@ -11,6 +11,7 @@ mkdir -p ~/mnt/elastic
 elastic-cli mount --broker wss://files.example.com ~/mnt/elastic
 elastic-cli stats ~/mnt/elastic
 elastic-cli flush ~/mnt/elastic
+elastic-cli publish ~/mnt/elastic
 elastic-cli unmount ~/mnt/elastic
 ```
 
@@ -32,7 +33,20 @@ Run the mount in its own terminal. The mount directory must be empty. `--read-on
 
 The content cache lives under the system temporary directory by default. The default disk budget is 1 GB. The CLI keeps draft recovery proofs in `~/.elastic/mounts` so the next writable mount can reopen the same draft. Keep temporary cache files until outstanding writes have flushed if you need to recover local content after a crash.
 
-The CLI checks for new writes every ten seconds by default. A flush uploads the new content and waits for broker persistence. Unmounting runs a final flush. To publish changes for other clients, run `elastic-cli unmount --publish MOUNTPOINT`. Publication waits until the mount has stopped sending 9P requests.
+The mount prints its broker identity, flush interval, and publication setting.
+Automatic flush runs every six seconds when there are pending writes. Change
+the interval with `elastic-cli config set --flush-interval SECONDS` before
+mounting. A flush uploads new content and persists the draft.
+
+`elastic-cli publish MOUNTPOINT` publishes the active draft and opens a fresh
+draft on the same mount. Omit the mount point to publish every writable mount
+started by the current user. The mount pauses filesystem requests while the
+broker publishes and reports success or an error in the foreground log.
+
+A clean unmount or Ctrl+C publishes by default. Use `elastic-cli unmount
+--keep-draft MOUNTPOINT` to save the draft for the next mount, or set
+`elastic-cli config set --publish-on-unmount false` before mounting to make draft
+retention the default.
 
 ## Configuration
 
