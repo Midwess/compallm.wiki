@@ -67,11 +67,13 @@ The listener binds to loopback and accepts one mount handshake per export.
 The mount is interruptible. macOS can detach it after the server remains
 unresponsive for 30 seconds once macOS has reported the outage.
 File handles are scoped to that export. All requests use the mount’s configured
-broker identity. Buffered writes return `UNSTABLE`. A stable write or NFS
-`COMMIT` syncs the affected file’s cache data. Edits still staged locally are
-also recorded in the recovery journal. The CLI uploads draft content on its
-background schedule. `elastic-cli flush` waits for uploads and broker
-persistence, and `elastic-cli publish` publishes the draft.
+broker identity. Successful NFS `WRITE` replies report `FILE_SYNC` after
+buffering the data. That reply does not guarantee that the write survives a
+crash, and clients may omit `COMMIT`. An explicit NFS `COMMIT` still syncs the
+affected file's cached bytes and records pending edits in the recovery journal.
+The CLI uploads draft content on its background schedule. `elastic-cli flush`
+waits for uploads and broker persistence, and `elastic-cli publish` publishes
+the draft.
 
 The adapter reuses up to 64 cached write handles and expires them after five
 seconds of inactivity. Permission changes, unlink, rename replacement, and draft publication
