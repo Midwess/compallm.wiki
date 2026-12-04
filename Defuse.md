@@ -21,6 +21,22 @@ complete.
 
 [Elastic configuration and flows](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
 
+## Decision: broker-owned metadata revisions
+
+The broker issues opaque revision numbers for cacheable metadata. Elastic sends
+its cached revision when revalidating attributes, names, directory pages,
+symlink targets, or volume usage. The broker checks access before comparing
+revisions and returns either an unchanged result or the replacement value and
+revision. A missing name is a cacheable value. Directory page revisions cover
+both the listing and the inode attributes returned with it.
+
+Mutation replies include the affected inode IDs and their new revisions. The
+broker saves those revisions with the mutation receipt so a retry can replay
+the same invalidations. Publication reports carry revisions by page, and an
+asynchronous write completion carries the changed inode's revision. Elastic
+invalidates the affected cache entries without reading them. Changes made by
+other clients become visible when the cached entry revalidates after its TTL.
+
 ## Decision: content-addressed file trees and shared frames
 
 Each file has an immutable physical-layout root and a logical-provenance root in SlateDB. Nodes use domain-separated BLAKE3 identities over canonical DFN1 archives. Branch summaries hold logical lengths and fragmentation evidence. Binary search locates an offset in O(log N); retained cursors walk adjacent pieces without repeated root searches.

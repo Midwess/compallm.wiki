@@ -75,14 +75,22 @@ persistence, and `elastic-cli publish` publishes the draft.
 
 The adapter reuses up to 64 cached write handles and expires them after five
 seconds of inactivity. Permission changes, unlink, rename replacement, and draft publication
-invalidate the affected handles. Directory attributes and volume usage can
-also be cached for up to one second.
+invalidate the affected handles. NFS uses the shared Elastic metadata cache.
 
 Run `elastic-cli reclaim MOUNTPOINT` to free space used by finished cache
 frames. The web client exposes `reclaimCache()` and a **Reclaim cache space**
 toolbar action. Reclaim keeps frames needed by drafts and their recovery
 journals. Published content can be downloaded again when read. The host
 filesystem or browser applies its own storage limits.
+
+## Metadata reads
+
+Fresh metadata is served from Elastic's in-memory cache. A stale entry retains
+its revision so the next read can revalidate it in one broker request. Local
+mutation replies mark the affected entries stale without starting a refresh.
+Cache entries are scoped to the broker connection and the active draft view.
+`read_revision_capacity` bounds the cache entry count and `read_cache_ttl_ms`
+sets the freshness window.
 
 ## Persistence flow
 
