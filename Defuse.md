@@ -51,12 +51,14 @@ The broker image loads `config/production.toml`. Set these variables on the brok
 
 | Railway variable | Value | Background work |
 | --- | --- | --- |
-| `DEFUSE_BROKER_MANIFEST_POLL_INTERVAL_SECS` | `1800` | Poll the SlateDB manifest |
-| `DEFUSE_BROKER_METADATA_MAINTENANCE_INTERVAL_SECS` | `1800` | Poll compaction and run SlateDB garbage collection |
 | `DEFUSE_BROKER_DRAFT_CLEANUP_INTERVAL_SECS` | `1800` | Clean up expired drafts |
 | `DEFUSE_BROKER_COMMIT_RECEIPT_CLEANUP_INTERVAL_SECS` | `1800` | Clean up expired commit receipts |
 | `DEFUSE_BROKER_RECLAIM_HOT_SCAN_MIN_INTERVAL_SECS` | `1800` | Wait between scans triggered by changes |
 | `DEFUSE_BROKER_RECLAIM_SCAN_PAGE_MIN_INTERVAL_SECS` | `1800` | Wait before continuing a reclamation scan |
+
+Keep the production SlateDB manifest poll interval at 5 seconds. The writer uses the manifest to see when compaction frees space. At 256 level-zero tables in a metadata segment, SlateDB waits for compaction before it can flush that segment again.
+
+`DEFUSE_BROKER_METADATA_MAINTENANCE_INTERVAL_SECS` is optional and controls SlateDB garbage collection only. Compaction uses SlateDB's default schedule.
 
 Production uses a 15-second metadata checkpoint interval and a 1-second WAL flush interval. Reclamation can take longer with the Railway settings, especially across multiple scan pages. Keep the WAL volume mounted so the broker can recover on wake.
 
