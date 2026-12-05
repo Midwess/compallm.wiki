@@ -71,13 +71,40 @@ broker identity. Successful NFS `WRITE` replies report `FILE_SYNC` after
 buffering the data. That reply does not guarantee that the write survives a
 crash, and clients may omit `COMMIT`. An explicit NFS `COMMIT` still syncs the
 affected file's cached bytes and records pending edits in the recovery journal.
-The CLI uploads draft content on its background schedule. `elastic-cli flush`
-waits for uploads and broker persistence, and `elastic-cli publish` publishes
-the draft.
+Elastic reuses the admitted NFS record buffer for the write payload. The local
+cache on macOS and Linux appends a batch of interleaved frame descriptors and
+payload slices in one vectored write. The cache indexes the batch once and
+releases the receive buffer when the write completes. The batch footer and
+checksum let recovery skip incomplete appends.
+For a warm, aligned 1 MiB WRITE in one RPC fragment, macOS can receive the
+payload directly into its frame positions in a preallocated cache segment.
+The frame headers and checksum footer are written after the payload arrives.
+Mapped segments use a separate filename prefix and the same batch records and
+`COMMIT` behavior. A client that predates mapped segments cannot recover
+locally pending edits from them.
+Elastic assigns `mtime` and `ctime` when it accepts a buffered write and reports
+them with the pending file size. The write carries its timestamp through journal
+recovery and broker submission, so draining the buffer does not change its
+reported `mtime`. Explicit `mtime` updates run after earlier buffered writes to
+that file.
+Elastic hashes, compresses, and encrypts frames during upload preparation,
+after local staging. The CLI uploads draft content on its background schedule.
+`elastic-cli flush` waits for uploads and broker persistence, and
+`elastic-cli publish` publishes the draft.
 
 The adapter reuses up to 64 cached write handles and expires them after five
-seconds of inactivity. Permission changes, unlink, rename replacement, and draft publication
-invalidate the affected handles. NFS uses the shared Elastic metadata cache.
+seconds of inactivity. For `SETATTR`, it uses the broker's before-and-after
+attributes to keep the write handle when ownership stays the same and no write
+permission bits were removed. Unlink, rename replacement, and draft publication
+invalidate affected handles. NFS uses the shared Elastic metadata cache.
+
+The NFS adapter uses the public [Midwess nfsserve fork](https://github.com/Midwess/nfsserve)
+at a pinned Git revision. Metadata operations use at most one foreground broker
+request in the ordinary path. `SETATTR` checks its change-time guard under the
+inode lock and returns the original and resulting attributes. Create, remove,
+rename, and link replies carry the directory snapshots from the mutation. A
+cached read can avoid a broker call. Draining pending writes, reopening content
+handles, and retrying a failed request may still require separate exchanges.
 
 Run `elastic-cli reclaim MOUNTPOINT` to free space used by finished cache
 frames. The web client exposes `reclaimCache()` and a **Reclaim cache space**
@@ -153,4 +180,4 @@ publishes the draft according to its settings. `Elastic::close` settles
 admitted edits and releases the broker session. Clients can call
 `Elastic::persist` or publish the draft before closing.
 
-Broker protocol version 25 carries optional early hashes, pre-commit preparation, tree-slice reads, cache aliases and unified preparation/upload plans. Frame authentication is DFR6 and independent of file identity. Metadata requires DFV13 and a fresh volume. Broker and Elastic binaries must match. Local draft recovery requires the same cache and the draft’s resume token. A completed local journal group can be replayed even if its upload had not started.
+Broker and Elastic binaries must match protocol version 42. Frame authentication is DFR6 and independent of file identity. Metadata uses DFV18. Local draft recovery requires the same cache and the draft’s resume token. Elastic reads journal entries written before version 41; for those entries, the broker assigns the write timestamp when applying the write.

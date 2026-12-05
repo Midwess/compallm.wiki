@@ -11,9 +11,13 @@ cache and making it available to readers. Native files and browser OPFS use
 buffered I/O for this path. Request limits and execution memory bound in-flight
 work. The disk cache grows with stored frames. Reclaim removes cached frames
 that can be downloaded again and retains frames needed by drafts.
+Buffered writes carry the timestamp Elastic reported when it accepted the
+write. The broker applies that timestamp when it stages the write and preserves
+any newer inode change time.
 
-Stable NFS writes and NFS `COMMIT` sync the affected file in the local cache
-and record its staged edits in the recovery journal. Explicit Elastic sync and
+NFS `WRITE` reports `FILE_SYNC` after buffering. An explicit NFS `COMMIT` syncs
+the affected file in the local cache and records its staged edits in the
+recovery journal. Explicit Elastic sync and
 CLI flush finish object uploads and wait for broker persistence. The CLI
 schedules background uploads 30 seconds after changes first become pending by
 default. Publication seals and publishes the draft after the required uploads
