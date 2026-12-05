@@ -235,10 +235,14 @@ nullable base URL, and non-secret headers. Missing, account-specific, or
 non-HTTP endpoints remain null until configured. The original seed has ten such
 providers, including Azure, AWS Bedrock, and Cloudflare account-specific routes.
 
-`logo_path` stores a root-relative path such as `/assets/providers/openai.svg`.
-Artwork is downloaded to `portal/public/assets/providers`, served from the application origin,
-and available in Storybook previews. The manifest records source URLs, revisions, attribution,
-and checksums. Brand aliases may share artwork; local services use identified service artwork.
+The fresh database catalog seed copies each provider's YAML `logoUrl` into
+`catalog_providers.logo_url` and exposes it to Portal as `logoUrl`. Bundled artwork
+lives in `portal/static/assets/providers` and is available in Storybook previews.
+The browser resolves `/assets/providers/openai.svg` against the Portal origin and
+uses absolute HTTP(S) URLs as written. Portal does not proxy remote logos. The
+bundled catalog uses local paths only and assigns a generic icon when provider
+artwork is unavailable. The artwork manifest records source URLs, revisions,
+attribution, and checksums. Providers under the same brand may share artwork.
 Protocol family is a catalog hint and does not select the operation of every model.
 
 Model defaults include the exact `upstream_model_id`, optional `display_name`, description, supported text operations,
