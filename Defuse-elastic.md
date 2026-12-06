@@ -34,8 +34,8 @@ On macOS, the same CLI runs a loopback NFSv3 server and mounts the volume root
 with `mount_nfs` through `sudo`. Pass `mount --nfs-serve-only MOUNTPOINT` to
 start the server and print the mount command. Stable `WRITE` and NFS `COMMIT`
 checkpoint locally. Aligned writes can use mapped buffers. The mount uses
-`nolocks`: the pinned server has no NLM support, and kernel-level locking
-acceptance is outstanding.
+`locallocks`: macOS coordinates advisory byte-range locks between processes
+on that mount. Separate mounts can still lock, edit, and publish the same file.
 
 ## Browser clients
 
@@ -63,5 +63,5 @@ Commit so the client can resolve its receipt before publishing again. Reclaim
 keeps blocks needed by the local view, retained drafts, and in-flight reads.
 The host filesystem or browser enforces its own capacity limits.
 
-The wire protocol is version 53. Use a fresh cache for the local draft format.
+The wire protocol is version 54. Use a fresh cache for the local draft format.
 Native and browser adapters both use the caller-driven filesystem.

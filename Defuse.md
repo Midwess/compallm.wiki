@@ -38,6 +38,10 @@ plaintext digests let physical repacking move ciphertext without changing file
 identity or the logical comparison used for publication. Draft bases and read,
 upload, and checkpoint protections keep referenced storage live through retries.
 
+Advisory locks are local to an Elastic client or macOS mount. The broker has
+no advisory lock operations. It uses its own transaction locks when applying
+metadata changes and checks publication conflicts against the published view.
+
 Inode IDs are full ULIDs. Use matching clients and broker on a fresh volume and
 cache. See [Elastic durability](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
 for adapter behavior and configuration.
