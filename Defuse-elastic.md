@@ -37,6 +37,19 @@ checkpoint locally. Aligned writes can use mapped buffers. The mount uses
 `locallocks`: macOS coordinates advisory byte-range locks between processes
 on that mount. Separate mounts can still lock, edit, and publish the same file.
 
+## Local reads on native clients
+
+For a locally staged file, Elastic remembers which byte ranges lie together in
+each cache block. A read can copy its requested bytes from a read-only file
+mapping. The OS manages the resident pages. If the mapping is unavailable, the
+client reads the same range from the block file.
+
+The range index evicts individual entries. A resident extent record can still
+locate the data while its block reader remains open. Overwrites, hole punches
+and truncation invalidate affected ranges. Reopening the draft rebuilds this
+index on demand from the staging database. Published reads continue to use the
+broker’s read plan.
+
 ## Browser clients
 
 The browser recovers its local draft from the same exclusive OPFS namespace.

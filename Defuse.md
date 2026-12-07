@@ -9,9 +9,10 @@ edits to the broker through explicit Flush or Commit.
 A filesystem operation runs in its caller. An edit updates the visible inode,
 name, or extent records and appends its replay record in one redb transaction.
 Writes finish their immutable frame appends before committing references to them.
-Reads pin their frames for the duration of the read. The cache stores packed
-32 KiB frames with CRC32C and can open another block while existing blocks have
-active writers.
+Reads pin frames while resolving their locations. A native read of an indexed
+local range holds the backing block open until the copy finishes. The cache
+stores packed 32 KiB frames with CRC32C and can open another block while
+existing blocks have active writers.
 
 A checkpoint syncs the referenced frames and advances the durable edit boundary.
 Reopen rolls back edits beyond that boundary. An initialized client can stage
