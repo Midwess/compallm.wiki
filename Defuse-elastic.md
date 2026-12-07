@@ -44,6 +44,11 @@ each cache block. A read can copy its requested bytes from a read-only file
 mapping. The OS manages the resident pages. If the mapping is unavailable, the
 client reads the same range from the block file.
 
+For mapped reads of 512 KiB through 1 MiB, the native client copies the data
+into a reusable reply buffer. The buffer becomes available when the last reader
+releases its bytes. Each process keeps up to four idle buffers, 4 MiB in total.
+Concurrent replies can use additional memory while their readers hold them.
+
 The range index evicts individual entries. A resident extent record can still
 locate the data while its block reader remains open. Overwrites, hole punches
 and truncation invalidate affected ranges. Reopening the draft rebuilds this
