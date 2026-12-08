@@ -104,6 +104,8 @@ Gateway owns authentication, allowances, and usage attribution. Core owns domain
 
 The caller owns socket acquisition, TLS termination, admission limits, timeouts, and shutdown. Router tracks tasks in JoinSet; long-lived callers must reap results through join_next. Dropping Router aborts tracked tasks. This scaffold handles one HTTP/1 header block per connection, not a general keep-alive request loop.
 
+Router registers a database handle with the worker world, so the schedule can reach the catalog when it resolves and authorizes the model. The API hands its own connection to the listener, which passes it to every router worker.
+
 Model and route persistence exist. Inference, protocol translation, and fallback remain unimplemented; no provider set or capability coverage is selected. The LLM handler recognizes the provider endpoints, keeps the detected protocol with the connection, and checks the credential against that protocol, but it does not read the request body yet. Further stage names in the diagram are illustrative.
 
 The independent adapter provides incremental request/response translators with reusable storage and resumable I/O. [Standard OpenAI](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs) and Anthropic requests are text-only. [Compatible Chat tools/reasoning](https://github.com/Midwess/compallm/wiki/Llm-router-compatible-openai-requests) live in the sibling copenai protocol. Response/SSE and production stores remain unimplemented. See [stream contracts](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation). The root router reads the request decoder of that crate from the detected protocol.
