@@ -104,9 +104,9 @@ Gateway owns authentication, allowances, and usage attribution. Core owns domain
 
 The caller owns socket acquisition, TLS termination, admission limits, timeouts, and shutdown. Router tracks tasks in JoinSet; long-lived callers must reap results through join_next. Dropping Router aborts tracked tasks. This scaffold handles one HTTP/1 header block per connection, not a general keep-alive request loop.
 
-Router registers a database handle with the worker world, so the schedule can reach the catalog when it resolves and authorizes the model. The API hands its own connection to the listener, which passes it to every router worker.
+Router registers a database handle with the worker world, so the schedule can reach the catalog when it verifies the key and later resolves the model. The API hands its own connection to the listener, which passes it to every router worker.
 
-Model and route persistence exist. Inference, protocol translation, and fallback remain unimplemented; no provider set or capability coverage is selected. The LLM handler recognizes the provider endpoints, keeps the detected protocol with the connection, and checks the credential against that protocol, but it does not read the request body yet. Further stage names in the diagram are illustrative.
+Model and route persistence exist. Inference, protocol translation, and fallback remain unimplemented; no provider set or capability coverage is selected. The LLM handler recognizes the provider endpoints, keeps the detected protocol with the connection, and verifies the credential against the database, but it does not read the request body yet. Further stage names in the diagram are illustrative.
 
 The independent adapter provides incremental request/response translators with reusable storage and resumable I/O. [Standard OpenAI](https://github.com/Midwess/compallm/wiki/Llm-router-openai-request-codecs) and Anthropic requests are text-only. [Compatible Chat tools/reasoning](https://github.com/Midwess/compallm/wiki/Llm-router-compatible-openai-requests) live in the sibling copenai protocol. Response/SSE and production stores remain unimplemented. See [stream contracts](https://github.com/Midwess/compallm/wiki/Llm-router-stream-adaptation). The root router reads the request decoder of that crate from the detected protocol.
 
@@ -120,7 +120,11 @@ The [Anthropic Messages request codecs](https://github.com/Midwess/compallm/wiki
 
 The LLM handler reads the request target and recognizes the provider endpoints: `/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/api/chat`, and the Gemini model actions `/v1beta/models/{model}:generateContent` and `:streamGenerateContent`, which also appear under `/v1/models/`. The target may be an origin-form path or an absolute URI, and its query string does not change the endpoint. The recognized endpoint names the protocol, and the connection keeps it, so the request decoder of that protocol is one step from the connection.
 
-The header frame reads the credential and checks it against the detected protocol. The Chat Completions and Responses paths accept a bearer token, the Anthropic Messages path accepts its API key or a bearer token, and the Gemini path accepts its API key or a bearer token. A request that carries the credential of another protocol, or more than one credential, is rejected. The handler answers 404 for a target that names no endpoint, 405 for a known endpoint that arrives with another method, 401 for a missing or unusable credential, and 501 for a request that passes all three, because it does not read the body yet.
+The header frame reads the credential of the detected protocol. The Chat Completions and Responses paths accept a bearer token, the Anthropic Messages path accepts its API key or a bearer token, and the Gemini path accepts its API key or a bearer token. A request that carries the credential of another protocol, or more than one credential, is rejected.
+
+The credential is a gateway key, and the router looks it up in the database. The lookup joins the key with its member, the organization, and the user, and it accepts the key only when the key is not revoked, not expired, and all three are active. The organization and the user of the key stay untrusted until the row and those checks agree.
+
+The handler answers 404 for a target that names no endpoint, 405 for a known endpoint that arrives with another method, 401 for a missing or unusable credential, 503 for a failed lookup, and 501 for a request that passes all of them, because it does not read the body yet.
 
 HTTP integrations must supply a borrowed-write target compatible with AsyncWrite and own network cancellation and response commitment. No inference endpoint is provided by the adapter.
 
