@@ -49,7 +49,13 @@ for adapter behavior and configuration.
 
 ## Broker metadata writes
 
-One writer drains a queue of 256 commands in arrival order. It combines up
+Each volume has one metadata writer. The writers share a dedicated Tokio
+runtime with one worker thread. Client graph reads run on the main runtime.
+When the writer takes a commit and finds the queue empty, it yields once
+to let other commits join the batch. It drains queued work immediately
+and runs tree GC commands alone.
+
+Each writer drains a queue of 256 commands in arrival order. It combines up
 to 64 adjacent metadata requests into one atomic SlateDB write, using up to
 1 MiB of keys and values already in the queue. A larger request runs alone,
 as does a write that needs tree reclamation markers.
@@ -75,6 +81,23 @@ seconds for space. The broker returns `Busy` if that wait expires. Draft
 staging can wait until the operation deadline. Cancellation ends the wait
 for a slot. Once admitted, the writer finishes the command even if the
 client disconnects.
+
+## Graph reads
+
+Before opening a graph snapshot, the broker waits for any active cache
+publication to finish. It checks the publication generation again after
+opening the snapshot. If the generation changed, the snapshot reads mutable
+records directly from SlateDB.
+
+Concurrent graph readers can share a lookup for the same inode or directory
+entry. Each reader checks that the cached version is visible in its snapshot.
+The writer retains published inodes and names in the bounded prefetch cache
+so readers can reuse them after the memtable retires. A graph read that loads
+a record from a larger SST block retains just the record. A write replaces
+or invalidates the retained value before replying.
+
+For a cursor update, the broker checks the inode and its parent links
+against the session's held IDs before looking up directory cookies.
 
 ## Segment uploads
 
