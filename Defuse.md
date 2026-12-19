@@ -99,25 +99,16 @@ Part URLs have a 72-hour lifetime, subject to credential expiry. Signed reads
 use a separate cache keyed by segment and exact byte range. Storage reuses
 each read URL for up to five minutes of its 15-minute lifetime.
 
+Storage signs direct PUTs immediately. A multipart cache miss starts a
+creation request immediately. Elastic uploads directly to storage.
+If the provider explicitly refuses creation with HTTP 429, HTTP 503 or
+`SlowDown`, storage retries that request with backoff.
+
 The target is the volume's multipart request count in the last minute,
-bounded between 128 and 1,024 ready entries. Storage paces refill according
-to that demand, with a minimum rate that tapers from 16 to four starts per
-30 seconds as the pool fills. Waiting flushes take priority. At most two
-background creations run at once per endpoint.
-
-Each broker shares a budget across volumes using the same S3 endpoint.
-Four initial slots allow 20 starts per second across direct PUT tickets and
-multipart creations. A direct ticket releases its slot after signing.
-Elastic uploads directly to storage.
-
-Storage evaluates multipart creation latency in five-second windows with
-at least four samples. Two consecutive windows above twice the moving mean
-halve concurrency. Two healthy windows add one slot up to 16. HTTP 429 and
-503 trigger immediate backoff with jitter. If multipart traffic goes quiet,
-foreground demand can restore one slot every ten seconds up to four.
-
-Storage spaces out starts and stops replenishing after 15 minutes without
-an upload reservation request. Active volumes start replacing unused uploads
+bounded between 128 and 1,024 ready entries. One background worker per
+volume prepares reservations consecutively until it reaches the target.
+Refill stops after 15 minutes without a multipart reservation request.
+Active volumes start replacing unused uploads
 15 minutes before the 24-hour cutoff. Storage aborts expired uploads.
 The multipart sweep handles abandoned reservations after a crash.
 
