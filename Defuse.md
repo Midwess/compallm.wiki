@@ -58,8 +58,17 @@ The writer stops the batch at a different command type or a request that
 reads or writes a key changed earlier in the batch. It checks each request's
 reads and returns validation errors to that caller. The accepted requests
 share a sequence number. The writer updates the record cache before replying.
-The background WAL worker persists applied writes. A crash can lose an
-acknowledged write before the next WAL sync.
+SlateDB passes each batch to the local WAL in sequence order and applies
+it to the memtable. The WAL queues the shared rows in memory. Its background
+worker groups appends up to 1 MiB, writes them to disk and syncs at the
+configured batch count or time interval. A larger batch runs alone.
+Checkpoint callers wait for the worker's durable sequence asynchronously.
+A crash can lose an acknowledged write before the next WAL sync.
+
+SlateDB counts queued WAL bytes and memtables toward its 256 MiB unflushed
+memory threshold. At that threshold, SlateDB can pause new writes until
+storage catches up. Broker health reports queued bytes as `wal_queued_bytes`
+and entries awaiting sync as `wal_unsynced_entries`.
 
 When the queue fills, metadata writes and ordinary commits wait up to five
 seconds for space. The broker returns `Busy` if that wait expires. Draft
