@@ -115,8 +115,14 @@ The multipart sweep handles abandoned reservations after a crash.
 Allow at least 96 hours before the provider cleans up incomplete uploads.
 Increase that window to cover the oldest cached reservation plus the full
 draft recovery window if drafts can resume later. Check both server defaults
-and bucket lifecycle rules. The local RustFS Compose setting is
-`RUSTFS_API_STALE_UPLOADS_EXPIRY=96h`.
+and bucket lifecycle rules.
+
+Local development and benchmarks use the `chrislusf/seaweedfs:4.58` Docker
+image in single-node mode. Compose creates `defuse-dev` without a bucket
+lifecycle rule. The broker sweeps abandoned multipart uploads. The local
+S3 endpoint is `http://127.0.0.1:9200`. The benchmark containers use
+`http://seaweedfs:8333`. Each Compose project stores objects and filer
+metadata together on its own `seaweedfs-data` volume.
 
 ## Broker on Railway Serverless
 
