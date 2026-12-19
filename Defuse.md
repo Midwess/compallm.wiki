@@ -47,6 +47,26 @@ Inode IDs are full ULIDs. Use matching clients and broker on a fresh volume and
 cache. See [Elastic durability](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
 for adapter behavior and configuration.
 
+## Broker metadata writes
+
+One writer drains a queue of 256 commands in arrival order. It combines up
+to 64 adjacent metadata requests into one atomic SlateDB write, using up to
+1 MiB of keys and values already in the queue. A larger request runs alone,
+as does a write that needs tree reclamation markers.
+
+The writer stops the batch at a different command type or a request that
+reads or writes a key changed earlier in the batch. It checks each request's
+reads and returns validation errors to that caller. The accepted requests
+share a sequence number. The writer updates the record cache before replying.
+The background WAL worker persists applied writes. A crash can lose an
+acknowledged write before the next WAL sync.
+
+When the queue fills, metadata writes and ordinary commits wait up to five
+seconds for space. The broker returns `Busy` if that wait expires. Draft
+staging can wait until the operation deadline. Cancellation ends the wait
+for a slot. Once admitted, the writer finishes the command even if the
+client disconnects.
+
 ## Multipart upload reservations
 
 Storage starts a pool on the first upload in a volume. It keeps up to 128 unused
