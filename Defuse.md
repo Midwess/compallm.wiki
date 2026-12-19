@@ -67,33 +67,45 @@ staging can wait until the operation deadline. Cancellation ends the wait
 for a slot. Once admitted, the writer finishes the command even if the
 client disconnects.
 
+## Segment uploads
+
+When the maximum encoded size of all pending frames on a page fits in 8 MiB,
+storage reserves a unique segment and signs a single PUT with `If-None-Match: *`.
+Elastic sends the encoded bytes with `Content-MD5` and reports the ETag and
+layout. Commit checks the object size and ETag against the report. If a PUT
+reply was lost, resume checks the object key. An existing object without a
+reported layout stays available for cleanup and the retry gets a fresh key.
+
 ## Multipart upload reservations
 
-Storage starts a pool on the first upload in a volume. It keeps up to 128 unused
-multipart uploads, shared across users of that volume. Each holds a unique
-segment reservation. Flush takes the oldest valid reservation, records it on
-one draft and returns the part URLs that Elastic needs. A cache miss creates
-an upload on demand. Resuming a draft signs fresh URLs for its existing upload.
+Larger pages use multipart uploads. The first multipart request starts a
+pool per volume, shared across users. Each entry holds a unique segment
+reservation. Flush takes the oldest valid entry and binds it to one draft.
+On a miss, storage creates the upload on demand. Resume signs new URLs for
+the existing multipart upload.
 
-With static credentials, storage prepares 32 part URLs per reservation and
+With static credentials, storage prepares four part URLs per reservation and
 signs extra parts on demand. Temporary credentials require signing at use.
 Part URLs have a 72-hour lifetime, subject to credential expiry. Signed reads
 use a separate cache keyed by segment and exact byte range. Storage reuses
 each read URL for up to five minutes of its 15-minute lifetime.
 
-Volumes on the same endpoint share a creation budget within the broker process.
-Waiting flushes take priority. The limit starts at four concurrent creations,
-grows by one after 30 healthy seconds up to 16, and halves on throttling or a
-latency spike above twice the moving average. Throttling pauses creation with
-exponential backoff and jitter. At most two background creations run at once.
+The target is the volume's multipart request count in the last minute,
+bounded between 128 and 1,024 ready entries. Storage paces refill according
+to that demand, with a minimum rate that tapers from 16 to four starts per
+30 seconds as the pool fills. Waiting flushes take priority. At most two
+background creations run at once per endpoint.
 
-| Ready uploads in the volume | Background starts per 30 seconds |
-| --- | ---: |
-| 0 to 31 | 16 |
-| 32 to 63 | 12 |
-| 64 to 95 | 8 |
-| 96 to 127 | 4 |
-| 128 | 0 |
+Each broker shares a budget across volumes using the same S3 endpoint.
+Four initial slots allow 20 starts per second across direct PUT tickets and
+multipart creations. A direct ticket releases its slot after signing.
+Elastic uploads directly to storage.
+
+Storage evaluates multipart creation latency in five-second windows with
+at least four samples. Two consecutive windows above twice the moving mean
+halve concurrency. Two healthy windows add one slot up to 16. HTTP 429 and
+503 trigger immediate backoff with jitter. If multipart traffic goes quiet,
+foreground demand can restore one slot every ten seconds up to four.
 
 Storage spaces out starts and stops replenishing after 15 minutes without
 an upload reservation request. Active volumes start replacing unused uploads
