@@ -47,6 +47,45 @@ Inode IDs are full ULIDs. Use matching clients and broker on a fresh volume and
 cache. See [Elastic durability](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
 for adapter behavior and configuration.
 
+## Multipart upload reservations
+
+Storage starts a pool on the first upload in a volume. It keeps up to 128 unused
+multipart uploads, shared across users of that volume. Each holds a unique
+segment reservation. Flush takes the oldest valid reservation, records it on
+one draft and returns the part URLs that Elastic needs. A cache miss creates
+an upload on demand. Resuming a draft signs fresh URLs for its existing upload.
+
+With static credentials, storage prepares 32 part URLs per reservation and
+signs extra parts on demand. Temporary credentials require signing at use.
+Part URLs have a 72-hour lifetime, subject to credential expiry. Signed reads
+use a separate cache keyed by segment and exact byte range. Storage reuses
+each read URL for up to five minutes of its 15-minute lifetime.
+
+Volumes on the same endpoint share a creation budget within the broker process.
+Waiting flushes take priority. The limit starts at four concurrent creations,
+grows by one after 30 healthy seconds up to 16, and halves on throttling or a
+latency spike above twice the moving average. Throttling pauses creation with
+exponential backoff and jitter. At most two background creations run at once.
+
+| Ready uploads in the volume | Background starts per 30 seconds |
+| --- | ---: |
+| 0 to 31 | 16 |
+| 32 to 63 | 12 |
+| 64 to 95 | 8 |
+| 96 to 127 | 4 |
+| 128 | 0 |
+
+Storage spaces out starts and stops replenishing after 15 minutes without
+an upload reservation request. Active volumes start replacing unused uploads
+15 minutes before the 24-hour cutoff. Storage aborts expired uploads.
+The multipart sweep handles abandoned reservations after a crash.
+
+Allow at least 96 hours before the provider cleans up incomplete uploads.
+Increase that window to cover the oldest cached reservation plus the full
+draft recovery window if drafts can resume later. Check both server defaults
+and bucket lifecycle rules. The local RustFS Compose setting is
+`RUSTFS_API_STALE_UPLOADS_EXPIRY=96h`.
+
 ## Broker on Railway Serverless
 
 The broker image loads `config/production.toml`. Set these variables on the broker service in Railway to override its background intervals, in seconds. Unset variables use the TOML values and broker defaults. The broker validates the resulting configuration at startup.
