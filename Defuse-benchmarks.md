@@ -281,6 +281,32 @@ The combined run made 90.7% fewer SST GETs overall. Its first publication still 
 
 All attempted PUTs succeeded. The proxy recorded 747 GET queue expirations in the baseline and 732 with all three settings enabled, including retries. Both runs had zero mismatches on completed reads and zero graph errors. The baseline logged two WAL garbage collection cancellations and the combined run logged one. Both brokers shut down cleanly. Two earlier baseline attempts and one combined attempt stopped during startup with OS error 22.
 
+### Commit latency and peak memory
+
+Two 1,500-client runs matched Elastic and broker events by commit attempt. The runner buffered trace output in RAM and issued a separate bucket HEAD once per second through the forwarded S3 endpoint. The broker sampled memory about every 250 ms. Times cover successful publications. The Commit RPC spans client submission through receipt of the report. Object verification runs concurrently with frame accounting.
+
+| Measurement | Baseline | All three cache settings |
+| --- | ---: | ---: |
+| Clients completing both publications | 1,500 | 1,494 |
+| First flush / commit mean, s | 12.32 / 5.11 | 15.81 / 8.72 |
+| Second flush / commit mean, s | 7.87 / 3.96 | 9.09 / 5.12 |
+| First Commit RPC mean / p95, ms | 42 / 128 | 60 / 183 |
+| Second Commit RPC mean / p95, ms | 60 / 129 | 57 / 204 |
+| Mean broker handler, ms | 37.7 | 53.3 |
+| Mean replay / verification HEAD / publication apply, ms | 2.6 / 31.2 / 2.9 | 5.6 / 40.4 / 4.9 |
+| Commit RPCs over one second | 24 | 21 |
+| Of those, majority spent verifying the object | 16 | 20 |
+| SST GETs through writes / full run | 70 / 12,024 | 0 / 1,122 |
+| Peak broker RSS during writes / verification, MiB | 608 / 822 | 603 / 620 |
+
+The broker checks the uploaded object's size and ETag with HEAD before publishing. This accounted for over half of 36 of the 45 slow RPCs. In the combined run all 20 verification-dominated calls overlapped one independent bucket check that took 1.16 seconds. The slowest combined RPC spent 2.14 of 2.16 seconds verifying the object. These timings include scheduling and the local forwarding path. They cannot isolate SeaweedFS processing time.
+
+The longest baseline RPC took 16.58 seconds. Its handler ran for 33 ms. Another 16.55 seconds elapsed between handler completion and Elastic processing the response. The external RSS sampler also missed 17.82 seconds around that request. The broker sampler and a separate heartbeat kept running. The trace leaves broker response queuing, socket delivery and client scheduling inside the same interval. No matched publication retried a conflict.
+
+Peak memory varied more with the overlap of pending writes and verification than the cache size alone would explain. At the 822 MiB baseline peak, 1,493 requests were active, the block cache held 51 MiB and the WAL queue held 186 MiB. At the 620 MiB combined peak, those figures were 955 requests, 123 MiB and 10 MiB. About ten seconds into baseline verification, the WAL queue had drained and allocated heap had fallen from 935 to 409 MiB while the block cache grew. Queue bytes, allocator statistics and RSS measure different things and cannot be added. The earlier 821 MiB combined peak also occurred during verification.
+
+Both runs shut down cleanly. The baseline returned Busy on 208 verification lookups. The combined run lost six clients during unlink or rename and recorded 566 file read errors. Completed reads had zero mismatches. Two additional combined attempts retired the database after WAL cancellations and two baseline attempts stopped at startup with OS error 22. The longest observed local WAL file sync in the completed runs took 19.35 seconds. Separate trials writing traces directly to disk showed sampling gaps of several seconds. The table uses the buffered runs only.
+
 ### Storage and forwarding
 
 With a different proxy allowing 128 writes and 256 reads, two single-process runs completed 1,497 and 1,270 double publications. First flush and commit averaged 33.01 / 17.56 seconds and 25.19 / 14.20 seconds. Second flush and commit averaged 20.52 / 7.08 and 21.77 / 9.52 seconds. Broker RSS peaked at 828 and 531 MiB. Large-file verification returned HTTP 500 for 706 and 812 clients. SeaweedFS logged missing volumes. A separate high-concurrency forwarding test lost transport after 770 successful PUTs.
