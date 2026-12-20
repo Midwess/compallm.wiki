@@ -71,6 +71,11 @@ configured batch count or time interval. A larger batch runs alone.
 Checkpoint callers wait for the worker's durable sequence asynchronously.
 A crash can lose an acknowledged write before the next WAL sync.
 
+SlateDB freezes the active memtable when its estimated size reaches 16 MiB
+or a metadata checkpoint requests a flush. The background WAL worker syncs
+independently. On restart, the broker replays local WAL batches after the
+manifest's replay point, with a 512 MiB limit on decoded replay data.
+
 SlateDB counts queued WAL bytes and memtables toward its 256 MiB unflushed
 memory threshold. At that threshold, SlateDB can pause new writes until
 storage catches up. Broker health reports queued bytes as `wal_queued_bytes`
