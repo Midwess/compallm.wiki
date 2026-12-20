@@ -307,6 +307,29 @@ Peak memory varied more with the overlap of pending writes and verification than
 
 Both runs shut down cleanly. The baseline returned Busy on 208 verification lookups. The combined run lost six clients during unlink or rename and recorded 566 file read errors. Completed reads had zero mismatches. Two additional combined attempts retired the database after WAL cancellations and two baseline attempts stopped at startup with OS error 22. The longest observed local WAL file sync in the completed runs took 19.35 seconds. Separate trials writing traces directly to disk showed sampling gaps of several seconds. The table uses the buffered runs only.
 
+### Starting HEAD verification at EndFlush
+
+A temporary broker started verification after successfully staging the layout and ETag for a single PUT. It returned the EndFlush response while the HEAD request ran. Commit waited for an in-flight check or reused a successful result for the same lease, segment, size, frame count, inventory and ETag. The prototype retained one task per draft and used a 30-second age limit measured from the start of verification. Missing, expired, failed or mismatched checks used the regular commit path.
+
+Each 1,500-client trial assigned individual drafts to early or regular verification using a random bit of the draft ID. Both groups shared the broker and proxy. The two trials used production cache defaults and the three experimental cache settings respectively. Means and percentiles pool successful first and second publications within each group. Verification wait measures time spent at the verification call during commit, which overlaps frame accounting.
+
+| Measurement | Default, regular | Default, early | Combined, regular | Combined, early |
+| --- | ---: | ---: | ---: | ---: |
+| Publications | 1,547 | 1,446 | 1,493 | 1,490 |
+| Mean verification wait, ms | 26.01 | 8.03 | 13.95 | 1.13 |
+| Commit RPC mean / p95, ms | 75.35 / 101.93 | 57.45 / 33.99 | 22.23 / 54.80 | 7.64 / 15.59 |
+| First flush / commit mean, s | 13.41 / 8.07 | 12.89 / 7.43 | 16.95 / 8.99 | 16.50 / 8.89 |
+| Second flush / commit mean, s | 8.86 / 4.95 | 7.97 / 4.70 | 8.31 / 4.44 | 8.21 / 4.17 |
+| Mean total publish, s | 17.70 | 16.46 | 19.33 | 18.97 |
+
+Of 2,936 early checks, 2,757 were ready when needed, 38 were still running and 141 had expired. The 141 repeat HEAD calls added 4.8% to the early group's verification request count. The median time from layout acceptance to the verification step was 763 ms with the default cache and 581 ms with combined caching. The slowest default-cache early RPC took 11.79 seconds, including 11.69 seconds of replay and 17 ms of verification.
+
+Early verification reduced RPC p95 in both runs. The effect on total publish time remains uncertain. Approximate 95% intervals for the mean difference, early minus regular, were -2.57 to +0.08 seconds with default caching and -2.14 to +1.42 seconds with combined caching. These use client-clustered standard errors within one run per setting. The runs did not reproduce sustained multi-second HEAD delays.
+
+The default trial completed both publications for 1,493 clients and had zero read errors. The combined trial completed both for 1,483 clients and had 325 cancelled file reads. All attempted PUTs succeeded, and completed reads had zero mismatches. Both brokers logged WAL garbage collection cancellations and shut down cleanly. Three other attempts stopped during startup with OS error 22.
+
+Reusing a completed check assumes the object stays available and immutable until publication. The conditional PUT and broker reclamation pin protect against overwrites through Defuse and normal reclamation. External deletion after an early HEAD could still go undetected. The experiment leaves that storage guarantee open. A production implementation would need to release pending work when a draft ends, verify again on a new lease or restart, and bound speculative work for drafts that never commit. Multipart uploads require completion before checking the final object.
+
 ### Storage and forwarding
 
 With a different proxy allowing 128 writes and 256 reads, two single-process runs completed 1,497 and 1,270 double publications. First flush and commit averaged 33.01 / 17.56 seconds and 25.19 / 14.20 seconds. Second flush and commit averaged 20.52 / 7.08 and 21.77 / 9.52 seconds. Broker RSS peaked at 828 and 531 MiB. Large-file verification returned HTTP 500 for 706 and 812 clients. SeaweedFS logged missing volumes. A separate high-concurrency forwarding test lost transport after 770 successful PUTs.
