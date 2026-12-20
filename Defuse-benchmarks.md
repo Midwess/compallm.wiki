@@ -2,7 +2,7 @@
 
 [Defuse architecture](https://github.com/Midwess/compallm/wiki/Defuse)
 
-At 1,500 clients, the first flush averaged 25.98 seconds in one process. Two completed trials with 15 processes averaged 8.76 and 36.93 seconds. A third stopped when the broker's WAL stalled. Client scheduling, local checkpoints and the upload queue all affected latency. These trials leave sustained capacity and headroom for 2,000 clients open.
+At 1,500 clients, first publication averaged 8.58 seconds with seven durable Elastic transactions and 17.35 seconds with twelve. In the seven-transaction run, 1,496 clients finished both publications and 68 file reads were cancelled. [Shared-disk comparison](https://github.com/Midwess/compallm/wiki/Defuse-benchmarks#consolidated-elastic-transactions)
 
 ## What flush and commit store
 
@@ -195,30 +195,32 @@ The two redb subtotals account for 9.95 of 17.35 seconds on the first shared-dis
 
 Both trials completed every attempted PUT and shut down cleanly after the final metadata checkpoint. The shared trial lost 27 clients during unlink and 12 during rename. In the external trial, 3,267 GET attempts expired in the proxy queue and 448 connections closed early. Retries reduced the number of failures visible to clients. Successful reads had zero content mismatches. The longer external WAL queue and nearly identical write-phase duration limit the case for moving the WAL as a throughput improvement.
 
-### Which client writes could share a transaction?
+### Consolidated Elastic transactions
 
-The largest single candidate is the repeated checkpoint during commit. It accounted for 36.5% of first commit time on the shared disk and 36.1% with an external WAL. The benchmark calls `flush()` and then `commit()` with no intervening edits. A direct commit or a retry can follow a different path.
+Elastic made five durable redb writes during flush and two during commit for every successful publication in the 15-process repeat. The benchmark calls `flush()` followed by `commit()` with no intervening edits. A direct commit, a new write, a rebuilt frame or a retry can change the count. [Elastic durability](https://github.com/Midwess/compallm/wiki/Defuse-elastic#persistence-flow)
 
-The proposed changes target seven durable redb transactions for this workload, five during flush and two during commit. The table counts the current time inside the calls that would lose their separate transaction. Each merged transaction still has work to do. A new benchmark would have to measure the resulting latency.
+Both comparisons used the internal disk for Elastic and the broker WAL. Each column represents one instrumented run with 1,500 clients, a 16-write and 32-read proxy and the same file workload. The baseline included additional broker WAL timers. Scheduling and host load varied between runs.
 
-| Proposed change | Transactions removed | Shared first | External first | Shared second | External second |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Reuse an identical checkpoint | 1 | 2,448 ms | 1,591 ms | 498 ms | 208 ms |
-| Save the checked prefix with the commit attempt | 1 | 589 ms | 435 ms | 484 ms | 199 ms |
-| Remove upload indexes when confirming publication | 1 | 634 ms | 739 ms | 468 ms | 232 ms |
-| Clear old indexes and save a fresh submission with its initial checkpoint | 2 | 1,557 ms | 994 ms | 1,189 ms | 528 ms |
-| **Mean time in the five calls** | **5** | **5.23 s** | **3.76 s** | **2.64 s** | **1.17 s** |
+| Measurement | 12 transactions | 7 transactions |
+| --- | ---: | ---: |
+| Clients completing both publications | 1,461 | 1,496 |
+| First flush mean / p95, seconds | 10.65 / 38.64 | 6.05 / 18.34 |
+| First commit mean / p95, seconds | 6.71 / 26.60 | 2.54 / 9.62 |
+| Second flush mean / p95, seconds | 7.31 / 22.37 | 4.21 / 12.32 |
+| Second commit mean / p95, seconds | 2.76 / 11.88 | 1.77 / 8.17 |
+| First / second publication mean, seconds | 17.35 / 10.07 | 8.58 / 5.98 |
+| First / second time inside redb commits, seconds | 9.95 / 6.09 | 4.21 / 2.02 |
+| First / second Commit RPC mean, ms | 8 / 299 | 4 / 946 |
+| Write phase / verification, seconds | 174.10 / 80.01 | 158.30 / 70.12 |
+| Failed large / small reads | 0 / 0 | 5 / 63 |
+| Peak broker / aggregate client RSS, MiB | 553 / 5,451 | 649 / 6,555 |
+| Graph requests/s at 1,500 / 6,000 in flight | 32,948 / 41,206 | 38,945 / 44,259 |
 
-Across 1,500 first publications on each layout, the five calls together took a median of 2.03 seconds on the shared disk and 1.45 seconds with the external WAL. Their p95 was 24.14 and 15.24 seconds respectively. These percentiles use the sum for each publication.
+All 1,500 clients completed their first publication. Two clients cancelled during rename and two during unlink. The proxy completed all 2,996 PUTs. It recorded 726 GET queue expirations and 67 early disconnects across attempts. Clients reported 68 cancelled reads and zero mismatches among completed reads. Both graph stages finished without errors.
 
-**Recovery requirements for the proposal**
+The broker logged one WAL garbage collection cancellation and four metadata flush waits over 30 seconds. The writer queue peaked at one in health samples. The final metadata checkpoint reached sequence 21,606 and the broker exited cleanly.
 
-- Under the checkpoint lock, drain buffered writes, select the cutoff and sync staged frames. Reuse the checkpoint only if the stored cutoff and trusted frame clock match. Later edits or newly staged frames can change either value. Reopen rolls back edits beyond the cutoff and drops frame runs beyond the trusted clock.
-- Keep the broker bind and status check. For a matching finished prefix, save the current lease, manifest and attempt together before sending Commit. Preserve an existing attempt ID on retry. A lost reply requires that ID to recover the broker report. An independent flush still records completion before returning.
-- Adopt rebuilt frames before retiring the journal. In the success transaction, update published records, retire the submitted edits and remove the submission, projection and upload index. Truncate the spool only after the transaction succeeds. A restart between those steps must tolerate leftover unindexed bytes.
-- For a fresh draft, save the token and fixed cutoff before binding, even if the broker is offline. A resumed draft needs its existing projection and upload records. Keep the lease durable before the broker can auto-commit, retain the selected projection for replay, and sync ciphertext before saving its offsets and sending EndFlush.
-
-The proposal still needs crash and retry tests around these boundaries. Cover a buffered write between flush and commit, a lost publication reply, an interrupted spool reset, a broker rollback, auto-commit on disconnect and a second flush that rebuilds a fragmented frame.
+Recovery checks covered a lost commit reply, a buffered write between flush and commit, failed spool truncation followed by reopen, replay after losing the broker WAL, auto-commit on disconnect and a fragmented frame rebuilt across a restart.
 
 ### Storage and forwarding
 

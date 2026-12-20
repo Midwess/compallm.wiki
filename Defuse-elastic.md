@@ -76,6 +76,21 @@ release the namespace. A different namespace opens a separate client view.
 | Elastic Flush | Checkpoints a fixed prefix and submits it privately. |
 | Elastic Commit | Flushes its selected prefix and publishes it. |
 
+For a new draft, Elastic records the cutoff, frame clock and draft token
+and removes the old upload indexes in one durable redb transaction. It
+truncates the spool after the transaction succeeds. An interrupted reset
+runs again before binding the draft. A resumed upload keeps its saved
+projection and ciphertext index.
+
+When commit follows a finished flush, Elastic drains buffered writes and
+syncs staged frames. It reuses the checkpoint if both the edit cutoff and
+the trusted frame clock match. Elastic rebinds the draft and checks broker
+status. For a matching finished prefix, it stores the lease, manifest and
+commit attempt together before sending the request. A retry uses the saved
+attempt ID. After adopting rebuilt frames, Elastic confirms publication,
+retires the submitted journal entries and removes the upload indexes in
+one transaction before truncating the spool.
+
 A failed submission keeps its local edits. Retry an ambiguous commit through
 Commit so the client can resolve its receipt before publishing again. Reclaim
 keeps blocks needed by the local view, retained drafts, and in-flight reads.
