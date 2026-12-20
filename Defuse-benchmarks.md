@@ -256,6 +256,31 @@ Caching every flushed block used the full cache budget and cut write-phase SST G
 
 Each policy has one completed trial. Compaction started at different times, and the baseline had already completed writes before its first compaction output. The runs also differed in completed peer reads. These differences limit conclusions about latency and total GET counts. All four runs reported zero mismatches on completed reads and zero graph errors. Each broker logged one or two WAL garbage collection cancellations and shut down cleanly. Four additional attempts stopped early. One baseline and two scan attempts returned OS error 22 during startup, and a scan attempt retired the database after a WAL stall.
 
+### Combined SlateDB cache policies
+
+The combined trial enabled data block insertion on memtable flush, compaction output and dense frame accounting scans. A fresh baseline used the same temporary binary with the production defaults. Both runs used the shared internal disk, a 128 MiB block cache limit and 15 processes of 100 clients.
+
+| Measurement | Fresh baseline | All three enabled |
+| --- | ---: | ---: |
+| Clients completing both publications | 1,497 | 1,498 |
+| SST GETs through writes | 552 | 0 |
+| Data block hit rate through writes | 99.423% | 100% |
+| Block cache MiB at end of writes | 54.1 | 127.5 |
+| Compacted SSTs through writes / full run | 9 / 80 | 0 / 78 |
+| SST GETs through graph pressure | 12,642 | 1,177 |
+| First flush / commit mean, s | 9.78 / 4.49 | 10.03 / 4.40 |
+| Second flush / commit mean, s | 3.58 / 1.54 | 3.28 / 1.50 |
+| First Commit RPC mean / p95, ms | 35 / 98 | 139 / 1,153 |
+| Second Commit RPC mean / p95, ms | 77 / 85 | 33 / 77 |
+| First / second Commit RPCs over one second | 1 / 23 | 97 / 7 |
+| Write phase / verification, s | 160.0 / 87.3 | 136.2 / 77.9 |
+| Peak broker / aggregate client RSS, MiB | 574 / 5,159 | 821 / 5,699 |
+| Large / small cancelled reads | 8 / 32 | 65 / 90 |
+
+The combined run made 90.7% fewer SST GETs overall. Its first publication still had 97 Commit RPCs over one second despite zero SST GETs through writes. The baseline produced nine compacted SSTs by that point. Compaction timing, host scheduling and the number of completed reads varied across these two runs. One trial per policy leaves the cause of the latency and memory differences unresolved.
+
+All attempted PUTs succeeded. The proxy recorded 747 GET queue expirations in the baseline and 732 with all three settings enabled, including retries. Both runs had zero mismatches on completed reads and zero graph errors. The baseline logged two WAL garbage collection cancellations and the combined run logged one. Both brokers shut down cleanly. Two earlier baseline attempts and one combined attempt stopped during startup with OS error 22.
+
 ### Storage and forwarding
 
 With a different proxy allowing 128 writes and 256 reads, two single-process runs completed 1,497 and 1,270 double publications. First flush and commit averaged 33.01 / 17.56 seconds and 25.19 / 14.20 seconds. Second flush and commit averaged 20.52 / 7.08 and 21.77 / 9.52 seconds. Broker RSS peaked at 828 and 531 MiB. Large-file verification returned HTTP 500 for 706 and 812 clients. SeaweedFS logged missing volumes. A separate high-concurrency forwarding test lost transport after 770 successful PUTs.
