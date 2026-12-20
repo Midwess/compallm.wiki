@@ -21,15 +21,19 @@ request; if the base cannot be verified, the operation fails before staging.
 
 ## Submission and authorization
 
-Flush fixes a local prefix, checkpoints it, and attaches a private broker draft.
-It replays edits in order with their stable IDs, uploads signed parts, and records
-confirmed progress. Observed published bases include broker-authenticated proofs.
-The broker checks those proofs, authorization, and capacity during replay.
+Flush checkpoints a local prefix and attaches a private broker draft. Elastic
+sends the ordered edits with their stable IDs and frame metadata. The broker
+stores the manifest page and deduplication results in SlateDB. Elastic uploads
+the missing frames, reports their layout and ETags, and finishes the draft prefix.
 
-Commit flushes its selected prefix and compares its original, local, and current
-published states. Independent edits can merge. Conflicts retain local edits for
-inspection. Later edits remain local and any dependency on the submitted prefix
-must resolve to its confirmed result. The client saves the commit attempt before
+Commit pulls the published graph and checks the selected prefix. When the
+broker already has the finished prefix, Elastic reuses it. The broker replays
+the stored edits in memory, checks base proofs, authorization and capacity,
+and compares the original, local and current published states. It publishes
+the accepted changes and records the receipt. Independent edits can merge.
+Conflicts retain local edits for inspection. Later edits remain local and any
+dependency on the submitted prefix must resolve to its confirmed result.
+The client saves the commit attempt before
 sending it and checks its receipt after an ambiguous reply. An unverifiable
 outcome leaves publication unresolved.
 
@@ -45,7 +49,9 @@ metadata changes and checks publication conflicts against the published view.
 
 Inode IDs are full ULIDs. Use matching clients and broker on a fresh volume and
 cache. See [Elastic durability](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
-for adapter behavior and configuration.
+for adapter behavior and configuration. The
+[local benchmarks](https://github.com/Midwess/compallm/wiki/Defuse-benchmarks)
+measure client and broker time during flush and commit.
 
 ## Broker metadata writes
 

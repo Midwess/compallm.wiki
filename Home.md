@@ -19,6 +19,7 @@ Compallm is an organization workspace for using LLMs across providers, governing
 | Review role/group schema and query indexes | [Role and group storage](https://github.com/Midwess/compallm/wiki/Authorization-role-storage) |
 | Review proposed enterprise permission capabilities | [Capability catalog](https://github.com/Midwess/compallm/wiki/Authorization-capability-catalog) |
 | Understand Defuse write durability | [Defuse architecture](https://github.com/Midwess/compallm/wiki/Defuse) |
+| Diagnose Defuse flush and commit latency | [Defuse local benchmarks](https://github.com/Midwess/compallm/wiki/Defuse-benchmarks) |
 | Understand a feature's behavior and architecture | [Feature guide](https://github.com/Midwess/compallm/wiki/Feature-guide) |
 | Understand Router execution and plugins | [SEC execution](https://github.com/Midwess/compallm/wiki/Llm-router-sec) |
 | Drive request chunks through ECS stages | [Byte-stream orchestration](https://github.com/Midwess/compallm/wiki/Llm-router-orchestration) |

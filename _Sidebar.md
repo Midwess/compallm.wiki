@@ -44,6 +44,7 @@
 
 - [Defuse](https://github.com/Midwess/compallm/wiki/Defuse)
   - [Elastic durability](https://github.com/Midwess/compallm/wiki/Defuse-elastic)
+  - [Local benchmarks](https://github.com/Midwess/compallm/wiki/Defuse-benchmarks)
 
 **Reference**
 
