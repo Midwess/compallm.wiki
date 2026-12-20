@@ -76,7 +76,7 @@ or a metadata checkpoint requests a flush. The background WAL worker syncs
 independently. On restart, the broker replays local WAL batches after the
 manifest's replay point, with a 512 MiB limit on decoded replay data.
 
-SlateDB counts queued WAL bytes and memtables toward its 256 MiB unflushed
+SlateDB counts queued WAL bytes and memtables toward its 512 MiB unflushed
 memory threshold. At that threshold, SlateDB can pause new writes until
 storage catches up. Broker health reports queued bytes as `wal_queued_bytes`
 and entries awaiting sync as `wal_unsynced_entries`.
