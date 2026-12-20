@@ -133,7 +133,7 @@ A second completed 15-process run added timers around local operations and WAL w
 | Commit RPC | 0.044 | 0.495 |
 | Confirm publication and clear local state | 9.46 | 6.76 |
 
-Timed client-side persistence and cleanup accounted for 26.04 seconds of first flush (71%) and 20.34 seconds of first commit (97%). The remaining flush time includes the upload, the local projection of edits and other work outside these timers. Across the two checkpoints in the first publication, metadata took 8.31 seconds and staged frame sync took 78 ms. Elastic requests durable writes when saving the cutoff, submission, upload index and confirmation. These timers include waiting for pending changes to drain and for local work to run. Across the run, 52,458 individual durable redb commits had a median of 24 ms, a p95 of 304 ms and a maximum of 16.15 seconds. The exact share of client time spent waiting to run versus performing I/O remains open.
+Timed client-side persistence and cleanup accounted for 26.04 seconds of first flush (71%) and 20.34 seconds of first commit (97%). The remaining flush time includes the upload, the local projection of edits and other work outside these timers. Across the two checkpoints in the first publication, metadata took 8.31 seconds and staged frame sync took 78 ms. Elastic requests durable writes when saving the cutoff, submission, upload index and confirmation. These timers include waiting for pending changes to drain and for local work to run. Across the run, 52,458 individual durable redb commits had a median of 24 ms, a p95 of 304 ms and a maximum of 16.15 seconds.
 
 ### Broker WAL
 
@@ -147,11 +147,53 @@ Foreground mutations enqueue WAL records and update the SlateDB memtable. The ba
 | Sync, including file and directory work | 1,065 | 52.73 | 128.41 | 14,348 |
 | WAL file `sync_all()` inside sync | 1,065 | 16.78 | 52.61 | 13,336 |
 
-The slowest sync waited 35 microseconds for its worker. File sync alone took 13.34 seconds. The broker and all temporary client databases used the same Mac. Separating their physical storage would isolate the effect of competing local I/O.
+The slowest sync waited 35 microseconds for its worker. File sync alone took 13.34 seconds. The broker and all temporary client databases used the same Mac.
 
 Another 15-process trial stopped during writes. The durable sequence stayed at 111 while the applied sequence reached 4,691. Health reported 50.55 MB queued, 171,643 unsynced entries and 26.78 seconds without progress. All 754 observed PUTs succeeded. A metadata flush returned `WalUnavailable(Cancelled)` and the broker retired the database. That trial lacked per-operation WAL timers, so the exact timed-out operation remains unknown.
 
 The faster completed split run logged the same cancellation in WAL garbage collection and recovered. Lag peaked at 8,324 sequences and 113 MB queued. Check which task reported a cancellation and whether the durable sequence advances. The completed comparisons showed no SlateDB backpressure warnings or client `Busy` errors. Two separate tests at a 256 MiB threshold logged 292 and 129 backpressure warnings. Broker S3 counters still recorded unanswered requests, including dropped requests, with zero unanswered writes.
+
+### Isolating the broker WAL
+
+Two trials used the same instrumented build, 15 processes of 100 clients and the 16-write, 32-read proxy. Elastic kept all 1,500 temporary databases on the internal disk. The broker wrote its active WAL to the internal disk in one trial and to a separate USB disk in the other. The runner checked the filesystem device IDs and observed WAL file growth. Each layout ran once. The comparison includes differences in disk speed, scheduling and load.
+
+| Metric | Shared internal disk | External WAL |
+| --- | ---: | ---: |
+| First / second publications | 1,500 / 1,461 | 1,500 / 1,500 |
+| First flush / commit, mean seconds | 10.65 / 6.71 | 8.05 / 4.41 |
+| Second flush / commit, mean seconds | 7.31 / 2.76 | 3.31 / 1.15 |
+| First commit RPC, mean ms | 8.36 | 95.67 |
+| Write phase / verification, seconds | 174.10 / 80.01 | 173.57 / 138.72 |
+| Failed large / small reads | 0 / 0 | 298 / 480 |
+| Peak broker / client RSS, MiB | 553 / 5,451 | 611 / 5,847 |
+| WAL sync median / p95, ms | 4.47 / 107.59 | 146.45 / 867.73 |
+| Maximum WAL file sync, seconds | 17.11 | 2.73 |
+| Peak WAL lag, sequences | 9,405 | 16,685 |
+| Peak queued WAL data, MB | 130 | 223 |
+| WAL garbage collection cancellations | 2 | 5 |
+
+Every successful publication made seven durable redb commits during flush and five during commit. That gives 71,532 calls across the 5,961 successful publications. These counts cover the measured publication path. The 52,458 calls above included other client operations in a separate trial.
+
+| Mean time inside redb transaction commit, ms | Shared first | External first | Shared second | External second |
+| --- | ---: | ---: | ---: | ---: |
+| Flush checkpoint cutoff and clock | 751 | 502 | 608 | 231 |
+| Clear previous upload state | 810 | 563 | 563 | 248 |
+| Save selected cutoff | 747 | 432 | 625 | 280 |
+| Save bound draft progress | 711 | 491 | 593 | 265 |
+| Save projected edits | 633 | 506 | 577 | 233 |
+| Checkpoint upload index | 643 | 566 | 404 | 285 |
+| Save finished submission | 712 | 479 | 422 | 199 |
+| **Flush subtotal** | **5,007** | **3,539** | **3,793** | **1,742** |
+| Commit checkpoint of the same cutoff | 2,448 | 1,591 | 498 | 208 |
+| Save checked prefix | 589 | 435 | 484 | 199 |
+| Save commit attempt | 676 | 417 | 445 | 229 |
+| Confirm publication | 593 | 574 | 398 | 163 |
+| Clear upload state | 634 | 739 | 468 | 232 |
+| **Commit subtotal** | **4,941** | **3,756** | **2,294** | **1,032** |
+
+The two redb subtotals account for 9.95 of 17.35 seconds on the first shared-disk publication and 7.30 of 12.46 seconds with the external WAL. These are wall times inside `transaction.commit()` with immediate durability. They include redb work, filesystem waits and any time the OS descheduled that thread. Dispatch and resumption around the 12 staging jobs together averaged under 0.1 ms in each trial. Waiting for pending metadata writes to drain took 7.75 and 16.42 ms respectively. Draining staged writes and syncing frames at the first checkpoint took another 3.80 and 2.55 seconds.
+
+Both trials completed every attempted PUT and shut down cleanly after the final metadata checkpoint. The shared trial lost 27 clients during unlink and 12 during rename. In the external trial, 3,267 GET attempts expired in the proxy queue and 448 connections closed early. Retries reduced the number of failures visible to clients. Successful reads had zero content mismatches. The longer external WAL queue and nearly identical write-phase duration limit the case for moving the WAL as a throughput improvement.
 
 ### Storage and forwarding
 
