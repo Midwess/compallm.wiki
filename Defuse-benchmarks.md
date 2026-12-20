@@ -195,6 +195,31 @@ The two redb subtotals account for 9.95 of 17.35 seconds on the first shared-dis
 
 Both trials completed every attempted PUT and shut down cleanly after the final metadata checkpoint. The shared trial lost 27 clients during unlink and 12 during rename. In the external trial, 3,267 GET attempts expired in the proxy queue and 448 connections closed early. Retries reduced the number of failures visible to clients. Successful reads had zero content mismatches. The longer external WAL queue and nearly identical write-phase duration limit the case for moving the WAL as a throughput improvement.
 
+### Which client writes could share a transaction?
+
+The largest single candidate is the repeated checkpoint during commit. It accounted for 36.5% of first commit time on the shared disk and 36.1% with an external WAL. The benchmark calls `flush()` and then `commit()` with no intervening edits. A direct commit or a retry can follow a different path.
+
+The proposed changes target seven durable redb transactions for this workload, five during flush and two during commit. The table counts the current time inside the calls that would lose their separate transaction. Each merged transaction still has work to do. A new benchmark would have to measure the resulting latency.
+
+| Proposed change | Transactions removed | Shared first | External first | Shared second | External second |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reuse an identical checkpoint | 1 | 2,448 ms | 1,591 ms | 498 ms | 208 ms |
+| Save the checked prefix with the commit attempt | 1 | 589 ms | 435 ms | 484 ms | 199 ms |
+| Remove upload indexes when confirming publication | 1 | 634 ms | 739 ms | 468 ms | 232 ms |
+| Clear old indexes and save a fresh submission with its initial checkpoint | 2 | 1,557 ms | 994 ms | 1,189 ms | 528 ms |
+| **Mean time in the five calls** | **5** | **5.23 s** | **3.76 s** | **2.64 s** | **1.17 s** |
+
+Across 1,500 first publications on each layout, the five calls together took a median of 2.03 seconds on the shared disk and 1.45 seconds with the external WAL. Their p95 was 24.14 and 15.24 seconds respectively. These percentiles use the sum for each publication.
+
+**Recovery requirements for the proposal**
+
+- Under the checkpoint lock, drain buffered writes, select the cutoff and sync staged frames. Reuse the checkpoint only if the stored cutoff and trusted frame clock match. Later edits or newly staged frames can change either value. Reopen rolls back edits beyond the cutoff and drops frame runs beyond the trusted clock.
+- Keep the broker bind and status check. For a matching finished prefix, save the current lease, manifest and attempt together before sending Commit. Preserve an existing attempt ID on retry. A lost reply requires that ID to recover the broker report. An independent flush still records completion before returning.
+- Adopt rebuilt frames before retiring the journal. In the success transaction, update published records, retire the submitted edits and remove the submission, projection and upload index. Truncate the spool only after the transaction succeeds. A restart between those steps must tolerate leftover unindexed bytes.
+- For a fresh draft, save the token and fixed cutoff before binding, even if the broker is offline. A resumed draft needs its existing projection and upload records. Keep the lease durable before the broker can auto-commit, retain the selected projection for replay, and sync ciphertext before saving its offsets and sending EndFlush.
+
+The proposal still needs crash and retry tests around these boundaries. Cover a buffered write between flush and commit, a lost publication reply, an interrupted spool reset, a broker rollback, auto-commit on disconnect and a second flush that rebuilds a fragmented frame.
+
 ### Storage and forwarding
 
 With a different proxy allowing 128 writes and 256 reads, two single-process runs completed 1,497 and 1,270 double publications. First flush and commit averaged 33.01 / 17.56 seconds and 25.19 / 14.20 seconds. Second flush and commit averaged 20.52 / 7.08 and 21.77 / 9.52 seconds. Broker RSS peaked at 828 and 531 MiB. Large-file verification returned HTTP 500 for 706 and 812 clients. SeaweedFS logged missing volumes. A separate high-concurrency forwarding test lost transport after 770 successful PUTs.
