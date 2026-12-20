@@ -222,6 +222,40 @@ The broker logged one WAL garbage collection cancellation and four metadata flus
 
 Recovery checks covered a lost commit reply, a buffered write between flush and commit, failed spool truncation followed by reopen, replay after losing the broker WAL, auto-commit on disconnect and a fragmented frame rebuilt across a restart.
 
+### SlateDB cache experiments
+
+A temporary build tested each policy independently against the same baseline. Each run used 15 processes of 100 clients on the shared internal disk. The baseline preloads data blocks for `meta`, `root`, `draft` and `stage` keys on memtable flush. It preloads indexes and filters on both flush and compaction. The three experiments each changed one setting.
+
+- **Flush** preloaded data blocks for every key range when writing an SST from a memtable.
+- **Compaction** preloaded data blocks for every key range when writing compaction output.
+- **Scan** enabled cache insertion for dense frame accounting scans with the existing 64 KiB read-ahead.
+
+Each client started its second publication after finishing its first. The broker sampled counters before clients started, after all runners finished writing and after readback and graph pressure. The write sample includes root setup, both publications and concurrent background work. SST GETs count HTTP GETs for `.sst` paths that received a response. The standard `s3_sst_requests_total` counter also includes other HTTP methods. The hit rate uses SlateDB data block hits and misses during the write phase.
+
+| Measurement | Baseline | Flush | Compaction | Scan |
+| --- | ---: | ---: | ---: | ---: |
+| SST GETs through writes | 433 | 2 | 800 | 275 |
+| SST response MiB through writes | 2.24 | 0.01 | 10.02 | 2.67 |
+| Data block hit rate | 99.241% | 99.997% | 99.388% | 99.678% |
+| Data block misses | 434 | 2 | 656 | 237 |
+| Compacted SSTs through writes | 0 | 0 | 14 | 4 |
+| Block cache MiB at end of writes | 55.0 | 128.0 | 74.1 | 55.7 |
+| Peak broker RSS, MiB | 726 | 661 | 592 | 779 |
+| Peak aggregate client RSS, MiB | 4,693 | 5,006 | 4,998 | 5,474 |
+| Mean first flush / commit, s | 9.34 / 4.30 | 12.40 / 6.32 | 12.00 / 5.72 | 11.54 / 5.53 |
+| Mean second flush / commit, s | 3.71 / 1.79 | 3.68 / 1.74 | 4.25 / 1.81 | 3.02 / 1.21 |
+| Second Commit RPC mean / p95, ms | 235 / 1,671 | 55 / 225 | 144 / 264 | 34 / 91 |
+| Second Commit RPCs over one second | 85 | 4 | 56 | 2 |
+| Clients completing both publications | 1,499 | 1,499 | 1,497 | 1,500 |
+| Write phase, s | 142.1 | 136.1 | 144.9 | 136.3 |
+| Large / small file read errors | 0 / 1 | 209 / 203 | 30 / 67 | 88 / 45 |
+| SST GETs through graph pressure | 9,119 | 5,305 | 3,300 | 10,325 |
+| Compacted SSTs through graph pressure | 78 | 78 | 79 | 79 |
+
+Caching every flushed block used the full cache budget and cut write-phase SST GETs by 99.5%. Frame scan caching had the lowest second Commit RPC p95. Caching compaction output had the lowest total SST GET count. Each experiment had slower first flush and first commit means than the baseline.
+
+Each policy has one completed trial. Compaction started at different times, and the baseline had already completed writes before its first compaction output. The runs also differed in completed peer reads. These differences limit conclusions about latency and total GET counts. All four runs reported zero mismatches on completed reads and zero graph errors. Each broker logged one or two WAL garbage collection cancellations and shut down cleanly. Four additional attempts stopped early. One baseline and two scan attempts returned OS error 22 during startup, and a scan attempt retired the database after a WAL stall.
+
 ### Storage and forwarding
 
 With a different proxy allowing 128 writes and 256 reads, two single-process runs completed 1,497 and 1,270 double publications. First flush and commit averaged 33.01 / 17.56 seconds and 25.19 / 14.20 seconds. Second flush and commit averaged 20.52 / 7.08 and 21.77 / 9.52 seconds. Broker RSS peaked at 828 and 531 MiB. Large-file verification returned HTTP 500 for 706 and 812 clients. SeaweedFS logged missing volumes. A separate high-concurrency forwarding test lost transport after 770 successful PUTs.
