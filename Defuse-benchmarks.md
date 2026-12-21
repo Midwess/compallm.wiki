@@ -2,7 +2,45 @@
 
 [Defuse architecture](https://github.com/Midwess/compallm/wiki/Defuse)
 
-At 1,500 clients, first publication averaged 8.58 seconds with seven durable Elastic transactions and 17.35 seconds with twelve. In the seven-transaction run, 1,496 clients finished both publications and 68 file reads were cancelled. [Shared-disk comparison](https://github.com/Midwess/compallm/wiki/Defuse-benchmarks#consolidated-elastic-transactions)
+## Versioned inode publication
+
+The versioned broker missed the latency and completion targets. Of 1,500 connected clients, 751 completed the first publication and 673 completed both. The baseline completed both publications for 1,298 clients. Each build ran on a fresh volume. Different completion rates limit comparisons of successful calls.
+
+The runner timed Elastic Flush and the subsequent Commit separately. Each percentile uses rank `ceil(p * n)` over successful samples pooled across processes. The Commit RPC is part of the end-to-end Commit time. Times are in milliseconds, with p50 followed by p99.
+
+| Publication | Operation | Baseline calls | Baseline p50 / p99 | Versioned calls | Versioned p50 / p99 | Required p50 / p99 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| First | Flush | 1,299 | 55,115 / 97,917 | 751 | 31,633 / 50,912 | <500 / <1,000 |
+| First | Commit | 1,299 | 1,543 / 16,581 | 751 | 5,032 / 8,504 | <800 / <3,000 |
+| First | Commit RPC | 1,299 | 6 / 184 | 751 | 4,496 / 8,115 | |
+| Churn | Flush | 1,298 | 26,484 / 72,778 | 673 | 14,922 / 23,152 | <500 / <1,000 |
+| Churn | Commit | 1,298 | 1,521 / 15,610 | 673 | 1,763 / 5,138 | <800 / <3,000 |
+| Churn | Commit RPC | 1,298 | 18 / 646 | 673 | 1,215 / 2,755 | |
+
+Both runs used the same release runner, seed 1, 15 processes of 100 clients, staggered by 250 ms. Each client used 4 MiB of cache, concurrency 2 and a precreated directory. The workload created ten small files and a 1 MiB file, then changed the tree and published again. The write budget was 300 seconds. Two ten-second graph stages followed peer verification.
+
+The broker, clients and native SeaweedFS 4.58 shared a 12-core Mac with 48 GiB of RAM and the internal disk. The broker used a 32–128 MiB metadata cache and limits of 2,048 HTTP connections and WebSocket sessions. The client proxy added 20 ms and allowed 16 writes and 32 reads in flight with a 28-second queue timeout. Broker traffic went directly to SeaweedFS.
+
+| Measurement | Baseline 88e449c | Versioned |
+| --- | ---: | ---: |
+| First Flush attempts / Commit attempts | 1,500 / 1,299 | 1,500 / 751 |
+| Churn Flush attempts / Commit attempts | 1,299 / 1,298 | 751 / 673 |
+| Clients skipping churn | 201 | 749 |
+| Verification lookups returning Busy | 200 | 456 |
+| Completed large / small file reads | 1,300 / 13,005 | 1,044 / 10,390 |
+| Approximate large / small read p99, ms | 774 / 597 | 14,733 / 548 |
+| Content mismatches | 0 | 0 |
+| Peak broker / combined client RSS, MiB | 549 / 5,181 | 635 / 5,567 |
+| SST GETs through writes / full run | 620 / 852 | 838 / 1,106 |
+| SST response bytes through writes / full run | 43,127,275 / 53,555,619 | 37,450,847 / 53,025,600 |
+| Maximum sampled writer queue depth | 1 | 256 |
+| Highest window mean writer wait, ms | 2.4 | 26,234 |
+
+The baseline lost 147 first uploads to HTTP 503 and recorded 54 first Flush cancellations and one churn cancellation. On the versioned broker, first Flush reported 745 storage transport errors, three Busy responses and one cancellation. Churn Flush reported 78 Busy responses. Every client that reached Commit succeeded. Read p99 uses the runner's histogram. Only completed reads contribute to the mismatch count.
+
+The candidate proxy recorded 1,424 successful PUTs and 11,434 successful GETs. The 745 client transport errors have no matching failed HTTP response in that log. Broker logs recorded 680 writer queue admissions that timed out and 457 request deadlines, including retries. The slowest measured writer batch spent 7,811 ms in admission and checks before building its SlateDB batch. The traces leave the cause of that wait unresolved.
+
+Across 2,251 manifest batches including setup, the versioned broker averaged 232 mutation keys and 47,602 key and value bytes. The 1,425 publication batches averaged 206 keys and 27,708 bytes. These counts precede SlateDB encoding and exclude separate upload and finish calls. Commit reused 17,287 prepared inode references and wrote zero inode version or tree node payloads. The broker stores no edit stream to replay.
 
 ## What flush and commit store
 
@@ -10,13 +48,13 @@ At 1,500 clients, first publication averaged 8.58 seconds with seven durable Ela
 | --- | --- |
 | Local checkpoint | Elastic drains pending writes, syncs staged frames and commits the edit cutoff to its local redb database. |
 | Bind and status | Elastic saves its submission, binds a private draft and reads the broker's progress. |
-| BeginFlush | Elastic hashes frames and sends a compressed manifest. The broker checks the draft header, decodes the page, looks up existing frames and stages the ordered edits and deduplication results in SlateDB. |
+| BeginFlush | Elastic hashes frames and sends a compressed manifest. The broker checks the draft header, decodes the page, identifies reusable frames and persists prepared versions, guards, frame deltas and the upload plan in one batch. |
 | Upload and finish | Elastic encodes missing frames and sends them directly to object storage. EndFlush records the layout and ETags. FinishFlush marks the prefix complete. |
 | Commit preparation | Elastic pulls the graph, checks the cutoff again, rebinds the draft and reads its status. A matching finished prefix skips the manifest and upload. Elastic saves the commit attempt locally. |
-| Commit RPC | The broker reads the stored pages, replays edits in memory and compares base, local and current states. It resolves conflicts by group, accounts for frames, verifies storage and conditionally publishes the changes. |
-| Acknowledgement | The broker retains the receipt and removes applied pages. Elastic confirms the publication locally and clears upload state. |
+| Commit RPC | The broker loads typed prepared changes, guards and dependency groups, compares original, prepared and current states, accounts for frame deltas, verifies storage and conditionally publishes the accepted changes. |
+| Acknowledgement | The broker records the receipt with the accepted changes. Elastic confirms the publication locally and clears upload state. |
 
-The draft store uses the same SlateDB as the published namespace. Flush persists the edit description. Commit builds the resulting inode and directory changes in memory and writes the accepted state. A concurrent publication can force another replay. For these small pages, each upload used a single signed PUT and commit checked the object with HEAD. Multipart reservation cache hits cannot explain these timings.
+The following profiles cover earlier broker builds. Their replay timings refer to the earlier publication path.
 
 ## Comparing client processes
 

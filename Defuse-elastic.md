@@ -59,7 +59,7 @@ broker’s read plan.
 
 The browser recovers its local draft from the same exclusive OPFS namespace.
 No caller-managed broker lease is required. Use `write()` to record local
-edits. Elastic assigns their broker replay IDs. `syncAll()` and `syncData()` checkpoint the draft.
+edits. Elastic assigns stable operation IDs. `syncAll()` and `syncData()` checkpoint the draft.
 `draftStatus()` reports pending and privately flushed counts. `flush()` submits;
 `commit()` flushes and publishes. Directory cookies and advisory locks belong
 to the local client. Writable embedded 9P shares the same draft and lock table.

@@ -21,27 +21,55 @@ request; if the base cannot be verified, the operation fails before staging.
 
 ## Submission and authorization
 
-Flush checkpoints a local prefix and attaches a private broker draft. Elastic
-sends the ordered edits with their stable IDs and frame metadata. The broker
-stores the manifest page and deduplication results in SlateDB. Elastic uploads
-the missing frames, reports their layout and ETags, and finishes the draft prefix.
+Elastic checkpoints a prefix of local edits and binds a private draft. It
+sends a compressed manifest with stable operation IDs and frame metadata.
+BeginFlush evaluates the edits in order. Each accepted page stores immutable
+inode versions, original observations, permissions, frame count changes,
+and an upload plan together with the manifest digest in SlateDB. A retry
+with the same digest resumes the plan. A different digest for the same page
+fails the request.
 
-Commit pulls the published graph and checks the selected prefix. When the
-broker already has the finished prefix, Elastic reuses it. The broker replays
-the stored edits in memory, checks base proofs, authorization and capacity,
-and compares the original, local and current published states. It publishes
-the accepted changes and records the receipt. Independent edits can merge.
-Conflicts retain local edits for inspection. Later edits remain local and any
-dependency on the submitted prefix must resolve to its confirmed result.
-The client saves the commit attempt before
-sending it and checks its receipt after an ambiguous reply. An unverifiable
-outcome leaves publication unresolved.
+Elastic uploads the missing frames directly to object storage. EndFlush
+checks frame IDs, part sizes and ETags and records the private frame locations.
+FinishFlush advances the finished cutoff once every required frame has a
+location. Each key changed by a later unfinished flush retains its previous
+finished value. Auto-commit rewinds pending changes in bounded batches before
+publishing the last finished prefix.
 
-The broker stores immutable physical-layout and logical-provenance roots in
-SlateDB. Leaves reference slices of 32 KiB frames or holes. Stable frame IDs and
-plaintext digests let physical repacking move ciphertext without changing file
-identity or the logical comparison used for publication. Draft bases and read,
-upload, and checkpoint protections keep referenced storage live through retries.
+Elastic saves its attempt ID before Commit. The broker checks the lease,
+permissions, published heads, namespace guards and capacity. When the base
+matches, the prepared version becomes the new head. Concurrent edits to
+disjoint logical byte ranges can merge, including inside one physical frame.
+Conflicting edits fail as a group. A rename groups both bindings and the moved
+inode. Independent groups can still publish.
+
+The broker verifies uploads alongside frame accounting. It totals accepted
+frame count changes before crediting or debiting shared segments. The writer
+rechecks the observed records and publishes accepted heads, directory indexes,
+accounting, graph changes and the receipt in one conditional write. Elastic
+checks that receipt after an ambiguous reply. A retry with the same attempt
+returns the recorded outcome.
+
+## Versioned metadata
+
+The broker stores one head per published inode in SlateDB. The head points
+to an immutable version by a 128-bit ID. A reader resolves both records
+in the same snapshot. Directory entries point to stable inode IDs. Updating a
+file replaces only the affected tree paths and its head. Ancestor directories
+keep their current versions.
+
+The physical tree records frame slices and holes. The logical tree records
+the byte ranges that edits changed. Both share immutable nodes. A rebuilt
+32 KiB frame can therefore contain bytes outside the edited ranges. Tree
+collection marks published and private references. The writer protects new
+references during collection. Reader pins, checkpoints and upload reservations
+protect the underlying storage.
+
+Use an empty bucket prefix and a fresh client cache for the versioned broker.
+The storage marker is `DSF7-DFV22` and the namespace marker is `DFV22`.
+The broker rejects earlier formats and unmarked nonempty prefixes. Keep
+existing volumes with their matching broker until their data has been
+exported to a fresh volume. The broker has no in-place migration.
 
 Advisory locks are local to an Elastic client or macOS mount. The broker has
 no advisory lock operations. It uses its own transaction locks when applying
@@ -74,7 +102,7 @@ SlateDB passes each batch to the local WAL in sequence order and applies
 it to the memtable. The WAL queues the shared rows in memory. Its background
 worker groups appends up to 1 MiB, writes them to disk and syncs at the
 configured batch count or time interval. A larger batch runs alone.
-Checkpoint callers wait for the worker's durable sequence asynchronously.
+The broker acknowledges an applied mutation before the background sync.
 A crash can lose an acknowledged write before the next WAL sync.
 
 SlateDB freezes the active memtable when its estimated size reaches 16 MiB
