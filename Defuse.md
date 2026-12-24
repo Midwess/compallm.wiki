@@ -29,6 +29,17 @@ and an upload plan together with the manifest digest in SlateDB. A retry
 with the same digest resumes the plan. A different digest for the same page
 fails the request.
 
+The broker uses a Bloom filter and an XXH3-128 fingerprint to find one
+candidate for each zero-padded 32 KiB extent. A fingerprint alone cannot
+establish equality. The broker checks access to the entire published frame
+before signing a range. Elastic compares canonical LZ4 bytes locally for
+draft frames and streams the signed range for published frames.
+
+ResolveFlush binds each decision to the input ID, page and ticket. The broker
+rechecks access before accepting a match. A different or unavailable frame
+requires a separate upload. The existing live fingerprint mapping stays in
+place, so colliding content can require another upload on a later flush.
+
 Elastic uploads the missing frames directly to object storage. EndFlush
 checks frame IDs, part sizes and ETags and records the private frame locations.
 FinishFlush advances the finished cutoff once every required frame has a
@@ -66,7 +77,7 @@ references during collection. Reader pins, checkpoints and upload reservations
 protect the underlying storage.
 
 Use an empty bucket prefix and a fresh client cache for the versioned broker.
-The storage marker is `DSF7-DFV22` and the namespace marker is `DFV22`.
+The bucket metadata marker is `DFV27-BUCKET` and the namespace marker is `DFV27`.
 The broker rejects earlier formats and unmarked nonempty prefixes. Keep
 existing volumes with their matching broker until their data has been
 exported to a fresh volume. The broker has no in-place migration.

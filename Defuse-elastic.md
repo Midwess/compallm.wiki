@@ -80,7 +80,20 @@ For a new draft, Elastic records the cutoff, frame clock and draft token
 and removes the old upload indexes in one durable redb transaction. It
 truncates the spool after the transaction succeeds. An interrupted reset
 runs again before binding the draft. A resumed upload keeps its saved
-projection and ciphertext index.
+projection and encoded frame index.
+
+During Flush, up to two verification workers each reserve one plaintext
+extent and one encoded frame buffer. Elastic zero-pads short inputs, encodes
+each candidate with LZ4 acceleration 2 and stages the length-prefixed bytes in
+`candidates.tmp`. Each worker checks the four-byte little-endian length and
+compares the incoming bytes. On a mismatch it skips to the next frame in the
+range or drops the response if the frame is last.
+
+Once the broker resolves the page, Elastic drops matching entries and copies
+the requested encoded bytes into the upload spool. Part checksums cover those
+bytes in upload order. Retries read the same spool. FinishFlush, abort, failure
+and reopen clear temporary candidates. An interrupted comparison can restart
+from local frames.
 
 When commit follows a finished flush, Elastic drains buffered writes and
 syncs staged frames. It reuses the checkpoint if both the edit cutoff and
@@ -96,5 +109,5 @@ Commit so the client can resolve its receipt before publishing again. Reclaim
 keeps blocks needed by the local view, retained drafts, and in-flight reads.
 The host filesystem or browser enforces its own capacity limits.
 
-The wire protocol is version 54. Use a fresh cache for the local draft format.
+The wire protocol is version 68. Use a fresh cache for the local draft format.
 Native and browser adapters both use the caller-driven filesystem.
